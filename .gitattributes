@@ -1,0 +1,44 @@
+# Active development text files use LF on every operating system.
+# eol=lf overrides core.autocrlf for these paths only: Git stores and checks them out with LF.
+# Unlisted paths retain their existing byte handling, including licence texts and private artefacts.
+/pecunia/**/*.py text eol=lf
+/pecunia/**/*.sql text eol=lf
+/tests/**/*.py text eol=lf
+/tests/**/*.cjs text eol=lf
+/tests/**/*.js text eol=lf
+/tests/**/*.json text eol=lf
+/tests/**/*.md text eol=lf
+/scripts/**/*.py text eol=lf
+/scripts/**/*.ps1 text eol=lf
+/scripts/**/*.spec text eol=lf
+/scripts/**/*.iss text eol=lf
+/scripts/**/*.json text eol=lf
+/scripts/**/*.txt text eol=lf
+/web/**/*.js text eol=lf
+/web/**/*.html text eol=lf
+/web/**/*.css text eol=lf
+/web/**/*.json text eol=lf
+# Served icons and logos: the engine tests pin their exact bytes, so a checkout must not convert them.
+/web/assets/*.svg text eol=lf
+# The Windows icon is a binary build input (PyInstaller and Inno Setup): never converted or diffed as text.
+/web/assets/*.ico binary
+/docs/*.md text eol=lf
+# Project-made README badges, written with LF like the other first-party SVG files.
+/docs/assets/badges/*.svg text eol=lf
+/README.md text eol=lf
+/AGENTS.md text eol=lf
+/CONTRIBUTING.md text eol=lf
+/SECURITY.md text eol=lf
+/package.json text eol=lf
+/package-lock.json text eol=lf
+/.gitignore text eol=lf
+/.gitattributes text eol=lf
+/.editorconfig text eol=lf
+
+# Preserve the qualified licence input bytes independently of core.autocrlf.
+/LICENSE text eol=crlf
+/licenses/Inter-OFL-1.1.txt text eol=lf
+/licenses/Literata-OFL-1.1.txt text eol=lf
+/licenses/RemixIcon-4.6.0-Apache-2.0.txt text eol=lf
+# Project-written licence notes (bundled and shown in About); third-party licence texts keep the rules above.
+/licenses/README.md text eol=lf

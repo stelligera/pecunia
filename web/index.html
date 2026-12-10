@@ -1,0 +1,1671 @@
+<!doctype html>
+<html lang="it-IT" data-runtime=""><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+  <title>Pecunia</title>
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+
+
+
+<script type="module" src="/app.js"></script></head>
+<body class="definitive-locked">
+  <!-- Remix Icon 4.6.0 / Apache-2.0. Paths unchanged; standalone local SVG assets. See licenses/. -->
+  <!-- Startup notice: static text for the time before the JavaScript start (app.js) shows a usable state. It needs
+       no script, catalogue, font, image or style sheet, so a start that stops early or keeps waiting never leaves an
+       empty page. It does not declare an error: the start may still be running. style.css hides it as soon as the
+       start shows a state; app.js removes it when the start ends. -->
+  <div id="startup-notice" class="startup-notice">
+    <p lang="it-IT"><strong>Avvio dell’applicazione…</strong> Se questa schermata persiste, prova a ricaricare la pagina.</p>
+    <p lang="en-GB"><strong>Starting the application…</strong> If this screen persists, try reloading the page.</p>
+  </div>
+
+  <aside class="sidebar">
+    <a class="brand" href="#dashboard" data-go="dashboard">
+      <img class="brand-logo brand-logo-light" src="/assets/logo-light.svg" width="38" height="38" alt="">
+      <img class="brand-logo brand-logo-dark" src="/assets/logo-dark.svg" width="38" height="38" alt="">
+      <span>Pecunia</span>
+    </a>
+    <nav aria-label="Navigazione principale" data-i18n-aria-label="app.navigation.label">
+      <button data-view="dashboard" class="nav-item active">
+        <span aria-hidden="true">
+          <svg class="ui-icon nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/dashboard-line.svg"></use>
+          </svg>
+        </span>
+        <span data-i18n="app.navigation.dashboard">Cruscotto</span>
+      </button>
+      <button data-view="transactions" class="nav-item">
+        <span aria-hidden="true">
+          <svg class="ui-icon nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/list-check-2.svg"></use>
+          </svg>
+        </span>
+        <span data-i18n="transactions.title">Movimenti</span>
+        <span id="nav-count" class="nav-count">0</span>
+      </button>
+      <button data-view="import" class="nav-item">
+        <span aria-hidden="true">
+          <svg class="ui-icon nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/upload-2-line.svg"></use>
+          </svg>
+        </span>
+        <span data-i18n="app.navigation.import">Importa</span>
+      </button>
+      <button data-view="settings" class="nav-item">
+        <span aria-hidden="true">
+          <svg class="ui-icon nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/settings-3-line.svg"></use>
+          </svg>
+        </span>
+        <span data-i18n="settings.title">Impostazioni</span>
+      </button>
+    </nav>
+    <div class="sidebar-bottom">
+      <strong>Pecunia<span id="app-version"></span></strong>
+      <p class="project-copyright">© 2026 Flactarus</p>
+      <p data-i18n="app.footer.license">Rilasciato sotto licenza</p>
+      <a href="https://github.com/stelligera/pecunia" target="_blank" rel="noopener noreferrer">
+        <strong data-i18n="app.footer.license_name">GNU GPL v3 o successiva</strong>
+      </a>
+    </div>
+  </aside>
+  <main>
+    <div class="topline"><span id="profile-heading" data-i18n="app.heading">BILANCIO</span><div class="topline-controls"></div></div>
+
+    <div id="localization-warning" class="notice danger" role="alert" hidden=""></div>
+    <div id="global-error" class="notice danger" role="alert" hidden=""></div>
+    <section id="view-dashboard" class="view">
+      <header class="page-header">
+        <div>
+          <h1 id="dashboard-greeting" data-i18n="dashboard.greeting">Ciao</h1>
+          <p data-i18n="dashboard.description">Entrate, spese e risparmi: il tuo bilancio a colpo d’occhio.</p>
+        </div>
+        <div class="header-actions">
+          <label class="annual-scope" for="dashboard-group">
+            <span data-i18n="products.groups.summary">Riepilogo</span>
+            <select id="dashboard-group">
+              <option value="" data-i18n="dashboard.scope.all_groups">Globale</option>
+            </select>
+          </label>
+          <label class="sr-only" for="dashboard-year" data-i18n="dashboard.filters.year">Anno</label>
+          <select id="dashboard-year"></select>
+          <label class="sr-only" for="dashboard-month" data-i18n="common.period.label">Periodo</label>
+          <select id="dashboard-month"></select>
+          <button class="primary button-with-icon" data-go="import">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/upload-2-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.title">Importa movimenti</span>
+          </button>
+        </div>
+      </header>
+      <div class="forecast-controls">
+        <label class="check-label">
+          <input type="checkbox" id="include-planned">
+          <span data-i18n="dashboard.include_planned">Includi movimenti previsti</span>
+        </label>
+        <span id="forecast-note" class="small-text muted" aria-live="polite"></span>
+      </div>
+      <div id="forecast-warning" class="notice warning" role="status" hidden=""></div>
+      <div id="dashboard-empty" class="empty-card" hidden="">
+        <div class="empty-symbol">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/upload-2-line.svg"></use>
+          </svg>
+        </div>
+        <h2 data-i18n="dashboard.intro.transactions_title">Partiamo dai tuoi movimenti</h2>
+        <p><span data-i18n="dashboard.intro.transactions_description">Carica un file Excel o CSV, controlla i dati e scegli quali movimenti importare.</span><br><span data-i18n="dashboard.intro.edit_after_import">Potrai modificare i movimenti anche dopo l’importazione.</span></p>
+        <button class="primary button-with-icon" data-go="import">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/upload-2-line.svg"></use>
+          </svg>
+          <span data-i18n="imports.title">Importa movimenti</span>
+        </button>
+      </div>
+      <p id="dashboard-scope-note" class="small-text muted"></p>
+      <div class="metrics" id="metrics"></div>
+      <div id="deduction-summary" class="deduction-summary" aria-live="polite"></div>
+      <div id="account-balances" class="account-balances" aria-live="polite"></div>
+      <div id="savings-panels"><article id="savings-panel" class="panel savings-panel" aria-live="polite"></article></div>
+      <article class="panel annual-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/calendar-2-line.svg"></use>
+              </svg>
+              <span id="annual-title" data-i18n="dashboard.annual.title">Mese per mese</span>
+            </h2>
+            <p id="annual-description" data-i18n="dashboard.metrics.description">Entrate, uscite nette e saldo periodico.</p>
+          </div>
+          <label class="annual-scope" for="annual-account">
+            <span data-i18n="common.actions.show">Visualizza</span>
+            <select id="annual-account"><option value="Conto corrente" data-i18n="products.types.checking">Conto corrente</option></select>
+          </label>
+        </div>
+        <div class="table-scroll" role="region" aria-labelledby="annual-title" tabindex="0">
+          <table id="annual-table" class="annual-table"></table>
+        </div>
+        <p class="small-text muted" data-i18n="dashboard.annual.legend">“-” indica un mese senza movimenti caricati. I valori del mese in corso sono provvisori. Ricariche e trasferimenti sono inclusi nelle entrate e nelle uscite dei rispettivi prodotti.</p>
+      </article>
+      <div class="dashboard-grid" id="dashboard-charts">
+        <article class="panel categories-panel" id="categories-panel">
+          <div class="panel-heading">
+            <div>
+              <h2 class="heading-with-icon">
+                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                  <use href="/assets/pie-chart-2-line.svg"></use>
+                </svg>
+                <span data-i18n="dashboard.categories.title">Come spendi</span>
+              </h2>
+              <p data-i18n="dashboard.categories.description">Le categorie che incidono di più sulle tue uscite.</p>
+            </div>
+            <span class="small-tag" data-i18n="dashboard.categories.eyebrow">PER CATEGORIA</span>
+          </div>
+          <div class="categories-viewport" id="categories-viewport"><div id="category-chart"></div></div>
+          <button class="button-with-icon secondary small category-toggle" id="toggle-categories" aria-expanded="false" aria-controls="categories-viewport" hidden="">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/arrow-right-s-line.svg"></use>
+            </svg>
+            <span data-i18n="dashboard.categories.show_all">Mostra tutte le categorie</span>
+          </button>
+        </article>
+        <article class="panel trend-panel">
+          <div class="panel-heading">
+            <div>
+              <h2 class="heading-with-icon">
+                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                  <use href="/assets/line-chart-line.svg"></use>
+                </svg>
+                <span data-i18n="dashboard.annual.your_year">Il tuo anno</span>
+              </h2>
+              <p id="trend-caption" data-i18n="dashboard.chart.description">Come cambiano entrate e uscite, mese dopo mese.</p>
+            </div>
+          </div>
+          <div class="legend">
+            <span><i class="income-dot"></i> <span data-i18n="dashboard.metrics.income">Entrate</span></span>
+            <span><i class="expense-dot"></i> <span data-i18n="dashboard.metrics.expenses">Uscite</span></span>
+            <span>
+              <i class="deduction-dot"></i>
+              <span data-i18n="dashboard.deductions.title">Detrazioni fiscali</span>
+            </span>
+          </div>
+          <div id="month-chart" class="month-chart"></div>
+        </article>
+      </div>
+      <article class="panel planned-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/calendar-schedule-line.svg"></use>
+              </svg>
+              <span data-i18n="plans.upcoming">Le prossime entrate e spese</span>
+            </h2>
+            <p data-i18n="plans.description">I movimenti previsti per i tuoi prodotti.</p>
+          </div>
+          <button type="button" id="new-plan" class="secondary button-with-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/calendar-schedule-line.svg"></use>
+            </svg>
+            <span data-i18n="plans.editor.new_title">Nuovo movimento previsto</span>
+          </button>
+        </div>
+        <p id="planned-summary" class="small-text muted"></p>
+        <div class="table-scroll planned-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="plans.fields.planned_date">Data prevista</th>
+                <th data-i18n="common.fields.transaction">Movimento</th>
+                <th data-i18n="common.fields.product">Prodotto</th>
+                <th class="number" data-i18n="common.fields.amount">Importo</th>
+                <th data-i18n="common.fields.status">Stato</th>
+                <th data-i18n="common.fields.actions">Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="planned-body"></tbody>
+          </table>
+        </div>
+      </article>
+      <div id="review-notice" class="notice warning" hidden=""></div>
+      <article class="panel recent-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/history-line.svg"></use>
+              </svg>
+              <span data-i18n="dashboard.recent.title">Gli ultimi movimenti</span>
+            </h2>
+            <p data-i18n="dashboard.recent.description">I movimenti più recenti del periodo selezionato.</p>
+          </div>
+          <button class="button-with-icon secondary" data-go="transactions">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/list-check-2.svg"></use>
+            </svg>
+            <span data-i18n="dashboard.recent.view_all">Vedi tutti i movimenti</span>
+          </button>
+        </div>
+        <div id="recent-list"></div>
+      </article>
+    </section>
+    <section id="view-transactions" class="view" hidden="">
+      <header class="page-header">
+        <div>
+          <h1 data-i18n="transactions.title">Movimenti</h1>
+          <p data-i18n="transactions.description">Cerca, modifica e organizza i tuoi movimenti.</p>
+        </div>
+        <div class="header-actions">
+          <button id="export" class="secondary button-with-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/file-excel-2-line.svg"></use>
+            </svg>
+            <span data-i18n="exports.title">Esporta in Excel</span>
+          </button>
+          <button id="new-movement" class="primary button-with-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/add-circle-line.svg"></use>
+            </svg>
+            <span data-i18n="transactions.editor.new_title">Nuovo movimento</span>
+          </button>
+        </div>
+      </header>
+      <div class="filter-panel">
+        <label class="search-label">
+          <span class="sr-only" data-i18n="transactions.filters.search_label">Cerca nei movimenti</span>
+          <input id="filter-search" type="search" placeholder="Cerca nella descrizione o nelle note…" data-i18n-placeholder="transactions.filters.search_placeholder">
+        </label>
+        <label><span data-i18n="common.fields.product">Prodotto</span><select id="filter-account"></select></label>
+        <label><span data-i18n="common.fields.category">Categoria</span><select id="filter-category"></select></label>
+        <label>
+          <span data-i18n="common.fields.type">Tipo</span>
+          <select id="filter-kind">
+            <option value="" data-i18n="transactions.filters.all_types">Tutti i tipi</option>
+            <option value="expense" data-i18n="transactions.filters.expenses">Spese</option>
+            <option value="income" data-i18n="dashboard.metrics.income">Entrate</option>
+            <option value="transfer" data-i18n="transactions.filters.transfers">Trasferimenti</option>
+          </select>
+        </label>
+        <div class="date-field">
+          <label for="filter-from"><span data-i18n="common.period.from">Dal</span></label>
+          <span class="date-input-wrap">
+            <input type="date" id="filter-from">
+            <button
+                type="button"
+                class="date-picker-button"
+                id="open-filter-from"
+                aria-label="Apri calendario: dal"
+                title="Apri calendario"
+                data-i18n-title="common.open_calendar"
+                data-i18n-aria-label="common.period.open_calendar_from">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/calendar-2-line.svg"></use>
+              </svg>
+            </button>
+          </span>
+        </div>
+        <div class="date-field">
+          <label for="filter-to"><span data-i18n="common.period.to">Al</span></label>
+          <span class="date-input-wrap">
+            <input type="date" id="filter-to">
+            <button
+                type="button"
+                class="date-picker-button"
+                id="open-filter-to"
+                aria-label="Apri calendario: al"
+                title="Apri calendario"
+                data-i18n-title="common.open_calendar"
+                data-i18n-aria-label="common.period.open_calendar_to">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/calendar-2-line.svg"></use>
+              </svg>
+            </button>
+          </span>
+        </div>
+        <div class="filter-selection-actions">
+          <button id="reset-filters" class="button-with-icon secondary">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/refresh-line.svg"></use>
+            </svg>
+            <span data-i18n="transactions.filters.reset">Azzera filtri</span>
+          </button>
+          <button id="toggle-bulk" class="button-with-icon secondary" type="button" hidden="">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/list-check-2.svg"></use>
+            </svg>
+            <span data-i18n="transactions.bulk.select">Seleziona movimenti</span>
+          </button>
+        </div>
+      </div>
+      <div id="bulk-selection-bar" class="notice bulk-toolbar" hidden="">
+        <span id="bulk-selection-count" role="status" aria-live="polite"></span>
+        <button id="bulk-unlink-transfer" type="button" class="button-with-icon secondary small" hidden="">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/exchange-line.svg"></use>
+          </svg>
+          <span data-i18n="transactions.unlink.title">Scollega trasferimento</span>
+        </button>
+        <button id="bulk-link-transfer" type="button" class="button-with-icon secondary small" hidden="">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/exchange-line.svg"></use>
+          </svg>
+          <span data-i18n="transactions.link.title">Collega come trasferimento</span>
+        </button>
+        <button id="bulk-preview" type="button" class="button-with-icon primary small danger-action" disabled="">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/delete-bin-line.svg"></use>
+          </svg>
+          <span data-i18n="transactions.bulk.delete_selected">Elimina selezionati</span>
+        </button>
+      </div>
+      <div class="table-toolbar">
+        <span id="filtered-summary"></span>
+        <label class="check-label">
+          <input type="checkbox" id="filter-deduction">
+          <span data-i18n="transactions.filters.deductions_only">Solo detrazioni fiscali</span>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="filter-unclassified">
+          <span data-i18n="transactions.filters.uncategorised_only">Solo da classificare</span>
+        </label>
+      </div>
+      <div class="panel table-panel">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th id="bulk-select-column" hidden="">
+                  <input id="bulk-select-page" type="checkbox" aria-label="Seleziona questa pagina" data-i18n-aria-label="transactions.bulk.select_page">
+                </th>
+                <th data-i18n="common.fields.date">Data</th>
+                <th data-i18n="common.fields.transaction">Movimento</th>
+                <th data-i18n="common.fields.category">Categoria</th>
+                <th data-i18n="common.fields.product">Prodotto</th>
+                <th data-i18n="common.fields.type">Tipo</th>
+                <th class="number" data-i18n="common.fields.amount">Importo</th>
+                <th><span data-i18n="common.fields.actions">Azioni</span></th>
+              </tr>
+            </thead>
+            <tbody id="transactions-body"></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <button class="button-with-icon secondary small" id="previous-page">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/arrow-left-s-line.svg"></use>
+            </svg>
+            <span data-i18n="common.pagination.previous">← Precedenti</span>
+          </button>
+          <span id="page-label"></span>
+          <button class="button-with-icon secondary small" id="next-page">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/arrow-right-s-line.svg"></use>
+            </svg>
+            <span data-i18n="common.pagination.next">Successivi →</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section id="view-import" class="view" hidden="">
+      <header class="page-header">
+        <div>
+          <h1 id="import-title" data-i18n="imports.title">Importa movimenti</h1>
+          <p data-i18n="imports.steps.upload_description">Carica un file Excel o CSV, controlla i dati e scegli quali movimenti salvare.</p>
+        </div>
+        <div class="header-actions">
+          <button id="open-import-batches" class="button-with-icon secondary" type="button" hidden="">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/history-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.batches.title">Importazioni precedenti</span>
+          </button>
+        </div>
+      </header>
+      <div class="steps">
+        <span class="step active" id="step-file" aria-current="step">1. <b data-i18n="imports.steps.upload">Carica il file</b></span>
+        <span class="step" id="step-review">2. <b data-i18n="imports.steps.review">Controlla i movimenti</b></span>
+        <span class="step" id="step-done">3. <b data-i18n="common.actions.confirm">Conferma</b></span>
+      </div>
+      <div id="upload-panel" class="panel upload-panel modal-large">
+        <div class="import-options">
+          <div class="product-picker" id="import-product-picker">
+            <span id="import-product-label" class="field-label" data-i18n="common.fields.product">Prodotto</span>
+            <select id="import-account" hidden="" aria-hidden="true" tabindex="-1"></select>
+            <button
+                type="button"
+                id="import-product-trigger"
+                class="product-picker-trigger"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="import-product-options"
+                aria-labelledby="import-product-label import-product-trigger"></button>
+            <div id="import-product-options" class="product-picker-options" role="listbox" aria-label="Prodotto" hidden="" data-i18n-aria-label="common.fields.product"></div>
+          </div>
+          <div class="import-note" id="import-product-note" data-i18n="imports.description">Importa separatamente i prodotti nel profilo attivo. Le categorie presenti nel file vengono mantenute.</div>
+        </div>
+        <div class="custom-import-format">
+          <div class="product-picker model-picker" id="import-model-picker">
+            <span id="import-model-label" class="field-label" data-i18n="imports.mapping.model">Modello</span>
+            <select id="custom-template" hidden="" aria-hidden="true" tabindex="-1">
+              <option value="" data-i18n="imports.mapping.no_model">Nessun modello - Abbina le colonne</option>
+            </select>
+            <button
+                type="button"
+                id="import-model-trigger"
+                class="product-picker-trigger"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="import-model-options"
+                aria-labelledby="import-model-label import-model-trigger"></button>
+            <div id="import-model-options" class="product-picker-options" role="listbox" aria-label="Modello" hidden="" data-i18n-aria-label="imports.mapping.model"></div>
+          </div>
+        </div>
+        <label class="dropzone" id="dropzone" for="import-file">
+          <span class="upload-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/upload-2-line.svg"></use>
+            </svg>
+          </span>
+          <strong id="import-file-label" data-i18n="imports.file.choose">Scegli il file da importare</strong>
+          <span data-i18n="imports.file.drop_zone">Trascina qui il file oppure fai clic per sceglierlo</span>
+          <span class="file-types" data-i18n="imports.file.accepted_formats">Excel (.xlsx) o CSV · Massimo 15 MB</span>
+          <span class="native-file-field"><input id="import-file" type="file" accept=".xlsx,.csv"></span>
+        </label>
+        <p id="upload-status" class="small-text muted" role="status"></p>
+        <section id="custom-mapping-panel" class="custom-mapping-panel" hidden="" aria-labelledby="custom-mapping-title">
+          <h2 id="custom-mapping-title" class="heading-with-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/layout-column-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.steps.match_columns">Abbina le colonne</span>
+          </h2>
+          <p id="custom-mapping-error" class="notice danger" role="alert" hidden=""></p>
+          <p class="small-text muted" data-i18n="models.editor.check_matches">Controlla gli abbinamenti proposti. Indica la data e l’importo, oppure la data e le colonne delle entrate e delle uscite. In questa fase non viene salvato alcun movimento.</p>
+          <div class="custom-source-options">
+            <label><span data-i18n="imports.mapping.sheet">Foglio</span><select id="custom-sheet"></select></label>
+            <label>
+              <span data-i18n="models.options.header_row">Riga delle intestazioni</span>
+              <input type="number" id="custom-header" min="1" step="1" max="10000">
+            </label>
+            <label>
+              <span data-i18n="models.options.delimiter">Separatore CSV</span>
+              <select id="custom-delimiter">
+                <option value="auto" data-i18n="models.values.auto">Automatico</option>
+                <option value=";" data-i18n="models.delimiters.semicolon">Punto e virgola</option>
+                <option value="," data-i18n="models.delimiters.comma">Virgola</option>
+                <option value="	" data-i18n="models.delimiters.tab">Tabulazione</option>
+              </select>
+            </label>
+            <button type="button" class="secondary small button-with-icon" id="custom-reinspect">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/refresh-line.svg"></use>
+              </svg>
+              <span data-i18n="imports.mapping.reload_columns">Rileggi colonne</span>
+            </button>
+          </div>
+          <div id="custom-warning" class="notice warning" role="status" hidden=""></div>
+          <div class="table-scroll custom-sample">
+            <table id="custom-sample-table">
+              <caption data-i18n="imports.preview.title">Anteprima del file</caption>
+              <thead id="custom-sample-head"></thead>
+              <tbody id="custom-sample-body"></tbody>
+            </table>
+          </div>
+          <div class="custom-source-options">
+            <label>
+              <span data-i18n="imports.mapping.amount_mode">Indicazione degli importi</span>
+              <select id="custom-amount-mode">
+                <option value="signed" data-i18n="models.values.signed_hint">Positivo per entrate, negativo per uscite (1 colonna)</option>
+                <option value="split" data-i18n="models.values.split_hint">Entrate e uscite separate (2 colonne)</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="models.options.decimal">Formato degli importi</span>
+              <select id="custom-decimal">
+                <option value="auto" data-i18n="models.decimal_options.auto">Automatico (verifica l’anteprima)</option>
+                <option value="comma" data-i18n="models.decimal_options.comma">1.234,56 - virgola decimale</option>
+                <option value="dot" data-i18n="models.decimal_options.dot">1,234.56 - punto decimale</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="models.options.date_format">Formato delle date</span>
+              <select id="custom-date-format">
+                <option value="auto" data-i18n="models.date_options.auto">Automatico (giorno/mese)</option>
+                <option value="dmy" data-i18n="models.values.dmy">Giorno / mese / anno</option>
+                <option value="mdy" data-i18n="models.values.mdy">Mese / giorno / anno</option>
+                <option value="ymd" data-i18n="models.values.ymd">Anno / mese / giorno</option>
+              </select>
+            </label>
+          </div>
+          <div class="custom-field-grid">
+            <label id="custom-field-date">
+              <span data-i18n="common.fields.date">Data</span>
+              <span class="required-marker" aria-hidden="true">*</span>
+              <select aria-required="true" id="custom-map-date"></select>
+            </label>
+            <label id="custom-field-amount">
+              <span data-i18n="common.fields.amount">Importo</span>
+              <span class="required-marker" aria-hidden="true">*</span>
+              <select aria-required="true" id="custom-map-amount"></select>
+            </label>
+            <label id="custom-field-income">
+              <span data-i18n="dashboard.metrics.income">Entrate</span>
+              <select id="custom-map-income"></select>
+            </label>
+            <label id="custom-field-expense">
+              <span data-i18n="dashboard.metrics.expenses">Uscite</span>
+              <select id="custom-map-expense"></select>
+            </label>
+            <label id="custom-field-category">
+              <span data-i18n="common.fields.category">Categoria</span>
+              <select id="custom-map-category"></select>
+            </label>
+            <label id="custom-field-description">
+              <span data-i18n="common.fields.description">Descrizione</span>
+              <span class="required-marker" aria-hidden="true">*</span>
+              <select aria-required="true" id="custom-map-description"></select>
+            </label>
+            <label id="custom-field-note">
+              <span data-i18n="common.fields.notes">Note</span>
+              <select id="custom-map-note"></select>
+            </label>
+            <label id="custom-field-currency">
+              <span data-money-label="imports.mapping.currency_profile_only">Divisa</span>
+              <select id="custom-map-currency"></select>
+            </label>
+          </div>
+          <div id="import-auto-categories-panel" hidden="">
+            <label class="check-label">
+              <input id="import-auto-categories" type="checkbox">
+              <span data-i18n="imports.categories.create_missing">Crea automaticamente le categorie mancanti</span>
+            </label>
+            <p class="notice info" data-i18n="imports.categories.create_missing_note">Le categorie del file non ancora presenti in Pecunia verranno create al momento della conferma dell'importazione.</p>
+          </div>
+          <div class="custom-template-save">
+            <label>
+              <span data-i18n="models.name">Nome del modello</span>
+              <input id="custom-template-name" maxlength="80" placeholder="Es. CSV della mia banca" autocomplete="off" data-i18n-placeholder="models.name_placeholder">
+            </label>
+            <button type="button" class="secondary small button-with-icon" id="save-custom-template">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/save-3-line.svg"></use>
+              </svg>
+              <span id="save-custom-template-label" data-i18n="models.save">Salva modello</span>
+            </button>
+          </div>
+          <p class="small-text muted" data-i18n="imports.mapping.save_as_model_hint">Salva questi abbinamenti per riutilizzarli con file simili. Il modello sarà disponibile nel profilo attivo.</p>
+          <div class="custom-import-actions">
+            <button type="button" class="secondary button-with-icon" id="custom-reset">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/folder-open-line.svg"></use>
+              </svg>
+              <span data-i18n="imports.file.change">Cambia file</span>
+            </button>
+            <button type="button" class="primary button-with-icon" id="custom-preview">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/file-search-line.svg"></use>
+              </svg>
+              <span data-i18n="imports.steps.review">Controlla i movimenti</span>
+            </button>
+          </div>
+        </section>
+        <div class="import-note">
+          <strong data-i18n="imports.file.originals_unchanged">I file originali restano intatti.</strong>
+          <span data-i18n="imports.commit.saved_after_confirm">I movimenti vengono salvati solo dopo la tua conferma.</span>
+        </div>
+      </div>
+      <p id="import-currency-note" class="small-text muted"></p>
+      <div id="preview-panel" hidden="">
+        <div id="preview-destination" class="import-destination" role="status"></div>
+        <div id="preview-summary" class="preview-summary"></div>
+        <div id="preview-errors" class="notice danger" hidden=""></div>
+        <div class="notice" data-i18n="imports.preview.categories_note">Puoi modificare le categorie proposte. I movimenti già presenti o simili sono deselezionati. Controllali prima di includerli nell’importazione.</div>
+        <div class="table-toolbar">
+          <label class="check-label">
+            <input id="select-new" type="checkbox" checked="">
+            <span data-i18n="imports.preview.select_all_new">Seleziona tutti i nuovi</span>
+          </label>
+          <span id="selection-count"></span>
+          <button id="match-import-transfers" type="button" class="secondary small button-with-icon" disabled>
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/exchange-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.transfers.title">Abbina trasferimenti</span>
+          </button>
+          <button id="match-import-categories" type="button" class="secondary small button-with-icon" hidden="">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/list-check-2.svg"></use>
+            </svg>
+            <span data-i18n="imports.categories.match">Abbina categorie</span>
+          </button>
+        </div>
+        <div class="panel table-panel">
+          <div class="table-scroll preview-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="common.actions.save">Salva</th>
+                  <th data-i18n="common.fields.date">Data</th>
+                  <th data-i18n="imports.mapping.description_original_category">Descrizione / categoria originale</th>
+                  <th data-i18n="common.fields.product">Prodotto</th>
+                  <th data-i18n="common.fields.category">Categoria</th>
+                  <th data-i18n="common.fields.type">Tipo</th>
+                  <th class="number" data-i18n="common.fields.amount">Importo</th>
+                  <th data-i18n="common.actions.review">Verifica</th>
+                </tr>
+              </thead>
+              <tbody id="preview-body"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <button type="button" class="button-with-icon secondary small" id="preview-previous">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/arrow-left-s-line.svg"></use>
+              </svg>
+              <span data-i18n="common.pagination.previous">Precedenti</span>
+            </button>
+            <span id="preview-page-label" role="status"></span>
+            <button type="button" class="button-with-icon secondary small" id="preview-next">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/arrow-right-s-line.svg"></use>
+              </svg>
+              <span data-i18n="common.pagination.next">Successivi</span>
+            </button>
+          </div>
+        </div>
+        <div class="import-footer">
+          <button id="cancel-preview" class="secondary button-with-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/folder-open-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.file.change">Cambia file</span>
+          </button>
+          <button id="confirm-import" class="primary button-with-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/upload-2-line.svg"></use>
+            </svg>
+            <span id="confirm-import-label" data-i18n="imports.commit.confirm">Conferma importazione</span>
+          </button>
+        </div>
+      </div>
+      <div id="import-done" class="empty-card" hidden="">
+        <div class="empty-symbol">✓</div>
+        <h2 data-i18n="imports.commit.complete_title">Importazione completata</h2>
+        <p id="import-done-text"></p>
+        <div class="import-done-actions">
+          <button class="button-with-icon primary" data-go="transactions">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/list-check-2.svg"></use>
+            </svg>
+            <span data-i18n="dashboard.categories.view_transactions">Vedi i movimenti</span>
+          </button>
+          <button class="button-with-icon secondary" id="import-another">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/upload-2-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.commit.import_another">Importa un altro file</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section id="view-settings" class="view" hidden="">
+      <header class="page-header">
+        <div>
+          <h1 data-i18n="settings.title">Impostazioni</h1>
+          <p data-i18n="settings.description">Organizza profili, prodotti e categorie. Imposta saldi, obiettivi e regole come preferisci.</p>
+        </div>
+      </header>
+      <button type="button" id="reload-settings" hidden="" class="secondary small button-with-icon">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/refresh-line.svg"></use>
+        </svg>
+        <span data-i18n="settings.reload.action">Ricarica impostazioni</span>
+      </button>
+      <p id="settings-save-error" class="settings-save-error" role="alert" tabindex="-1" hidden=""></p>
+      <article class="panel settings-panel interface-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <use href="/assets/settings-3-line.svg"></use>
+              </svg>
+              <span data-i18n="settings.interface.section_title">Interfaccia</span>
+            </h2>
+            <p data-i18n="settings.interface.summary">Personalizza lingua e aspetto di Pecunia. Le preferenze valgono per questa libreria su questo dispositivo.</p>
+          </div>
+        </div>
+        <div class="settings-section-row">
+          <div class="settings-section-copy">
+            <h3 id="settings-language-heading" class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/translate-2.svg"></use>
+              </svg>
+              <span data-i18n="settings.interface.language">Lingua</span>
+            </h3>
+            <p class="muted small-text" data-i18n="settings.interface.language_description">Scegli la lingua dell’interfaccia di Pecunia.</p>
+          </div>
+          <div class="settings-section-actions">
+            <select id="settings-language" aria-labelledby="settings-language-heading"></select>
+          </div>
+        </div>
+        <div class="settings-section-row">
+          <div class="settings-section-copy">
+            <h3 id="settings-theme-heading" class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/palette-line.svg"></use>
+              </svg>
+              <span data-i18n="settings.appearance.label">Aspetto</span>
+            </h3>
+            <p class="muted small-text" data-i18n="settings.appearance.description">Scegli il tema chiaro, scuro o automatico in base al sistema operativo.</p>
+            <p id="settings-theme-notice" class="notice warning" role="status" hidden=""></p>
+          </div>
+          <div class="settings-section-actions">
+            <select id="settings-theme" aria-labelledby="settings-theme-heading">
+              <option value="system" data-i18n="settings.appearance.system">Sistema</option>
+              <option value="light" data-i18n="settings.appearance.light">Chiaro</option>
+              <option value="dark" data-i18n="settings.appearance.dark">Scuro</option>
+            </select>
+          </div>
+        </div>
+      </article>
+      <article id="settings-products-panel" class="panel settings-panel settings-badges-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 id="accounts-heading" class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/bank-card-line.svg"></use>
+              </svg>
+              <span data-i18n="products.title">Prodotti</span>
+            </h2>
+            <p data-i18n="products.panel_description">Organizza i prodotti per gruppo e consulta obiettivi e saldi iniziali.</p>
+          </div>
+          <div class="badge-panel-actions">
+            <input type="hidden" id="accounts-order" value="manual">
+            <button type="button" id="sort-accounts" class="secondary small button-with-icon" data-i18n-title="products.groups.sort_hint">
+              <svg class="button-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/sort-alphabet-asc.svg"></use>
+              </svg>
+              <span data-i18n="products.groups.sort_alphabetical">Ordina A-Z</span>
+            </button>
+            <button type="button" id="new-group" class="secondary small button-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/add-circle-line.svg"></use>
+              </svg>
+              <span data-i18n="products.groups.new">Nuovo gruppo</span>
+            </button>
+            <button type="button" class="secondary small button-with-icon" data-add-badge="accounts">
+              <svg class="button-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/bank-card-line.svg"></use>
+              </svg>
+              <span data-i18n="products.editor.new_title">Nuovo prodotto</span>
+            </button>
+          </div>
+        </div>
+        <p id="product-move-help" class="sr-only" data-i18n="products.move.surface_hint"></p>
+        <div id="settings-accounts"><div id="opening-balances-list"></div></div>
+      </article>
+      <article class="panel settings-panel settings-badges-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 id="categories-heading" class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/price-tag-3-line.svg"></use>
+              </svg>
+              <span data-i18n="categories.title">Categorie</span>
+            </h2>
+            <p data-i18n="categories.description">Organizza i movimenti come preferisci. Fai clic su una categoria per rinominarla.</p>
+          </div>
+          <div class="badge-panel-actions">
+            <input type="hidden" id="categories-order" value="manual">
+            <button type="button" class="secondary small button-with-icon" data-add-badge="categories">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/price-tag-3-line.svg"></use>
+              </svg>
+              <span data-i18n="categories.editor.new_title">Nuova categoria</span>
+            </button>
+            <button type="button" id="delete-all-categories" class="secondary small button-with-icon danger-action" disabled="">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/delete-bin-line.svg"></use>
+              </svg>
+              <span data-i18n="categories.delete_all.title">Elimina categorie</span>
+            </button>
+          </div>
+        </div>
+        <div id="settings-categories" class="settings-badges" role="list" aria-labelledby="categories-heading"></div>
+      </article>
+      <article id="settings-rules-panel" class="panel settings-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/file-list-3-line.svg"></use>
+              </svg>
+              <span data-i18n="rules.title">Regole sulle descrizioni</span>
+            </h2>
+            <p data-i18n="rules.description">Assegna automaticamente la categoria in base alla descrizione dei movimenti. La prima regola corrispondente ha la precedenza.</p>
+          </div>
+          <div class="badge-panel-actions">
+            <button class="secondary small button-with-icon" id="add-rule">
+              <svg class="button-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/file-list-3-line.svg"></use>
+              </svg>
+              <span data-i18n="rules.add">Aggiungi regola</span>
+            </button>
+            <button type="button" id="delete-all-rules" class="secondary small button-with-icon danger-action" disabled>
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/delete-bin-line.svg"></use>
+              </svg>
+              <span data-i18n="rules.delete_all.title">Elimina regole</span>
+            </button>
+          </div>
+        </div>
+        <div id="rules-list"></div>
+        <div id="rules-order-status" class="sr-only" role="status" aria-live="polite"></div>
+      </article>
+      <article id="settings-models-panel" class="panel settings-panel settings-badges-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 id="models-heading" class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/list-view.svg"></use>
+              </svg>
+              <span data-i18n="models.title">Modelli di importazione</span>
+            </h2>
+            <p data-i18n="models.description">Salva come leggere i tuoi file e riutilizza gli abbinamenti nelle prossime importazioni. Fai clic su un modello per modificarlo.</p>
+          </div>
+          <div class="badge-panel-actions model-header-actions">
+            <button type="button" id="new-model" class="secondary small button-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/add-circle-line.svg"></use>
+              </svg>
+              <span data-i18n="models.editor.new_title">Nuovo modello</span>
+            </button>
+            <button type="button" id="delete-all-models" class="secondary small button-with-icon danger-action" disabled>
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/delete-bin-line.svg"></use>
+              </svg>
+              <span data-i18n="models.delete_all.title">Elimina modelli</span>
+            </button>
+          </div>
+        </div>
+        <div id="settings-models" class="settings-badges" role="list" aria-labelledby="models-heading"></div>
+        <section class="model-exchange-section settings-section-row" aria-labelledby="models-exchange-heading">
+          <div class="model-exchange-copy settings-section-copy">
+            <h3 id="models-exchange-heading" class="heading-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/exchange-line.svg"></use>
+              </svg>
+              <span data-i18n="models.exchange.title">Scambio dati</span>
+            </h3>
+            <p class="muted small-text" data-i18n="models.exchange.description">Importa ed esporta i tuoi modelli in formato JSON.</p>
+          </div>
+          <div class="settings-section-actions model-exchange-actions">
+            <button type="button" id="import-models" class="secondary button-with-icon">
+              <svg class="ui-icon" aria-hidden="true"><use href="/assets/upload-2-line.svg"></use></svg>
+              <span data-i18n="models.exchange.import_title">Importa JSON</span>
+            </button>
+            <button type="button" id="export-models" class="secondary button-with-icon">
+              <svg class="ui-icon" aria-hidden="true"><use href="/assets/download-2-line.svg"></use></svg>
+              <span data-i18n="models.exchange.export_all">Esporta tutti</span>
+            </button>
+            <input id="model-json-file" type="file" accept=".json,application/json" hidden="">
+          </div>
+        </section>
+      </article>
+    </section>
+  </main>
+  <dialog id="planned-dialog" aria-labelledby="planned-title" class="dialog-shell dialog-aligned modal-medium">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="plans.dialog_context">PIANIFICAZIONE</span>
+        <h2 id="planned-title" data-i18n="plans.editor.new_title">Nuovo movimento previsto</h2>
+      </div>
+      <button
+          type="button"
+          id="close-planned"
+          class="icon-button"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <form id="planned-form" class="dialog-scroll">
+      <p class="muted definitive-onboarding-copy" data-i18n="plans.editor.intro">Indica tipo, data e importo del movimento che vuoi pianificare.</p>
+      <div id="planned-error" class="notice danger" role="alert" hidden=""></div>
+      <input id="planned-id" type="hidden">
+      <div class="form-grid">
+        <label>
+          <span data-i18n="common.fields.type">Tipo</span>
+          <select id="planned-kind">
+            <option value="expense" data-i18n="transactions.kinds.expense">Spesa</option>
+            <option value="income" data-i18n="transactions.kinds.income">Entrata</option>
+            <option value="transfer" data-i18n="transactions.kinds.transfer">Trasferimento interno</option>
+          </select>
+        </label>
+        <label class="full" id="planned-destination-field" hidden="">
+          <span data-i18n="transactions.editor.destination_product">Prodotto destinatario</span>
+          <select id="planned-destination"></select>
+        </label>
+        <div class="date-field">
+          <label for="planned-date"><span data-i18n="plans.fields.planned_date">Data prevista</span></label>
+          <span class="date-input-wrap">
+            <input id="planned-date" type="date" min="1900-01-01" max="2200-12-31" required="">
+            <button type="button" id="open-planned-date" class="date-picker-button" aria-label="Apri calendario" data-i18n-aria-label="common.open_calendar">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <use href="/assets/calendar-2-line.svg"></use>
+              </svg>
+            </button>
+          </span>
+        </div>
+        <label>
+          <span data-money-label="transactions.editor.amount_with_currency">Importo</span>
+          <input id="planned-amount" inputmode="decimal" required="" placeholder="0,00" data-i18n-placeholder="common.amount_placeholder">
+        </label>
+        <label>
+          <span id="planned-product-label" data-i18n="transactions.editor.source_product">Prodotto di origine</span>
+          <select id="planned-product" required="">
+            <option value="" data-i18n="transactions.editor.source_product">Prodotto di origine</option>
+          </select>
+        </label>
+        <label><span data-i18n="common.fields.category">Categoria</span><select id="planned-category"></select></label>
+        <label class="full">
+          <span data-i18n="common.fields.description">Descrizione</span>
+          <input id="planned-description" required="">
+        </label>
+      </div>
+      <label class="check-label definitive-choice">
+        <input type="checkbox" id="planned-suggestions" checked="">
+        <span data-i18n="plans.match.suggest">Suggerisci abbinamenti con i movimenti effettivi</span>
+      </label>
+      <div class="dialog-footer">
+        <button type="button" class="secondary button-with-icon" data-cancel-via="close-planned">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <button type="submit" class="button-with-icon primary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/save-3-line.svg"></use>
+          </svg>
+          <span data-i18n="plans.editor.save">Salva movimento previsto</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="planned-match-dialog" aria-labelledby="planned-match-dialog-title" class="dialog-shell dialog-aligned modal-medium">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="plans.dialog_context">PIANIFICAZIONE</span>
+        <h2 id="planned-match-dialog-title" data-i18n="plans.match.with_actual">Abbina al movimento effettivo</h2>
+      </div>
+      <button
+          type="button"
+          id="close-planned-match"
+          class="icon-button"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <form id="planned-match-form" class="dialog-scroll">
+      <p class="small-text muted" data-i18n="plans.match.description">Collega il movimento previsto a quello effettivo. Nel calcolo verrà considerato solo quello effettivo, anche se la data o l’importo sono diversi.</p>
+      <div id="planned-match-error" class="notice danger" role="alert" hidden=""></div>
+      <input id="planned-match-id" type="hidden">
+      <p id="planned-match-description"></p>
+      <input id="planned-match-transaction" type="hidden">
+      <label for="planned-match-search">
+        <span data-i18n="plans.match.search">Cerca per descrizione, data o importo</span>
+        <input id="planned-match-search" type="search" autocomplete="off" aria-controls="planned-match-results" aria-describedby="planned-match-results-status">
+      </label>
+      <p id="planned-match-selected" class="notice match-selected" role="status"></p>
+      <fieldset class="match-results-fieldset">
+        <legend class="sr-only" data-i18n="plans.match.actual_transaction">Movimento effettivo</legend>
+        <div id="planned-match-results" class="match-results"></div>
+      </fieldset>
+      <div class="match-pagination">
+        <button type="button" class="button-with-icon secondary small" id="planned-match-previous">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/arrow-left-s-line.svg"></use>
+          </svg>
+          <span data-i18n="common.pagination.previous">Precedenti</span>
+        </button>
+        <span id="planned-match-results-status" role="status" aria-live="polite"></span>
+        <button type="button" class="button-with-icon secondary small" id="planned-match-next">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/arrow-right-s-line.svg"></use>
+          </svg>
+          <span data-i18n="common.pagination.next">Successivi</span>
+        </button>
+      </div>
+      <span id="planned-match-note"></span>
+      <div class="dialog-footer">
+        <button type="button" class="secondary button-with-icon" data-cancel-via="close-planned-match">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <button type="submit" class="button-with-icon primary" id="planned-match-save">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/checkbox-circle-line.svg"></use>
+          </svg>
+          <span data-i18n="plans.match.confirm">Conferma abbinamento</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="edit-dialog" aria-labelledby="edit-title" class="dialog-shell dialog-aligned modal-medium">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="transactions.dialog_context">MOVIMENTI</span>
+        <h2 id="edit-title" data-i18n="transactions.editor.edit_title">Modifica movimento</h2>
+      </div>
+      <button
+          type="button"
+          class="icon-button"
+          id="close-edit"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <form id="edit-form" class="dialog-scroll">
+      <p class="muted definitive-onboarding-copy" data-i18n="transactions.editor.intro">Indica tipo, data, importo e prodotto del movimento.</p>
+      <div id="edit-error" class="notice danger" role="alert" hidden=""></div>
+      <input type="hidden" id="edit-id">
+      <div class="form-grid">
+        <label class="full">
+          <span data-i18n="common.fields.type">Tipo</span>
+          <select id="edit-kind">
+            <option value="expense" data-i18n="transactions.kinds.expense">Spesa</option>
+            <option value="income" data-i18n="transactions.kinds.income">Entrata</option>
+            <option value="transfer" data-i18n="transactions.kinds.transfer">Trasferimento interno</option>
+          </select>
+        </label>
+        <label class="full" id="edit-destination-field" hidden="">
+          <span data-i18n="transactions.editor.destination_product">Prodotto destinatario</span>
+          <select id="edit-destination"></select>
+        </label>
+        <div class="date-field">
+          <label for="edit-date"><span data-i18n="common.fields.date">Data</span></label>
+          <span class="date-input-wrap">
+            <input id="edit-date" type="date" required="">
+            <button type="button" id="open-edit-date" class="date-picker-button" aria-label="Apri calendario" data-i18n-aria-label="common.open_calendar">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <use href="/assets/calendar-2-line.svg"></use>
+              </svg>
+            </button>
+          </span>
+        </div>
+        <label>
+          <span data-money-label="transactions.editor.amount_with_currency">Importo</span>
+          <input
+              id="edit-amount"
+              title="Inserisci un importo positivo maggiore di zero, senza il segno meno."
+              inputmode="decimal"
+              required=""
+              data-i18n-title="validation.amount_positive"
+              placeholder="0,00"
+              data-i18n-placeholder="common.amount_placeholder">
+        </label>
+        <label>
+          <span id="edit-product-label" data-i18n="transactions.editor.source_product">Prodotto di origine</span>
+          <select id="edit-account" required="">
+            <option value="" data-i18n="transactions.editor.source_product">Prodotto di origine</option>
+          </select>
+        </label>
+        <label><span data-i18n="common.fields.category">Categoria</span><select id="edit-category"></select></label>
+        <label class="full">
+          <span data-i18n="common.fields.description">Descrizione</span>
+          <input id="edit-description" required="">
+        </label>
+        <label class="full">
+          <span data-i18n="common.fields.notes">Note</span>
+          <textarea id="edit-note" rows="3"></textarea>
+        </label>
+      </div>
+      <div class="deduction-fields">
+        <label class="check-label definitive-choice">
+          <input type="checkbox" id="edit-deduction-enabled">
+          <span data-i18n="transactions.editor.deduction">Detrazione fiscale</span>
+        </label>
+        <label>
+          <span data-money-label="transactions.editor.amount_with_currency">Importo</span>
+          <input id="edit-deduction-amount" inputmode="decimal" disabled="" placeholder="0,00" data-i18n-placeholder="common.amount_placeholder">
+        </label>
+        <button type="button" id="copy-deduction-amount" class="button-with-icon secondary deduction-copy" disabled="">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/exchange-line.svg"></use>
+          </svg>
+          <span data-i18n="transactions.editor.copy_amount_to_deduction">Copia importo movimento</span>
+        </button>
+      </div>
+      <details id="edit-provenance" class="movement-provenance">
+        <summary data-i18n="transactions.source.title">Origine del movimento</summary>
+        <div id="edit-source-details"></div>
+      </details>
+      <div class="movement-secondary-actions">
+        <button type="button" id="unlink-movement" class="button-with-icon secondary small" hidden="">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/exchange-line.svg"></use>
+          </svg>
+          <span data-i18n="transactions.unlink.title">Scollega trasferimento</span>
+        </button>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="secondary button-with-icon" data-cancel-via="close-edit">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <div class="preview-movement-footer-actions">
+          <button type="button" id="delete-movement" class="button-with-icon secondary danger-action">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/delete-bin-line.svg"></use>
+            </svg>
+            <span data-i18n="common.actions.delete">Elimina</span>
+          </button>
+          <button class="button-with-icon primary" type="submit">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/save-3-line.svg"></use>
+            </svg>
+            <span data-i18n="transactions.editor.save">Salva movimento</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="model-editor-dialog" class="dialog-shell dialog-aligned modal-large model-editor-dialog preview-model-editor" aria-labelledby="model-editor-title">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="models.dialog_context">MODELLI DI IMPORTAZIONE</span>
+        <h2 id="model-editor-title" data-i18n="models.editor.new_title">Nuovo modello</h2>
+      </div>
+      <button
+          type="button"
+          class="icon-button"
+          id="close-model-editor"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <form id="model-editor-form" class="dialog-scroll">
+      <p class="muted definitive-onboarding-copy" data-i18n="models.editor.intro">Abbina le colonne del file ai dati che vuoi importare in Pecunia.</p>
+      <div id="model-editor-error" class="notice danger" role="alert" hidden=""></div>
+      <button type="button" class="secondary small button-with-icon" data-reload-settings="" hidden="">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/refresh-line.svg"></use>
+        </svg>
+        <span data-i18n="settings.reload.action">Ricarica impostazioni</span>
+      </button>
+      <section>
+        <h2 class="heading-with-icon">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/upload-2-line.svg"></use>
+          </svg>
+          <span data-i18n="models.sample.file">File di esempio</span>
+        </h2>
+        <label class="dropzone" id="model-preview-dropzone" for="model-preview-file">
+          <span class="upload-icon">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/upload-2-line.svg"></use>
+            </svg>
+          </span>
+          <strong data-i18n="imports.file.choose">Scegli il file da importare</strong>
+          <span data-i18n="imports.file.drop_zone">Trascina qui il file oppure fai clic per sceglierlo</span>
+          <span class="file-types" data-i18n="imports.file.accepted_formats">Excel (.xlsx) o CSV · Massimo 15 MB</span>
+          <span class="native-file-field"><input id="model-preview-file" type="file" accept=".xlsx,.csv"></span>
+        </label>
+        <p id="model-preview-status" class="small-text muted" role="status"></p>
+        <button type="button" class="secondary button-with-icon small" id="model-change-file">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/folder-open-line.svg"></use>
+          </svg>
+          <span data-i18n="imports.file.change">Cambia file</span>
+        </button>
+      </section>
+      <section id="model-preview-mapping-panel" class="custom-mapping-panel" hidden="" aria-labelledby="model-preview-mapping-title">
+        <h2 id="model-preview-mapping-title" class="heading-with-icon" tabindex="-1">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/layout-column-line.svg"></use>
+          </svg>
+          <span data-i18n="imports.steps.match_columns">Abbina le colonne</span>
+        </h2>
+        <p id="model-preview-mapping-error" class="notice danger" role="alert" hidden=""></p>
+        <p class="small-text muted" data-i18n="models.editor.check_matches">Controlla gli abbinamenti proposti. Indica la data e l’importo, oppure la data e le colonne delle entrate e delle uscite. In questa fase non viene salvato alcun movimento.</p>
+        <div class="custom-source-options">
+          <label><span data-i18n="imports.mapping.sheet">Foglio</span><select id="model-preview-sheet"></select></label>
+          <label>
+            <span data-i18n="models.options.header_row">Riga delle intestazioni</span>
+            <input
+                type="number"
+                id="model-preview-header"
+                min="1"
+                step="1"
+                max="10000"
+                data-i18n-placeholder="models.options.header_row_placeholder"
+                placeholder="Lascia vuoto per trovarla automaticamente">
+          </label>
+          <label>
+            <span data-i18n="models.options.delimiter">Separatore CSV</span>
+            <select id="model-preview-delimiter">
+              <option value="auto" data-i18n="models.values.auto">Automatico</option>
+              <option value=";" data-i18n="models.delimiters.semicolon">Punto e virgola</option>
+              <option value="," data-i18n="models.delimiters.comma">Virgola</option>
+              <option value="	" data-i18n="models.delimiters.tab">Tabulazione</option>
+            </select>
+          </label>
+          <button type="button" class="secondary small button-with-icon" id="model-preview-reinspect">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/refresh-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.mapping.reload_columns">Rileggi colonne</span>
+          </button>
+        </div>
+        <div id="model-preview-warning" class="notice warning" role="status" hidden=""></div>
+        <p class="notice" data-i18n="models.sample.real_file">Questo campione proviene dal file scelto. La prova del modello non salva movimenti.</p>
+        <div class="table-scroll custom-sample">
+          <table id="model-preview-sample-table">
+            <caption data-i18n="imports.preview.title">Anteprima del file</caption>
+            <thead id="model-preview-sample-head"></thead>
+            <tbody id="model-preview-sample-body"></tbody>
+          </table>
+        </div>
+        <div class="custom-source-options">
+          <label>
+            <span data-i18n="imports.mapping.amount_mode">Indicazione degli importi</span>
+            <select id="model-preview-amount-mode">
+              <option value="signed" data-i18n="models.values.signed_hint">Positivo per entrate, negativo per uscite (1 colonna)</option>
+              <option value="split" data-i18n="models.values.split_hint">Entrate e uscite separate (2 colonne)</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="models.options.decimal">Formato degli importi</span>
+            <select id="model-preview-decimal">
+              <option value="auto" data-i18n="models.decimal_options.auto">Automatico (verifica l’anteprima)</option>
+              <option value="comma" data-i18n="models.decimal_options.comma">1.234,56 - virgola decimale</option>
+              <option value="dot" data-i18n="models.decimal_options.dot">1,234.56 - punto decimale</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="models.options.date_format">Formato delle date</span>
+            <select id="model-preview-date-format">
+              <option value="auto" data-i18n="models.date_options.auto">Automatico (giorno/mese)</option>
+              <option value="dmy" data-i18n="models.values.dmy">Giorno / mese / anno</option>
+              <option value="mdy" data-i18n="models.values.mdy">Mese / giorno / anno</option>
+              <option value="ymd" data-i18n="models.values.ymd">Anno / mese / giorno</option>
+            </select>
+          </label>
+        </div>
+        <div class="custom-field-grid">
+          <label id="model-preview-field-date">
+            <span data-i18n="common.fields.date">Data</span>
+            <span class="required-marker" aria-hidden="true">*</span>
+            <select aria-required="true" id="model-preview-map-date"></select>
+          </label>
+          <label id="model-preview-field-amount">
+            <span data-i18n="common.fields.amount">Importo</span>
+            <span class="required-marker" aria-hidden="true">*</span>
+            <select aria-required="true" id="model-preview-map-amount"></select>
+          </label>
+          <label id="model-preview-field-income">
+            <span data-i18n="dashboard.metrics.income">Entrate</span>
+            <select id="model-preview-map-income"></select>
+          </label>
+          <label id="model-preview-field-expense">
+            <span data-i18n="dashboard.metrics.expenses">Uscite</span>
+            <select id="model-preview-map-expense"></select>
+          </label>
+          <label id="model-preview-field-category">
+            <span data-i18n="common.fields.category">Categoria</span>
+            <select id="model-preview-map-category"></select>
+          </label>
+          <label id="model-preview-field-description">
+            <span data-i18n="common.fields.description">Descrizione</span>
+            <span class="required-marker" aria-hidden="true">*</span>
+            <select aria-required="true" id="model-preview-map-description"></select>
+          </label>
+          <label id="model-preview-field-note">
+            <span data-i18n="common.fields.notes">Note</span>
+            <select id="model-preview-map-note"></select>
+          </label>
+          <label id="model-preview-field-currency">
+            <span data-i18n="imports.mapping.currency">Divisa</span>
+            <select id="model-preview-map-currency"></select>
+          </label>
+        </div>
+        <div class="form-grid model-preview-name">
+          <label>
+            <span data-i18n="models.name">Nome del modello</span>
+            <input id="model-name" required="" autocomplete="off">
+          </label>
+          <label>
+            <span data-i18n="products.type_label">Tipo di prodotto</span>
+            <select id="model-product-type"></select>
+          </label>
+        </div>
+        <section class="model-test-section">
+          <h3 data-i18n="models.test.run">Prova il modello</h3>
+          <button type="button" id="model-test" class="secondary small button-with-icon" disabled="">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/file-search-line.svg"></use>
+            </svg>
+            <span data-i18n="models.test.run">Prova il modello</span>
+          </button>
+          <p id="model-test-status" class="muted small-text" role="status"></p>
+          <div class="table-scroll custom-sample" id="model-sample-preview" hidden="">
+            <table><thead id="model-sample-head"></thead><tbody id="model-sample-body"></tbody></table>
+          </div>
+        </section>
+      </section>
+      <div class="dialog-footer">
+        <button type="button" id="cancel-model-editor" class="button-with-icon secondary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <button type="submit" id="apply-model-editor" class="button-with-icon primary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/checkbox-circle-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.confirm_changes">Conferma modifiche</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="group-dialog" class="dialog-shell dialog-aligned modal-standard badge-dialog" aria-labelledby="group-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="settings.dialog_context">IMPOSTAZIONI</span>
+        <h2 id="group-dialog-title" data-i18n="products.groups.new">Nuovo gruppo</h2>
+      </div>
+      <button
+          type="button"
+          class="icon-button"
+          id="close-group"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <form id="group-form" class="dialog-scroll">
+      <p class="muted definitive-onboarding-copy" data-i18n="products.groups.editor_intro">Dai un nome al gruppo per riconoscere i prodotti che raccoglie.</p>
+      <div id="group-error" class="notice danger" role="alert" hidden=""></div>
+      <button type="button" class="secondary small button-with-icon" data-reload-settings="" hidden="">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/refresh-line.svg"></use>
+        </svg>
+        <span data-i18n="settings.reload.action">Ricarica impostazioni</span>
+      </button>
+      <label for="group-name">
+        <span data-i18n="common.fields.name">Nome</span>
+        <input id="group-name" required="" autocomplete="off">
+      </label>
+      <div class="dialog-footer">
+        <button type="button" id="cancel-group" class="secondary button-with-icon">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <button type="submit" class="primary button-with-icon">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/checkbox-circle-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.confirm_changes">Conferma modifiche</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="badge-dialog" class="dialog-shell dialog-aligned modal-standard badge-dialog" aria-labelledby="badge-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="settings.dialog_context">IMPOSTAZIONI</span>
+        <h2 id="badge-dialog-title" data-i18n="categories.editor.new_title">Nuova categoria</h2>
+      </div>
+      <button
+          type="button"
+          class="icon-button"
+          id="close-badge"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <form id="badge-form" class="dialog-scroll">
+      <p id="badge-dialog-intro" class="muted definitive-onboarding-copy" data-i18n="categories.editor.intro">Dai un nome alla categoria per ritrovarla quando classifichi un movimento.</p>
+      <div id="badge-error" class="notice danger" role="alert" hidden=""></div>
+      <button type="button" class="secondary small button-with-icon" data-reload-settings="" hidden="">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/refresh-line.svg"></use>
+        </svg>
+        <span data-i18n="settings.reload.action">Ricarica impostazioni</span>
+      </button>
+      <label for="badge-name">
+        <span data-i18n="common.fields.name">Nome</span>
+        <input id="badge-name" required="" autocomplete="off">
+      </label>
+      <div id="product-fields">
+        <label>
+          <span data-i18n="products.groups.assign">Assegna a gruppo</span>
+          <select id="product-group"></select>
+        </label>
+        <label>
+          <span data-i18n="products.type_label">Tipo di prodotto</span>
+          <select id="product-type">
+            <option value="checking" data-i18n="products.types.checking">Conto corrente</option>
+            <option value="prepaid_card" data-i18n="products.types.prepaid_card">Carta prepagata</option>
+            <option value="cash" data-i18n="products.types.cash">Contanti</option>
+          </select>
+        </label>
+        <section class="product-edit-goal">
+          <label class="check-label product-goal-toggle">
+            <input id="product-savings-enabled" type="checkbox">
+            <span data-i18n="products.goal.enable">Abilita obiettivo di risparmio</span>
+          </label>
+          <div id="product-goal-fields">
+            <label>
+              <span data-i18n="products.goal.mode">Modalità</span>
+              <select id="settings-target-mode">
+                <option value="percentage" data-i18n="products.goal.percentage_of_income">Percentuale delle entrate</option>
+                <option value="fixed" data-i18n="products.goal.fixed_amount">Importo fisso mensile</option>
+              </select>
+            </label>
+            <label id="settings-percentage-field">
+              <span data-i18n="products.goal.percentage">Percentuale da risparmiare</span>
+              <input type="number" id="settings-target" min="0" max="100" step="0.01" value="30">
+            </label>
+            <label id="settings-fixed-field" hidden="">
+              <span data-money-label="products.goal.monthly_amount">Importo da risparmiare al mese</span>
+              <input id="settings-target-fixed" inputmode="decimal" value="500,00" placeholder="0,00" data-i18n-placeholder="common.amount_placeholder">
+            </label>
+            <p class="muted small-text" data-i18n="products.goal.scope_note">L’obiettivo è mensile e specifico di questo prodotto nel profilo attivo. I mesi senza movimenti restano esclusi dal totale annuale. Le entrate includono ricariche e trasferimenti ricevuti.</p>
+          </div>
+        </section>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="button-with-icon secondary" id="cancel-badge">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <button type="submit" class="button-with-icon primary" id="save-badge">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/save-3-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.add">Aggiungi</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+  <div id="badge-order-status" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" hidden>
+    <span id="toast-icon" aria-hidden="true"></span>
+    <span id="toast-message" role="status" aria-live="polite" aria-atomic="true"></span>
+    <button id="toast-close" type="button" class="toast-close" data-i18n-aria-label="common.actions.close" aria-label="Chiudi">
+      <svg class="ui-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor">
+        <use href="/assets/close-line.svg"></use>
+      </svg>
+    </button>
+  </div>
+  <dialog id="model-exchange-dialog" class="dialog-shell dialog-aligned modal-large model-exchange-dialog" aria-labelledby="model-exchange-title">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="models.dialog_context">MODELLI DI IMPORTAZIONE</span>
+        <h2 id="model-exchange-title"></h2>
+      </div>
+      <button
+          type="button"
+          id="close-model-exchange"
+          class="icon-button"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-scroll exchange-content">
+      <div id="model-exchange-error" class="notice danger" role="alert" hidden=""></div>
+      <button type="button" class="secondary small button-with-icon" data-reload-settings="" hidden="">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/refresh-line.svg"></use>
+        </svg>
+        <span data-i18n="settings.reload.action">Ricarica impostazioni</span>
+      </button>
+      <p id="model-exchange-note"></p>
+
+      <div id="model-exchange-items"></div>
+      <label id="model-export-consent" class="check-label">
+        <input id="model-export-reviewed" type="checkbox">
+        <span data-i18n="models.exchange.export_consent">Ho verificato nomi, intestazioni e fogli da esportare.</span>
+      </label>
+      <div class="dialog-footer">
+        <button type="button" id="cancel-model-exchange" class="button-with-icon secondary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <button type="button" id="apply-model-exchange" class="button-with-icon primary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/checkbox-circle-line.svg"></use>
+          </svg>
+          <span></span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+  <dialog
+  id="delete-confirm-dialog"
+  class="dialog-shell dialog-aligned modal-standard delete-confirm-dialog"
+  aria-labelledby="delete-confirm-title"
+  aria-describedby="delete-confirm-message">
+    <div class="dialog-header">
+      <h2 id="delete-confirm-title" data-i18n="common.confirm_deletion">Conferma eliminazione</h2>
+      <button
+          type="button"
+          id="close-delete-confirm"
+          class="icon-button"
+          aria-label="Chiudi"
+          data-i18n-aria-label="common.actions.close"
+          title="Chiudi"
+          data-i18n-title="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-scroll">
+      <p id="delete-confirm-message"></p>
+      <div class="dialog-footer">
+        <button type="button" id="cancel-delete-confirm" class="button-with-icon secondary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel">Annulla</span>
+        </button>
+        <button type="button" id="accept-delete-confirm" class="button-with-icon primary danger-action">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/list-check-2.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.delete">Elimina</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="opening-dialog" class="dialog-shell dialog-aligned modal-standard badge-dialog" aria-labelledby="opening-title">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow dialog-context" data-i18n="settings.dialog_context">IMPOSTAZIONI</span>
+        <h2 id="opening-title" data-i18n="products.opening.title"></h2>
+      </div>
+      <button type="button" class="icon-button" data-close-product-dialog="opening" data-i18n-aria-label="common.actions.close">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/close-line.svg"></use>
+        </svg>
+      </button>
+    </div>
+    <form id="opening-form" class="dialog-scroll">
+      <p class="muted definitive-onboarding-copy" data-i18n="products.opening.intro">Indica il saldo del prodotto prima della data scelta.</p>
+      <div id="opening-error" class="notice danger" role="alert" hidden=""></div>
+      <button type="button" class="secondary button-with-icon" data-reload-settings="" hidden="">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <use href="/assets/refresh-line.svg"></use>
+        </svg>
+        <span data-i18n="settings.reload.action"></span>
+      </button>
+      <div id="opening-dialog-fields"></div>
+      <div class="dialog-footer">
+        <button type="button" class="secondary button-with-icon" data-close-product-dialog="opening">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/close-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.cancel"></span>
+        </button>
+        <button type="submit" class="primary button-with-icon">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/checkbox-circle-line.svg"></use>
+          </svg>
+          <span data-i18n="common.actions.confirm_changes"></span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+</body></html>

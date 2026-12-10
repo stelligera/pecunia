@@ -1,0 +1,8 @@
+{
+  "default": "it-IT",
+  "fallback": ["en-GB", "it-IT"],
+  "languages": [
+    {"code": "en-GB", "name": "English", "xlsx_date_format": "yyyy-mm-dd"},
+    {"code": "it-IT", "name": "Italiano", "xlsx_date_format": "dd/mm/yyyy"}
+  ]
+}

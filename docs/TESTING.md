@@ -1,0 +1,152 @@
+# Testing
+
+This guide explains how Pecunia is tested: the kinds of tests, which ones to run for a given change, how to write
+new tests and how to read a failure. It is written for developers. Environment preparation and the project
+commands are in [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Principles
+
+- **Synthetic data only.** Every test creates its own temporary data folder and synthetic profiles. Tests never read,
+  change or delete real profiles, bank files or backups.
+- **Focused first.** Run the tests of the contract you changed while you work. The full suites are a release gate,
+  not a diagnostic loop.
+- **Truthful results.** Never hide a failure with skips, weaker assertions, longer timeouts, sleeps or silent
+  retries. Report what ran, what passed, what failed and what was not run.
+- **Fix the right thing.** A test tool that is demonstrably wrong may be fixed, and the fix stated. A product
+  defect is fixed in the product, never by changing the oracle.
+
+## Kinds of tests
+
+```mermaid
+flowchart TB
+  accTitle: Test layers
+  accDescr: The check command runs static and contract tests of the repository and interface. The engine suite runs Python unittest modules against the storage, accounting, file and HTTP layers. The GUI suite runs Node and Playwright tests that drive the real interface in Chromium against a real engine with synthetic data.
+  subgraph Check["dev.ps1 check"]
+    C1["Environment and pins"]
+    C2["Repository rules, schema version, language registry"]
+    C3["Module syntax, frontend contracts, catalogues"]
+  end
+  subgraph Engine["dev.ps1 engine"]
+    E1["Storage, recovery, encryption"]
+    E2["Accounting, reports, imports, exports"]
+    E3["Backup, restore, sessions, HTTP"]
+  end
+  subgraph GUI["dev.ps1 gui"]
+    G1["Interface flows in Chromium"]
+    G2["Accessibility, notifications, typography"]
+    G3["Engine contracts seen from the browser"]
+  end
+  Check --> Engine --> GUI
+```
+
+| Layer | Location | Runner |
+| --- | --- | --- |
+| Repository and frontend contracts | `scripts/check_repository.py`, `tests/test_frontend.cjs`, `tests/test_i18n.cjs`, `tests/test_theme.cjs`, `tests/test_gui_infrastructure.cjs` | `dev.ps1 check` |
+| Engine | `tests/test_*.py` (one module per area, for example `test_storage.py`, `test_import_commit.py`, `test_http_files.py`) | `dev.ps1 engine` (Python `unittest`) |
+| Browser | `tests/test_gui_*.cjs`, `tests/test_engine_*.cjs` | `dev.ps1 gui` (Node test runner with Playwright) |
+
+Support files in `tests/`: `gui_test_support.cjs` (browser and engine helpers), `gui_preview_server.cjs`
+(interface over a private synthetic engine), `gui_runtime_worker.py`, `gui_file_fixtures.py`, `frozen_clock.py` and
+synthetic fixtures such as `password_rule_cases.json`. `tests/gui_preview/` holds the shared interface-test
+runtime, contract, unit and scenario helpers; its `COVERAGE.md` maps current responsibilities to descriptive tests.
+
+The browser worker explicitly disables updates when no synthetic update scenario is selected. Selected update
+scenarios inject their own synthetic channel, transport and verifier. Neither case inherits the build's official
+public channel, even when its definitive key is configured; second-instance workers follow the same rule.
+Application-runtime tests likewise disable the channel in their child bootstraps and scoped in-process fixtures.
+Configured-channel tests use their own synthetic transport and never request the real service.
+
+## Choosing tests for a change
+
+| Change | Run |
+| --- | --- |
+| Documentation only | No application tests; check links and consistency |
+| Text, catalogue or style only | `dev.ps1 check` and the browser tests of the affected screens |
+| Interface behaviour | `dev.ps1 check` and the affected `test_gui_*.cjs` files |
+| One engine area | The affected `tests.test_*` modules and their consumers |
+| About, update checks, release verification or the installer hand-over | `tests.test_updates`, `tests.test_update_network`, `tests.test_http_access`, `tests.test_http_profile_api`, `test_gui_about_updates.cjs`. No test contacts GitHub; releases, keys and the verifier are synthetic stand-ins. A new ISSigTool version needs its own qualification with synthetic keys (see [UPDATES.md](UPDATES.md)). `tests.test_updates` also checks the program and setup mutexes (both namespaces, access rights, refusal to start while Setup runs), the installation scope from synthetic uninstall entries, the refusal to hand over an installation for all users, the application icon, the installer script's fixed directives and the order and form of the uninstall data choice; `tests.test_app` checks the message box of a windowed startup failure. Packaged builds, the installer, its data choice window and data removal on synthetic folders and the update path between two builds are checked only outside the repository, and the installer only in an isolated Windows environment |
+| Project handoff tool (`scripts/handoff.py`) | `tests.test_handoff`: temporary Git repositories without remotes and synthetic private files only; it never reads or changes the real `.local` |
+| Money, storage, import, encryption, backup, restore, sessions or deletion | Affected modules plus integrity, rollback, crash and round-trip tests; failure injection where the change touches a transaction or recovery boundary |
+| Release candidate | `check`, the full `engine` and `gui` suites once on a stable tree, plus manual checks |
+
+Run one Python module:
+
+```powershell
+.\.venv\Scripts\python.exe -B -E -s -W error::ResourceWarning -m unittest tests.test_balances -v
+```
+
+Run one browser test file (set `PLAYWRIGHT_BROWSERS_PATH` first, see [DEVELOPMENT.md](DEVELOPMENT.md)):
+
+```powershell
+node --test --test-concurrency=1 tests/test_gui_profiles.cjs
+```
+
+The network-process tests use real contained Windows children, local HTTP and synthetic resolver/protocol
+fixtures. They check cancellation, generation/schema refusal, parent death during startup and active nested
+jobs. Real 30 s deadlines, windowed bundle behaviour and manual installer tests require separate focused
+qualification; short unit deadlines do not establish those results.
+
+## Writing tests
+
+- Create data with the public engine functions or HTTP routes, in a new temporary folder, and remove it at the end.
+  Use `tempfile` and exclusive creation; never reuse a shared folder.
+- Assert exact values: amounts in minor units, error codes, revisions, and the absence of writes after a refusal.
+- For transactions, test the failure path as well as the success path: an exception inside the operation must leave
+  the database and the revision unchanged.
+- For crash and recovery behaviour, prefer real interruptions (a child process stopped during a write) to mocks,
+  and state when a result comes from injection or simulation.
+- Browser tests drive the real interface and engine. Wait for observable states, not for fixed delays.
+- Add a regression test with every defect fix when practical.
+- Keep test names and messages descriptive, in English and independent of internal campaigns or private files.
+  Follow [AGENTS.md](../AGENTS.md#tests) for evidence handling. A new engine module is added to the explicit list in `scripts/dev.ps1`;
+  a new browser test file likewise.
+
+SQLCipher prints a line such as `hmac check failed for pgno=1` when a test tries a wrong password. It is expected
+and contains no secret.
+
+## Reading a failure
+
+Classify each failure before acting:
+
+| Class | Example | Action |
+| --- | --- | --- |
+| Product defect | Wrong balance, missing rollback | Fix the product, add a regression test |
+| Obsolete fixture | Fixture built for an earlier schema | Recreate the synthetic fixture |
+| Test tool defect | Helper waits for the wrong element | Fix the helper and state it |
+| Timing race | Assertion before the interface settled | Wait for the right state; never add sleeps |
+| Environment | Missing browser, wrong interpreter, network error on loopback | Fix the environment; record it |
+
+On Windows, browser tests have shown intermittent `ERR_NO_BUFFER_SPACE` errors on loopback connections. The pinned
+Playwright version launches Chromium with its own mitigation; this reduces the problem in tests but is not
+evidence that it cannot occur in an ordinary browser. See [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md).
+
+## Manual checks
+
+Automated tests do not replace checks that need a person or real hardware:
+
+- screen reader (Windows Narrator with Edge) in both languages;
+- real browser zoom and Windows display scaling;
+- physical printing of the recovery sheet;
+- suspending and resuming the computer with a protected profile open;
+- functional use on a second Windows 11 computer with the user distribution, without development tools.
+
+[ACCESSIBILITY.md](ACCESSIBILITY.md) records which manual checks passed.
+
+## Qualification scope
+
+The explicit runner currently contains **1,919 engine cases** and **340 public interface tests and controls**:
+339 Node test registrations plus the i18n contract script. Discovery is an inventory, not a pass result. Private
+administrative checks are not part of either public suite.
+
+A release qualification requires the full public suites on one stable candidate. Focused results and retained
+evidence support only their recorded scope; exact schema or source-fingerprint changes require explicit
+reconciliation. In particular, changing SQL definition text can make existing databases incompatible even
+when executable SQL is unchanged; see [DATABASE.md](DATABASE.md). Do not combine repeated runs into additional
+cases or attribute earlier results to changed sources.
+
+The source has completed technical qualification on Windows 11 through reconciled automated evidence and a manual
+protected-profile suspend-and-resume check. Original failed runs and focused corrections retain their separate
+outcomes. Portable functional and browser checks and manual installer acceptance are recorded for the qualified
+release packages; individual installer scenarios and the public update path remain outside the established scope,
+and changed packages need their own checks. Measured data volumes and accepted limits are in
+[KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md).

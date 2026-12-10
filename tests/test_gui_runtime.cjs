@@ -1,0 +1,1012 @@
+"use strict";
+// Run the real loopback runtime and native SQLCipher against private synthetic instances.
+const assert=require('node:assert/strict');
+const {test,before,after}=require('node:test');
+const {spawn}=require('node:child_process');
+const {mkdirSync,writeFileSync,readFileSync}=require('node:fs');
+const {resolve,join}=require('node:path');
+const {randomUUID}=require('node:crypto');
+const {chromium,expect}=require('playwright/test');
+const evidence=resolve(process.env.PECUNIA_GUI_EVIDENCE||'.local/gui-runtime-evidence');
+mkdirSync(evidence,{recursive:true});
+const catalogIt=JSON.parse(readFileSync('web/locales/it-IT.json','utf8'));
+let browser;
+// These workflows read Italian catalogue text over instances without a saved language: an unsaved preference is
+// System, which follows the browser, so every context declares an Italian browser.
+const italianContext=(options={})=>browser.newContext({locale:'it-IT',...options});
+
+before(async()=>{browser=await chromium.launch();});
+after(async()=>{await browser?.close();});
+async function runtime(directory,seed=false,second=false,missing=false,accounting=false,protectedAccounting=false){
+  const process=spawn(resolve('.venv/Scripts/python.exe'),['-B','-E','-s','-m','tests.gui_runtime_worker',directory,...(seed?['--seed']:[]),...(second?['--second']:[]),...(missing?['--missing']:[]),...(accounting?['--accounting']:[]),...(protectedAccounting?['--accounting-protected']:[])],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+  const exited=new Promise(ok=>process.once('exit',code=>ok(code)));let out='',error='',credentialFailureExpected=false;process.stderr.on('data',b=>error+=b);
+  const url=await new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('Real runtime did not publish its launch URL')),15000);process.stdout.on('data',b=>{out+=b;const line=out.split('\n')[0];try{const value=JSON.parse(line);clearTimeout(timer);ok(value.url);}catch{}});process.once('exit',code=>{clearTimeout(timer);no(Error('Runtime startup failed: '+code+' '+error));});});
+  return {url,process,exited,directory,async control(command,kind){return new Promise((ok,no)=>{let pending='';const timer=setTimeout(()=>{process.stdout.off('data',listener);no(Error('Synthetic control did not reply: '+kind));},15000);const listener=b=>{pending+=b;for(const line of pending.split('\n')){try{const value=JSON.parse(line);if(value.control===kind){clearTimeout(timer);process.stdout.off('data',listener);ok(value.value);return;}}catch{}}};process.stdout.on('data',listener);process.stdin.write(command+'\n');});},expectCredentialFailure(){credentialFailureExpected=true;},async advance(seconds){await new Promise(ok=>{const listener=b=>{if(String(b).includes('advanced')){process.stdout.off('data',listener);ok();}};process.stdout.on('data',listener);process.stdin.write('ADVANCE '+seconds+'\n');});},async stop(){if(process.exitCode===null){process.stdin.end('STOP\n');}assert.equal(await exited,0,'Runtime must stop normally');const lines=error.replaceAll('\0','').trim().split(/\r?\n/).filter(Boolean);if(credentialFailureExpected){assert.ok(lines.every(line=>/ERROR CORE (sqlcipher_page_cipher: hmac check failed for pgno=1|sqlite3Codec: error decrypting page 1 data: 1|sqlcipher_codec_ctx_set_error: 1 lock=0)$/.test(line)),'Only the known native wrong-key diagnostics are permitted');}else assert.equal(error,'','No native stderr diagnostics');}};
+}
+async function fixture(seed=false,missing=false){return runtime(join(evidence,'instance-'+randomUUID()),seed,false,missing);}
+// Each page is watched before its first navigation, so failures during the start are seen too. `errors` collects the
+// page's unexpected failures: uncaught JavaScript errors and requests that failed without any HTTP response (transport
+// failures). An HTTP error response is not a transport failure: each scenario checks the statuses it expects.
+// A transport failure is expected only when the scenario causes it itself:
+// - abortInjected(route) fails exactly the intercepted request, with net::ERR_FAILED; another failure, even of the same
+//   path or with the same error text, is still reported;
+// - expectServerStop() is called just before the action that stops the runtime: from then on a refused connection
+//   (net::ERR_CONNECTION_REFUSED, and only that error) is the expected outcome of the page's later requests.
+// A report names the method, the path (no query or fragment) and the error text; never tokens, headers or bodies.
+function watch(page){
+ page.addInitScript(()=>{globalThis.__cspViolations=[];addEventListener('securitypolicyviolation',event=>__cspViolations.push(event.violatedDirective+':'+event.blockedURI));});
+ const errors=[],calls=[],credentials={},injected=new Set();let serverStopped=false;
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('request',r=>{const path=new URL(r.url()).pathname;if(!path.startsWith('/api/'))return;calls.push([r.method(),path]);const h=r.headers();if(h['x-pecunia-token'])credentials.instance=h['x-pecunia-token'];if(h['x-pecunia-session'])credentials.session=h['x-pecunia-session'];});
+ page.on('requestfailed',request=>{
+  const failure=request.failure()?.errorText,url=new URL(request.url());
+  const expected=(injected.has(request)&&failure==='net::ERR_FAILED')||(serverStopped&&failure==='net::ERR_CONNECTION_REFUSED');
+  if(!expected)errors.push('Unexpected request failure: '+request.method()+' '+(url.protocol.startsWith('http')?url.pathname:url.protocol)+' '+failure);
+ });
+ return {errors,calls,credentials,
+  abortInjected(route){injected.add(route.request());return route.abort('failed');},
+  expectServerStop(){serverStopped=true;}};
+}
+async function api(page,credentials,path,body){return page.evaluate(async({credentials,path,body})=>{const headers={'X-Pecunia-Token':credentials.instance};if(credentials.session)headers['X-Pecunia-Session']=credentials.session;const options={headers};if(body!==undefined){options.method='POST';headers['Content-Type']='application/json';options.body=JSON.stringify(body);}const r=await fetch(path,options);return {status:r.status,body:await r.json()};},{credentials,path,body});}
+async function visit(page,url){await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));return page.goto(url);}
+async function ready(page,name){await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);await expect(page.locator('#definitive-profile .definitive-profile-name')).toHaveText(name);await expect(page.locator('#toast')).toHaveText('');}
+async function open(page,password){if(password!==undefined)await page.locator('.definitive-access input[name=unlock]').fill(password);await page.locator('.definitive-access button.primary').click();}
+async function settings(page){await page.locator('[data-view=settings]').click();await expect(page.locator('#definitive-profile')).toBeVisible();}
+function profileAction(page,name){return page.locator('#definitive-profile').getByRole('button',{name,exact:true});}
+async function dialogSubmit(page){await page.locator('dialog[open] .dialog-footer .primary').click();}
+async function shot(page,name){writeFileSync(join(evidence,name+'.json'),JSON.stringify(await page.evaluate(()=>({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,language:document.documentElement.lang,theme:document.documentElement.dataset.theme,month:{label:document.querySelector('#dashboard-month')?.selectedOptions[0]?.textContent,width:document.querySelector('#dashboard-month')?.getBoundingClientRect().width}})),null,2));await page.screenshot({path:join(evidence,name+'.png'),fullPage:false});}
+async function overflow(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No document overflow');}
+async function secretsAbsent(page){assert.deepEqual(await page.evaluate(()=>globalThis.__cspViolations),[],'No CSP violation');assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>/token|session|password|profile|draft/i.test(k))),false);const keys=await page.evaluate(()=>Object.keys(sessionStorage));assert.deepEqual(keys.sort(),await page.locator('body').evaluate(e=>e.classList.contains('definitive-locked')?['pecunia.instance']:['pecunia.instance','pecunia.session']));if(keys.includes('pecunia.session'))assert.deepEqual(await page.evaluate(()=>Object.keys(JSON.parse(sessionStorage.getItem('pecunia.session'))).sort()),['activity','instance','profile','route','session']);}
+
+test('Real startup, profile lifecycle, native preferences, avatar and restart', {timeout:120000},async()=>{
+ const instance=await fixture();let context=await italianContext({deviceScaleFactor:1.5}),page=await context.newPage();const observed=watch(page);
+ try{
+  const root=await visit(page,instance.url);
+  assert.equal(root.status(),200);
+  assert.ok(root.headers()['content-security-policy'].includes("script-src 'self'"));
+  assert.ok(!root.headers()['content-security-policy'].includes('unsafe-'));
+  await expect(page.locator('.definitive-access input[name=name]')).toBeVisible();
+  await shot(page,'first-profile-it-light-dpr15');
+  assert.equal(new URL(page.url()).hash,'');
+  assert.equal((await page.content()).includes(observed.credentials.instance),false);
+  await page.locator('.definitive-access input[name=name]').fill('Synthetic EUR');
+  await expect(page.locator('.definitive-access select[name=currency]')).toHaveValue('EUR');
+  await open(page);
+  await ready(page,'Synthetic EUR');
+  await settings(page);
+  await profileAction(page,'Rinomina').click();
+  await page.locator('dialog[open]').press('Escape');
+  await expect(profileAction(page,'Rinomina')).toBeFocused();
+  await profileAction(page,'Rinomina').click();
+  await page.locator('dialog[open] input[name=name]').fill('Synthetic Renamed');
+  await dialogSubmit(page);
+  await ready(page,'Synthetic Renamed');
+  await profileAction(page,'Proteggi profilo').click();
+  const password='Synthetic-Lifecycle-Password!';
+  await page.locator('dialog[open] input[name=password]').fill(password);
+  await page.locator('dialog[open] input[name=confirmation]').fill(password);
+  await dialogSubmit(page);
+  await ready(page,'Synthetic Renamed');
+  await settings(page);
+  await page.locator('#profile-lock-settings').click();
+  await expect(page.locator('dialog[open] [name=lock_minutes]')).toHaveValue('15');
+  await page.locator('dialog[open] [name=lock_minutes]').fill('5');
+  await dialogSubmit(page);
+  await page.locator('#profile-lock-settings').click();
+  await expect(page.locator('dialog[open] [name=lock_minutes]')).toHaveValue('5');
+  await page.locator('dialog[open]').press('Escape');
+  await profileAction(page,'Cambia password').click();
+  await page.locator('dialog[open] input[name=old]').fill(password);
+  await page.locator('dialog[open] input[name=password]').fill(password+'2');
+  await page.locator('dialog[open] input[name=confirmation]').fill(password+'2');
+  await dialogSubmit(page);
+  await ready(page,'Synthetic Renamed');
+  await settings(page);
+  const png=Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;canvas.getContext('2d').fillRect(0,0,16,16);return canvas.toDataURL('image/png').split(',')[1];}),'base64');
+  await page.locator('#definitive-profile input[type=file]').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png});
+  await expect(page.locator('.avatar-crop')).toBeVisible();
+  await page.locator('dialog[open] button.primary').click();
+  await expect(page.locator('#definitive-profile .definitive-avatar img')).toBeVisible();
+  await page.selectOption('#settings-theme','dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.selectOption('#settings-language','en-GB');
+  await expect(page.locator('html')).toHaveAttribute('lang','en-GB');
+  await expect(page.locator('.definitive-access')).toHaveCount(0);
+  await ready(page,'Synthetic Renamed');
+  await settings(page);
+  await shot(page,'profile-en-dark');
+  await secretsAbsent(page);
+  await profileAction(page,'Switch profile').click();
+  await expect(page.locator('.definitive-access')).toBeVisible();
+  instance.expectCredentialFailure();
+  await open(page,'Wrong-Synthetic!');
+  await expect(page.locator('.definitive-access [role=alert]')).toBeVisible();
+  assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('definitive-locked')),true);
+  await open(page,password+'2');await ready(page,'Synthetic Renamed');await settings(page);await expect(page.locator('#definitive-profile .definitive-avatar img')).toBeVisible();
+  // A new browser context has no browser persistence; preferences still come from the native library.
+  const dataDir=instance.directory;await context.close();await instance.stop();
+  const restarted=await runtime(dataDir);context=await italianContext();page=await context.newPage();const restartedObserved=watch(page);
+  try{await visit(page,restarted.url);await expect(page.locator('html')).toHaveAttribute('lang','en-GB');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await open(page,password+'2');await ready(page,'Synthetic Renamed');await settings(page);
+   await profileAction(page,'Delete profile').click();
+   await shot(page,'delete-profile-en-dark');
+   await expect(page.locator('dialog[open] .primary')).toBeDisabled();
+   await page.locator('dialog[open] input[name=confirmation]').fill('Synthetic Renamed');
+   await page.locator('dialog[open] input[name=password]').fill(password+'2');
+   await page.locator('dialog[open] input[name=consent]').check();
+   await expect(page.locator('dialog[open] .primary')).toBeEnabled();
+   await dialogSubmit(page);
+   await expect(page.locator('.definitive-access input[name=name]')).toBeVisible();
+   assert.deepEqual(restartedObserved.errors,[]);
+  }finally{await restarted.stop();}
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();if(instance.process.exitCode===null)await instance.stop();}
+});
+
+test('Native financial views, deferred controls, two real tabs, stale responses and expiry',{timeout:120000},async()=>{
+ const instance=await fixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await ready(page,'Synthetic USD');assert.equal(observed.calls.filter(([,path])=>path==='/api/public/open').length,1,'Accounting startup makes one idle-only attempt');
+  const native=await api(page,observed.credentials,'/api/state?year=2026&month=11');assert.equal(native.status,200);assert.equal(native.body.state.currency_code,'USD');
+  await expect(page.locator('#metrics')).toContainText('1.000,01');
+  await expect(page.locator('#metrics')).toContainText('700,01');
+  await expect(page.locator('#account-balances')).toContainText('700,00');
+  await expect(page.locator('#savings-panels')).not.toContainText('undefined');
+  await page.selectOption('#dashboard-month','2026-10');
+  await page.getByRole('button',{name:'Mostra obiettivo di Synthetic Cash',exact:true}).click();
+  await expect(page.locator('#savings-panel .budget-figures strong').first()).toContainText('0,00');
+  const projected=page.waitForResponse(r=>r.url().includes('/api/state?')&&r.url().includes('include_planned=true')&&r.url().includes('month=12'));
+  await page.selectOption('#dashboard-month','2026-12');await page.locator('#include-planned').check();await projected;
+  await expect(page.locator('#metrics')).toContainText('25,00');await expect(page.locator('#account-balances')).toContainText('675,00');
+  await page.locator('#include-planned').uncheck();await page.selectOption('#dashboard-month','2026-11');await expect(page.locator('#metrics')).toContainText('1.000,01');
+  await expect(page.locator('#new-plan')).toBeEnabled();
+  await shot(page,'dashboard-usd-light');
+  await page.setViewportSize({width:390,height:844});
+  await overflow(page);
+  await shot(page,'dashboard-usd-light-390');
+  await page.setViewportSize({width:1280,height:900});
+  await expect(page.locator('#new-movement')).toBeEnabled();
+  await page.locator('[data-view=transactions]').click();
+  await expect(page.locator('#transactions-body tr')).toHaveCount(6);
+  await expect(page.locator('#transactions-body [data-edit]').first()).toBeEnabled();
+  assert.equal(observed.calls.some(([method,path])=>method==='POST'&&/accounting|movements|plans|imports/.test(path)),false);
+  // Second launch is the real application entry point, not a copied token or URL.
+  const second=await runtime(instance.directory,false,true),tab=await context.newPage(),tabWatch=watch(tab);
+  await page.bringToFront();
+  await visit(tab,second.url);
+  await ready(tab,'Synthetic USD');
+  assert.equal(await second.exited,0);
+  assert.equal(tabWatch.calls.some(([,path])=>path==='/api/public/open'),false);
+  let heldResolve,releaseResolve,deliveredResolve,held=false;
+  const deliveredRead=new Promise(ok=>deliveredResolve=ok);
+  const heldRead=new Promise(ok=>heldResolve=ok),releaseRead=new Promise(ok=>releaseResolve=ok);
+  await page.route('**/api/state?**',async route=>{if(held){await route.continue();return;}held=true;const response=await route.fetch();heldResolve();await releaseRead;await route.fulfill({response});deliveredResolve();});
+  await page.locator('[data-view=dashboard]').click();await page.selectOption('#dashboard-month','2026-12');await heldRead;
+  await settings(page);
+  await profileAction(page,'Nuovo profilo').click();
+  await page.locator('dialog[open] input[name=name]').fill('Synthetic CHF');
+  await page.locator('dialog[open] select[name=currency]').selectOption('CHF');
+  await page.locator('dialog[open] button.primary').click();
+  await ready(page,'Synthetic CHF');
+  releaseResolve();
+  await deliveredRead;
+  await page.unroute('**/api/state?**');
+  await expect(page.locator('#metrics')).not.toContainText('1.000,01');
+  await expect(page.locator('#toast')).toHaveText('');
+  await expect(tab.locator('.definitive-access')).toBeVisible();
+  assert.equal(await tab.locator('#transactions-body').textContent(),'');
+  assert.equal(await tab.locator('#metrics').textContent(),'');
+  assert.equal(await tab.locator('#account-balances').textContent(),'');
+  assert.deepEqual(await tab.evaluate(()=>{const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),found=[];while(walker.nextNode())if(walker.currentNode.data.includes('Synthetic Account'))found.push(walker.currentNode.parentElement.id||walker.currentNode.parentElement.outerHTML.slice(0,150));return found;}),[]);
+  await secretsAbsent(tab);
+  await page.setViewportSize({width:320,height:800});await overflow(page);await shot(page,'dashboard-chf-320');await page.setViewportSize({width:1280,height:900});await settings(page);
+  await profileAction(page,'Proteggi profilo').click();
+  await page.locator('dialog[open] input[name=password]').fill('Synthetic-Expiry-Lifecycle!');
+  await page.locator('dialog[open] input[name=confirmation]').fill('Synthetic-Expiry-Lifecycle!');
+  await dialogSubmit(page);
+  await ready(page,'Synthetic CHF');
+  await settings(page);
+  await page.locator('#profile-lock-settings').click();
+  await page.locator('dialog[open] [name=lock_minutes]').fill('5');
+  await dialogSubmit(page);
+  // Native session clock is explicitly advanced in the fixture. A real HTTP state read must reject expiry.
+  await expect.poll(async()=>(await api(page,observed.credentials,'/api/state?year=2026')).body.state?.lock_minutes).toBe(5);
+  await instance.advance(301);
+  const expired=await api(page,observed.credentials,'/api/state?year=2026');
+  assert.equal(expired.status,409);
+  assert.equal(expired.body.error.code,'session.expired');
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('.definitive-access')).toBeVisible();
+  assert.equal(await page.locator('#metrics').textContent(),'');
+  assert.deepEqual(observed.errors,[]);assert.deepEqual(tabWatch.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+
+test('Automatic backup once per due access, failure, settings and exit',{timeout:120000},async()=>{
+ const instance=await fixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);
+  await ready(page,'Synthetic USD');
+  assert.equal(observed.calls.filter(([,path])=>path==='/api/public/open').length,1,'Accounting startup makes one idle-only attempt');
+  await settings(page);
+  const blocked=join(evidence,'blocked-destination-'+randomUUID());writeFileSync(blocked,'Synthetic obstacle, not a folder.');
+  async function configure(folder){await profileAction(page,'Backup automatici').click();await page.locator('dialog[open] input[name=automatic]').check();await page.locator('dialog[open] input[name=folder]').fill(folder);const response=page.waitForResponse(r=>r.url().endsWith('/api/backups/settings'));await dialogSubmit(page);assert.equal((await response).status(),200);await expect(page.locator('dialog[open]')).toHaveCount(0);await expect(page.locator('#definitive-profile')).toContainText('Backup automatici attivi');}
+  await configure(blocked);
+  await profileAction(page,'Cambia profilo').click();
+  let result=page.waitForResponse(r=>r.url().endsWith('/api/backups/auto/run'));
+  await open(page);
+  const failed=await(await result).json();
+  assert.equal(failed.backup.status,'failed');
+  await expect(page.locator('#global-error')).toBeVisible();
+  await expect(page.locator('#global-error')).toContainText('non è riuscito');
+  await expect(page.locator('#global-error')).toHaveAttribute('role','alert');
+  assert.equal(observed.calls.filter(([,p])=>p==='/api/backups/auto/run').length,1);
+  await page.selectOption('#dashboard-month','all');
+  await expect(page.locator('#metrics')).toContainText('1.000,01');
+  assert.equal(observed.calls.filter(([,p])=>p==='/api/backups/auto/run').length,1);
+  await settings(page);
+  await configure('');
+  await profileAction(page,'Cambia profilo').click();
+  result=page.waitForResponse(r=>r.url().endsWith('/api/backups/auto/run'));
+  await open(page);
+  const completed=await(await result).json();
+  assert.equal(completed.backup.status,'completed');
+  await expect(page.locator('#toast')).toHaveText('Backup automatico completato.');
+  const after=await api(page,observed.credentials,'/api/state?year=2026');
+  assert.equal(after.body.state.backup_due,false);
+  assert.ok(after.body.state.backup_settings.last_success_at);
+  await settings(page);
+  await profileAction(page,'Backup automatici').click();
+  await expect(page.locator('dialog[open] form')).not.toContainText('Nessun backup automatico riuscito registrato.');
+  await expect(page.locator('dialog[open] form')).toContainText('Ultimo backup');
+  await page.locator('dialog[open]').press('Escape');
+  assert.equal(after.body.state.revision,9,'Backup preferences and execution must not advance financial revision');
+  await settings(page);
+  await profileAction(page,'Cambia profilo').click();
+  await open(page);
+  await ready(page,'Synthetic USD');
+  assert.equal(observed.calls.filter(([,p])=>p==='/api/backups/auto/run').length,2);
+  await page.locator('#definitive-profile-trigger').click();
+  await page.locator('#definitive-profile-menu').getByRole('button',{name:'Esci da Pecunia',exact:true}).click();
+  await expect(page.locator('dialog[open] .dialog-footer button').first()).toBeFocused();
+  const exited=page.waitForResponse(r=>r.url().endsWith('/api/app/exit'));
+  observed.expectServerStop();
+  await dialogSubmit(page);
+  assert.equal((await exited).status(),202);
+  await expect(page.locator('body')).toHaveClass(/definitive-locked/);
+  assert.equal(await page.locator('#account-balances').textContent(),'');
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Unauthorized page, missing reference and rejected preference save',{timeout:60000},async()=>{
+ const instance=await fixture(true,true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  const unauthorized=await italianContext(),denied=await unauthorized.newPage(),deniedObserved=watch(denied);
+  await denied.goto(new URL('/',instance.url).href);
+  await expect(denied.locator('.definitive-access')).toContainText('collegamento');
+  assert.equal(await denied.locator('#metrics').textContent(),'');
+  assert.deepEqual(deniedObserved.errors,[]);
+  await unauthorized.close();
+  await visit(page,instance.url);
+  await page.locator('.definitive-access select[name=profile]').selectOption({label:'Synthetic Missing'});
+  await expect(page.locator('.definitive-access button.primary')).toBeDisabled();
+  await page.locator('.definitive-access').getByRole('button',{name:'Rimuovi riferimento',exact:true}).click();
+  await dialogSubmit(page);
+  await expect(page.locator('.definitive-access option')).toHaveCount(1);
+  await open(page);
+  await ready(page,'Synthetic USD');
+  await settings(page);
+  const previous=await page.locator('html').getAttribute('data-theme');let rejected=0;
+  // Only this failure response is simulated. A rejected write must leave the native and visible preferences intact.
+  await page.route('**/api/public/preferences',route=>{rejected++;return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:{code:'data.conflict'}})});});
+  await page.selectOption('#settings-theme','dark');
+  await expect(page.locator('#settings-theme')).toHaveValue('system');
+  assert.equal(await page.locator('html').getAttribute('data-theme'),previous);
+  assert.equal(rejected,1);
+  await page.unroute('**/api/public/preferences');
+  const boot=await api(page,observed.credentials,'/api/public/bootstrap');assert.equal(boot.body.preferences.theme,'system');
+  let lost=0;
+  await page.route('**/api/public/preferences',async route=>{lost++;const response=await route.fetch();assert.equal(response.status(),200);await observed.abortInjected(route);});
+  await page.selectOption('#settings-theme','dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  assert.equal(lost,1);
+  await page.unroute('**/api/public/preferences');
+  await secretsAbsent(page);assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+
+test('Presence is not activity; a lost confirmed response is not retried',{timeout:60000},async()=>{
+ const instance=await fixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await page.clock.install();
+  await visit(page,instance.url);
+  await ready(page,'Synthetic USD');
+  assert.equal(observed.calls.filter(([,path])=>path==='/api/public/open').length,1,'Accounting startup makes one idle-only attempt');
+  const before=observed.calls.filter(([,p])=>p==='/api/session/activity').length;
+  const presence=page.waitForResponse(r=>r.url().endsWith('/api/presence'));
+  await page.clock.fastForward(60001);
+  assert.equal((await presence).status(),200);
+  assert.equal(observed.calls.filter(([,p])=>p==='/api/session/activity').length,before);
+  const activity=page.waitForResponse(r=>r.url().endsWith('/api/session/activity'));
+  await page.mouse.click(290,100);
+  assert.equal((await activity).status(),200);
+  await page.mouse.click(300,100);
+  assert.equal(observed.calls.filter(([,p])=>p==='/api/session/activity').length,before+1);
+  await settings(page);let writes=0;
+  await page.route('**/api/profile/rename',async route=>{writes++;const response=await route.fetch();assert.equal(response.status(),200);await observed.abortInjected(route);});
+  await profileAction(page,'Rinomina').click();
+  await page.locator('dialog[open] input[name=name]').fill('Synthetic Confirmed');
+  await dialogSubmit(page);
+  await expect(page.locator('.definitive-access')).toContainText('Synthetic Confirmed');
+  await expect(page.locator('.definitive-access')).toContainText(catalogIt['errors.engine.uncertain']);/* one alert, inserted with its text */await expect(page.locator('.definitive-access .notice.warning[role=alert]')).toContainText(catalogIt['errors.engine.uncertain']);
+  await expect(page.locator('.definitive-access [role=alert]:not([hidden])')).toHaveCount(1);
+  assert.equal(writes,1);
+  assert.equal(await page.locator('#account-balances').textContent(),'');
+  assert.equal(await page.evaluate(()=>document.body.textContent.includes('Synthetic Income')),false);
+  await page.unroute('**/api/profile/rename');
+  await open(page);
+  await ready(page,'Synthetic Confirmed');
+  await expect(page.locator('#metrics')).toContainText('1.000,01');
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+
+test('Confirmed creation and protection without a replacement session never retry',{timeout:60000},async()=>{
+ // The access screen hides <main>: a partial outcome is shown in the access form's own alert, never only in the hidden global banner.
+ const instance=await fixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);
+  // Native mutations run. Only returned session availability is injected, exercising the qualified partial-result contract.
+  let creates=0;
+  await page.route('**/api/public/profiles/create',async route=>{creates++;const response=await route.fetch(),body=await response.json();assert.equal(body.access.created,true);body.access.opened=false;body.access.session=null;body.access.error_code='internal';await route.fulfill({status:409,json:body});});
+  await page.locator('.definitive-access input[name=name]').fill('Synthetic Partial');
+  await open(page);
+  await expect(page.locator('.definitive-access')).toContainText('Synthetic Partial');
+  await expect(page.locator('#profile-open-error')).toBeVisible();
+  await expect(page.locator('#profile-open-error')).toHaveText(catalogIt['errors.engine.created_not_open']);
+  await expect(page.locator('#toast')).toHaveText('');
+  assert.equal(creates,1);
+  await page.unroute('**/api/public/profiles/create');
+  await open(page);
+  await ready(page,'Synthetic Partial');
+  await settings(page);
+  let protects=0;
+  await page.route('**/api/profile/protect',async route=>{protects++;const response=await route.fetch(),body=await response.json();assert.equal(body.result.outcome,'completed');body.result.session=null;body.result.session_error_code='session.unavailable';await route.fulfill({status:409,json:body});});
+  await profileAction(page,'Proteggi profilo').click();
+  await page.locator('dialog[open] input[name=password]').fill('Synthetic-Partial-Lifecycle!');
+  await page.locator('dialog[open] input[name=confirmation]').fill('Synthetic-Partial-Lifecycle!');
+  await dialogSubmit(page);
+  await expect(page.locator('.definitive-access input[name=unlock]')).toBeVisible();
+  await expect(page.locator('#profile-open-error')).toBeVisible();
+  await expect(page.locator('#profile-open-error')).toHaveText(catalogIt['errors.engine.completed_no_session']);
+  await expect(page.locator('#toast')).toHaveText('');
+  assert.equal(protects,1);
+  assert.equal(await page.locator('#metrics').textContent(),'');
+  await page.unroute('**/api/profile/protect');
+  await open(page,'Synthetic-Partial-Lifecycle!');
+  await ready(page,'Synthetic Partial');
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+// Real GUI actions use engine writes and independent serialised SQL oracles.
+async function accountingFixture(protectedAccounting=false){return runtime(join(evidence,'accounting-'+randomUUID()),false,false,false,true,protectedAccounting);}
+async function oracle(instance){const value=await instance.control('ORACLE','oracle');assert.equal(value.integrity,'ok');assert.deepEqual(value.foreign_keys,[]);return value;}
+async function newMovement(page,{kind='expense',amount='12,34',account='Synthetic Account',destination=null,description='Accounting Movement',date='2026-11-26',category='Synthetic Category',note='Accounting note'}={}){
+ await page.locator('[data-view=transactions]').click();
+ await page.locator('#new-movement').click();
+ await page.locator('#edit-kind').selectOption(kind);
+ await page.locator('#edit-date').fill(date);
+ await page.locator('#edit-account').selectOption({label:account});
+ if(destination)await page.locator('#edit-destination').selectOption({label:destination});
+ await page.locator('#edit-amount').fill(amount);
+ await page.locator('#edit-description').fill(description);
+ await page.locator('#edit-note').fill(note);
+ if(kind!=='transfer')await page.locator('#edit-category').selectOption({label:category});
+}
+async function saveMovement(page){await page.locator('#edit-form [type=submit]').click();await expect(page.locator('#edit-dialog')).not.toBeVisible();}
+async function consent(page){
+ const checkbox=page.locator('dialog[open] input[name=consent]').last();
+ await expect(checkbox).toBeVisible();
+ await expect(checkbox).toBeEnabled();
+ const identity=await checkbox.evaluate(node=>node.closest('dialog').getAttribute('aria-labelledby')),dialog=page.locator('dialog[aria-labelledby="'+identity+'"]');
+ await expect(dialog.locator('input[name=consent]')).toBeEnabled();await dialog.locator('input[name=consent]').check();
+ try{await expect(dialog.locator('.dialog-footer .primary')).toBeEnabled();await dialog.locator('.dialog-footer .primary').click();}
+ catch(error){error.message+=' '+JSON.stringify(await dialog.evaluate(node=>({title:node.querySelector('h2').textContent,pending:node._pending,checked:node.querySelector('input[name=consent]').checked,disabled:node.querySelector('input[name=consent]').disabled})));throw error;}
+}
+async function transactions(page,search=''){await page.locator('[data-view=transactions]').click();await page.locator('#filter-search').fill(search);await page.locator('#filter-search').press('Tab');}
+
+test('Movements, whole-filter totals, transfer variants and native deletion effects',{timeout:120000},async()=>{
+ const instance=await accountingFixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await ready(page,'Synthetic USD');const before=await oracle(instance);
+  await transactions(page,'Pagination');
+  await expect(page.locator('#transactions-body tr')).toHaveCount(50);
+  await expect(page.locator('#filtered-summary')).toContainText('105');
+  await expect(page.locator('#filtered-summary')).toContainText('1,05');
+  const summary=await page.locator('#filtered-summary').textContent();
+  await page.locator('#next-page').click();
+  assert.equal(await page.locator('#filtered-summary').textContent(),summary);
+  await expect(page.locator('#transactions-body tr')).toHaveCount(50);
+  await page.locator('#next-page').click();
+  await expect(page.locator('#transactions-body tr')).toHaveCount(5);
+  await page.locator('#filter-search').fill('No matches synthetic');await expect(page.locator('#filtered-summary')).toContainText('0,00');
+  await newMovement(page);
+  await saveMovement(page);
+  let db=await oracle(instance);
+  const first=db.transactions.find(r=>r.description==='Accounting Movement');
+  assert.equal(first.amount_minor,-1234);
+  assert.equal(first.note,'Accounting note');
+  assert.equal(db.revision,before.revision+1);
+  await transactions(page,'Accounting Movement');
+  await page.locator('#transactions-body [data-edit]').click();
+  await page.locator('#edit-description').fill('Accounting Edited');
+  await page.locator('#edit-deduction-enabled').check();
+  await page.locator('#edit-deduction-amount').fill('2,34');
+  await saveMovement(page);
+  db=await oracle(instance);
+  assert.equal(db.transactions.find(r=>r.id===first.id).deduction_minor,234);
+  await newMovement(page,{kind:'transfer',destination:'Synthetic Cash',amount:'9,87',description:'Accounting Transfer'});
+  await saveMovement(page);
+  db=await oracle(instance);
+  let out=db.transactions.find(r=>r.description==='Accounting Transfer'&&r.transfer_leg==='out'),incoming=db.transactions.find(r=>r.transfer_id===out.transfer_id&&r.transfer_leg==='in');
+  assert.equal(out.amount_minor,-987);
+  assert.equal(incoming.amount_minor,987);
+  const originalIncoming={...incoming};
+  await transactions(page,'Accounting Transfer');
+  await page.locator('#transactions-body [data-edit]').first().click();
+  const editedId=await page.locator('#edit-id').inputValue();
+  await page.locator('#edit-note').fill('Accounting edited side');
+  await saveMovement(page);
+  db=await oracle(instance);
+  const untouched=db.transactions.find(r=>r.id===(editedId===out.id?incoming.id:out.id));
+  assert.equal(untouched.note,'Accounting note');
+  // Change one destination, then reverse through the same approved editor.
+  await transactions(page,'Accounting Transfer');
+  await page.locator('#transactions-body [data-edit="'+out.id+'"]').click();
+  await page.locator('#edit-destination').selectOption({label:'Synthetic Third'});
+  await page.locator('#edit-note').fill('Accounting combined edit');
+  const combinedRevision=db.revision,combinedCalls=observed.calls.filter(([,path])=>path==='/api/transfers/save').length;
+  await saveMovement(page);
+  db=await oracle(instance);
+  assert.equal(db.revision,combinedRevision+1);
+  assert.equal(observed.calls.filter(([,path])=>path==='/api/transfers/save').length,combinedCalls+1);
+  assert.equal(db.transactions.find(r=>r.id===out.id).note,'Accounting combined edit');
+  let sides=db.transactions.filter(r=>r.transfer_id===out.transfer_id);
+  assert.equal(sides.find(r=>r.transfer_leg==='in').product_id,db.products.find(p=>p.name==='Synthetic Third').id);
+  await transactions(page,'Accounting Transfer');
+  await page.locator('#transactions-body [data-edit="'+out.id+'"]').click();
+  await page.locator('#edit-account').selectOption({label:'Synthetic Third'});
+  await page.locator('#edit-destination').selectOption({label:'Synthetic Account'});
+  await saveMovement(page);
+  db=await oracle(instance);
+  out=db.transactions.find(r=>r.id===out.id);
+  sides=db.transactions.filter(r=>r.transfer_id===out.transfer_id);
+  assert.equal(sides.find(r=>r.transfer_leg==='out').product_id,db.products.find(p=>p.name==='Synthetic Third').id);
+  await transactions(page,'Accounting Transfer');
+  await page.locator('#transactions-body [data-edit="'+out.id+'"]').click();
+  await page.locator('#unlink-movement').click();
+  await consent(page);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  db=await oracle(instance);
+  assert.ok(db.transactions.filter(r=>r.id===out.id||r.id===incoming.id).every(r=>r.transfer_id===null));
+  // Link two existing opposite movements through the bulk toolbar, then delete just one side.
+  await transactions(page,'Accounting Transfer');
+  await page.locator('#toggle-bulk').click();
+  for(const box of await page.locator('#transactions-body [data-bulk-id]').all())await box.check();
+  await page.locator('#bulk-link-transfer').click();
+  await consent(page);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  db=await oracle(instance);
+  assert.ok(db.transactions.find(r=>r.id===out.id).transfer_id);
+  await transactions(page,'Accounting Transfer');
+  await page.locator('[data-delete="'+out.id+'"]').click();
+  await expect(page.locator('dialog[open]')).toContainText(catalogIt['transactions.delete.kept_count'].replace('{count}','1'));
+  const revision=db.revision;
+  await page.locator('dialog[open]').press('Escape');
+  assert.equal((await oracle(instance)).revision,revision);
+  await page.locator('[data-delete="'+out.id+'"]').click();
+  await consent(page);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  db=await oracle(instance);
+  assert.equal(db.transactions.some(r=>r.id===out.id),false);
+  assert.equal(db.transactions.find(r=>r.id===incoming.id).transfer_id,null);
+  assert.equal(db.models[0].definition,before.models[0].definition);
+  assert.deepEqual(observed.errors,[]);
+  await secretsAbsent(page);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Settings, local drafts, native opening preview and preservation of unrelated models',{timeout:120000},async()=>{
+ const instance=await accountingFixture(),context=await italianContext({viewport:{width:1280,height:1200}}),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await ready(page,'Synthetic USD');await settings(page);const before=await oracle(instance);
+  await page.locator('#add-rule').click();
+  const draft=page.locator('.rule-row').last();
+  await draft.locator('.rule-contains').fill('Accounting local draft');
+  await draft.locator('.rule-category').selectOption({label:'Synthetic Category'});
+  await profileAction(page,'Backup automatici').click();
+  await page.locator('dialog[open]').press('Escape');
+  await expect(draft.locator('.rule-contains')).toHaveValue('Accounting local draft');
+  assert.equal((await oracle(instance)).revision,before.revision);
+  // A cancelled context switch leaves local input and its base revision intact.
+  await profileAction(page,'Cambia profilo').click();await page.locator('#delete-confirm-dialog').press('Escape');await expect(draft.locator('.rule-contains')).toHaveValue('Accounting local draft');
+  await draft.locator('[data-save-rule]').click();
+  await expect(draft.locator('[data-save-rule]')).not.toBeVisible();
+  let db=await oracle(instance);
+  assert.equal(db.rules.find(r=>r.pattern==='Accounting local draft').category_id,before.categories[0].id);
+  await draft.locator('[data-rule-handle]').focus();
+  await draft.locator('[data-rule-handle]').press('Alt+ArrowUp');
+  await expect.poll(async()=>(await oracle(instance)).rules.find(r=>r.pattern==='Accounting local draft').position).toBe(0);
+  await expect(page.locator('#view-settings')).toHaveAttribute('aria-busy','false');
+  await page.locator('[data-add-badge=categories]').click();
+  await page.locator('#badge-name').fill('Accounting Category');
+  await page.locator('#save-badge').click();
+  await expect(page.locator('#badge-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  assert.ok(db.categories.some(c=>c.name==='Accounting Category'));
+  await page.locator('#new-group').click();
+  await page.locator('#group-name').fill('Accounting Group');
+  await page.locator('#group-form [type=submit]').click();
+  await expect(page.locator('#group-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  const group=db.groups.find(g=>g.name==='Accounting Group');
+  assert.ok(group);
+  const third=db.products.find(p=>p.name==='Synthetic Third');
+  await page.locator('[data-add-badge=accounts]').click();
+  await page.locator('#badge-name').fill('Accounting New Product');
+  await page.locator('#product-group').selectOption(group.id);
+  await page.locator('#product-type').selectOption('prepaid_card');
+  await page.locator('#product-savings-enabled').check();
+  await page.locator('#settings-target').fill('0.01');
+  assert.deepEqual(await page.locator('#badge-form').evaluate(form=>[...form.elements].filter(input=>!input.validity.valid).map(input=>({id:input.id,value:input.value,message:input.validationMessage}))),[]);
+  await page.locator('#save-badge').click();
+  await expect(page.locator('#badge-dialog')).not.toBeVisible();
+  await expect(page.locator('dialog[open] input[name=consent]')).toHaveCount(0);
+  db=await oracle(instance);
+  const created=db.products.find(p=>p.name==='Accounting New Product');
+  assert.equal(created.savings_bps,1);
+  assert.equal(created.group_id,group.id);
+  const handle=id=>page.locator('[data-product-handle=product][data-move-id="'+id+'"]');
+  await page.locator('#opening-balances-list').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>{globalThis.__dragEvents=[];for(const kind of ['dragstart','dragover','drop','dragend'])document.addEventListener(kind,event=>__dragEvents.push({kind,prevented:event.defaultPrevented,product:event.target.closest('[data-drop-product]')?.dataset.dropProduct,group:event.target.closest('[data-drop-group]')?.dataset.dropGroup,owner:event.target.closest('[data-product-handle]')?.dataset.moveId,saving:document.querySelector('#view-settings').getAttribute('aria-busy')==='true'}));});
+  await handle(third.id).dragTo(page.locator('[data-drop-product="'+created.id+'"]'));
+  await expect.poll(async()=>{const actual=(await oracle(instance)).products.find(p=>p.id===third.id).group_id;return {actual,diagnostic:actual===group.id?null:await page.evaluate(()=>({events:__dragEvents,error:document.querySelector('#global-error').textContent,status:document.querySelector('#badge-order-status').textContent}))};}).toEqual({actual:group.id,diagnostic:null});
+  await expect(page.locator('#view-settings')).toHaveAttribute('aria-busy','false');
+  await handle(third.id).focus();
+  await handle(third.id).press('Alt+ArrowLeft');
+  await expect.poll(async()=>(await oracle(instance)).products.find(p=>p.id===third.id).group_id).toBe(null);
+  await expect(page.locator('#view-settings')).toHaveAttribute('aria-busy','false');
+  await page.locator('[data-product-handle=group][data-move-id="'+group.id+'"]').focus();
+  await page.locator('[data-product-handle=group][data-move-id="'+group.id+'"]').press('Alt+ArrowUp');
+  await expect.poll(async()=>(await oracle(instance)).meta[0].ungrouped_position).toBe(1);
+  await expect(page.locator('#view-settings')).toHaveAttribute('aria-busy','false');
+  const account=db.products.find(p=>p.name==='Synthetic Account'),revisionBeforeRefusal=(await oracle(instance)).revision;
+  await page.locator('[data-drop-product="'+account.id+'"] [data-remove-badge]').click();
+  await expect(page.locator('#settings-products-error')).toBeHidden();
+   // The refusal is one essential error outcome, closed individually.
+   const refusal=page.locator('.essential-notice').filter({hasText:'movimenti'});
+   await expect(refusal).toHaveCount(1);
+   await expect(refusal).toHaveAttribute('data-type','error');
+   await expect(refusal.locator('.essential-message')).toHaveAttribute('role','alert');
+   await expect(page.locator('dialog[open]')).toHaveCount(0);
+   assert.equal((await oracle(instance)).revision,revisionBeforeRefusal);
+   await refusal.locator('.toast-close').click();
+   await expect(refusal).toHaveCount(0);
+  await page.locator('[data-open-opening="'+third.id+'"]').click();
+  await page.locator('.opening-enabled').check();
+  await page.locator('.opening-date').fill('2026-01-01');
+  await page.locator('#opening-balance-amount').fill('0');
+  await page.locator('#opening-form [type=submit]').click();
+  await expect(page.locator('dialog[open]').last().locator('table')).toHaveCount(2);
+  await page.locator('dialog[open]').last().press('Escape');
+  assert.equal((await oracle(instance)).products.find(p=>p.id===third.id).opening_date,null);
+  await page.locator('#opening-form [type=submit]').click();
+  await consent(page);
+  await expect(page.locator('#opening-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  assert.equal(db.products.find(p=>p.id===third.id).opening_balance_minor,0);
+  await page.locator('[data-open-opening="'+third.id+'"]').click();
+  await expect(page.locator('.opening-enabled')).toBeChecked();
+  await page.locator('.opening-enabled').uncheck();
+  await page.locator('#opening-form [type=submit]').click();
+  await consent(page);
+  await expect(page.locator('#opening-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  assert.equal(db.products.find(p=>p.id===third.id).opening_balance_minor,null);
+  assert.deepEqual(db.models,before.models);
+  await expect(page.locator('#view-settings')).toHaveAttribute('aria-busy','false');
+  assert.equal(await page.evaluate(async()=>(await import('/settings.js')).hasPendingSettings()),false,'No unconfirmed settings remain after the accepted operations');
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#opening-balances-list').scrollIntoViewIfNeeded();
+  await overflow(page);
+  await shot(page,'settings-it-light-390');
+  await page.selectOption('#settings-theme','dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.selectOption('#settings-language','en-GB');
+  await expect(page.locator('html')).toHaveAttribute('lang','en-GB');
+  await ready(page,'Synthetic USD');
+  await expect(page.locator('.definitive-access')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('lang','en-GB');
+  await newMovement(page,{amount:'1.23',description:'Accounting English expense'});
+  await saveMovement(page);
+  assert.equal((await oracle(instance)).transactions.find(row=>row.description==='Accounting English expense').amount_minor,-123);
+  await settings(page);
+  await page.setViewportSize({width:320,height:800});
+  await page.locator('#opening-balances-list').scrollIntoViewIfNeeded();
+  await overflow(page);
+  await shot(page,'settings-en-dark-320');
+  await page.setViewportSize({width:1280,height:900});
+  await page.evaluate(()=>document.documentElement.style.zoom='2');
+  await overflow(page);
+  await page.selectOption('#settings-theme','system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-preference','system');
+  await secretsAbsent(page);
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+async function newPlan(page,{kind='expense',amount='8,88',description='Accounting Plan',date='2026-11-20',destination=null}={}){
+ await page.locator('[data-view=dashboard]').click();
+ await page.locator('#new-plan').click();
+ await page.locator('#planned-kind').selectOption(kind);
+ await page.locator('#planned-date').fill(date);
+ await page.locator('#planned-amount').fill(amount);
+ await page.locator('#planned-description').fill(description);
+ if(destination)await page.locator('#planned-destination').selectOption({label:destination});else await page.locator('#planned-category').selectOption({label:'Synthetic Category'});
+ await page.locator('#planned-form [type=submit]').click();
+ await expect(page.locator('#planned-dialog')).not.toBeVisible();
+}
+test('Protected profile, native plan confirmation/matching and modified import second consent',{timeout:120000},async()=>{
+ const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);
+  await expect(page.locator('.definitive-access')).toBeVisible();
+  assert.equal(observed.calls.some(([,path])=>path==='/api/public/open'),false);
+  await open(page,'Synthetic-Accounting-Pass1!');
+  await ready(page,'Synthetic USD');
+  const initial=await oracle(instance);
+  await newPlan(page);let db=await oracle(instance);let plan=db.planned.find(p=>p.description==='Accounting Plan');assert.equal(plan.amount_minor,-888);
+  await page.locator('[data-plan-edit="'+plan.id+'"]').click();
+  await page.locator('#planned-description').fill('Accounting Edited Plan');
+  await page.locator('#planned-form [type=submit]').click();
+  await expect(page.locator('#planned-dialog')).not.toBeVisible();
+  await page.locator('[data-plan-confirm="'+plan.id+'"]').click();
+  await page.locator('dialog[open] input[name=actual_date]').fill('2026-11-26');
+  await page.locator('dialog[open] input[name=actual_amount]').fill('9,99');
+  await consent(page);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  db=await oracle(instance);
+  let match=db.matches.find(m=>m.planned_id===plan.id);
+  assert.ok(match);
+  assert.equal(db.transactions.find(r=>r.id===match.transaction_id).amount_minor,-999);
+  await page.locator('[data-plan-unlink="'+plan.id+'"]').click();
+  await page.locator('#accept-delete-confirm').click();
+  await expect(page.locator('#delete-confirm-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  assert.equal(db.matches.some(m=>m.planned_id===plan.id),false);
+  await newMovement(page,{amount:'3,45',description:'Accounting Candidate'});
+  await saveMovement(page);
+  await newPlan(page,{amount:'3,44',description:'Accounting Match',date:'2026-11-22'});
+  db=await oracle(instance);
+  const candidate=db.transactions.find(r=>r.description==='Accounting Candidate'),planned=db.planned.find(r=>r.description==='Accounting Match');
+  await page.locator('[data-plan-match="'+planned.id+'"]').click();
+  await page.locator('#planned-match-search').fill('Accounting Candidate');
+  await page.locator('[data-match-id="'+candidate.id+'"]').check();
+  await expect(page.locator('#definitive-match-differences')).toBeVisible();
+  await shot(page,'match-differences-it-desktop');
+  await page.locator('#planned-match-save').click();
+  await expect(page.locator('#planned-match-error')).toBeVisible();
+  assert.equal((await oracle(instance)).matches.some(m=>m.planned_id===planned.id),false);
+  await page.locator('#engine-match-accept').check();
+  await page.locator('#planned-match-save').click();
+  await expect(page.locator('#planned-match-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  assert.equal(db.matches.find(m=>m.planned_id===planned.id).transaction_id,candidate.id);
+  await newPlan(page,{kind:'transfer',amount:'2,00',description:'Accounting Planned Transfer',date:'2026-11-20',destination:'Synthetic Cash'});
+  db=await oracle(instance);
+  const pair=db.planned.filter(p=>p.description==='Accounting Planned Transfer');
+  assert.equal(pair.length,2);
+  assert.equal(pair[0].amount_minor+pair[1].amount_minor,0);
+  await page.locator('[data-plan-edit="'+pair[0].id+'"]').click();
+  await page.locator('#planned-description').fill('Accounting Planned Transfer Edited');
+  await page.locator('#planned-form [type=submit]').click();
+  await expect(page.locator('#planned-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  assert.equal(db.planned.find(p=>p.id===pair[0].id).description,'Accounting Planned Transfer Edited');
+  assert.equal(db.planned.find(p=>p.id===pair[1].id).description,'Accounting Planned Transfer');
+  await page.locator('[data-plan-confirm="'+pair[0].id+'"]').click();
+  await consent(page);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  db=await oracle(instance);
+  assert.equal(db.matches.filter(m=>pair.some(p=>p.id===m.planned_id)).length,2);
+  // Deleting a planned side leaves the other side valid and keeps actual movements.
+  const actualCount=db.transactions.length;
+  await page.locator('[data-plan-delete="'+pair[0].id+'"]').click();
+  await page.locator('#accept-delete-confirm').click();
+  await expect(page.locator('#delete-confirm-dialog')).not.toBeVisible();
+  db=await oracle(instance);
+  assert.equal(db.transactions.length,actualCount);
+  assert.equal(db.planned.some(p=>p.id===pair[0].id),false);
+  assert.deepEqual(await page.evaluate(async()=>(await import('/i18n.js')).I18n.diagnostics()),[],'No localization diagnostic after planning');
+  await page.locator('[data-view=import]').click();
+  await expect(page.locator('#import-file')).toBeEnabled();
+  await page.locator('#open-import-batches').click();
+  await expect(page.locator('dialog[open]')).toContainText('synthetic-import.csv');
+  await page.locator('dialog[open] [data-view-import-batch]').click();
+  const batchDialog=page.locator('.batch-deletion-dialog'),beforeBatch=await oracle(instance),revision=db.revision;
+  await expect(batchDialog.locator('.import-modified-warning')).toContainText('movimento modificato');
+  await expect(batchDialog.locator('input[type=checkbox]')).toHaveCount(1);
+  await expect(batchDialog.locator('[name=consent]')).not.toBeChecked();
+  await expect(batchDialog.locator('.primary')).toBeDisabled();
+  assert.deepEqual(await batchDialog.locator('[data-modified-movement]').evaluateAll(nodes=>nodes.map(node=>node.dataset.modifiedMovement)),beforeBatch.transactions.filter(row=>row.import_batch_id&&row.change_count>0).map(row=>row.id));
+  await batchDialog.locator('[name=consent]').check();
+  await shot(page,'batch-informed-consent-it-desktop');
+  assert.equal((await oracle(instance)).revision,revision);
+  await batchDialog.press('Escape');
+  assert.deepEqual(await oracle(instance),beforeBatch);
+  await page.locator('#open-import-batches').click();
+  await page.locator('[data-view-import-batch]').click();
+  await expect(batchDialog.locator('[name=consent]')).not.toBeChecked();
+  await expect(batchDialog.locator('[name=consent]').locator('..')).toContainText('accetto anche la perdita');
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  await consent(page);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  db=await oracle(instance);
+  assert.equal(db.batches.length,0);
+  const external=db.transactions.find(r=>r.description==='External counterpart');
+  assert.equal(external.kind,'income');
+  assert.equal(external.amount_minor,3000);
+  assert.equal(external.category_id,initial.categories[0].id);
+  assert.equal(external.transfer_id,null);
+  assert.deepEqual(db.models,initial.models);
+  assert.deepEqual(observed.errors,[]);
+  assert.deepEqual(await page.evaluate(async()=>(await import('/i18n.js')).I18n.diagnostics()),[],'No localization diagnostic after the complete plan/batch workflow');
+  await secretsAbsent(page);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Concurrent revisions, civil-day previews, duplicate submit, lost reply and late revoked response',{timeout:120000},async()=>{
+ const instance=await accountingFixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);
+  await ready(page,'Synthetic USD');
+  await transactions(page,'Synthetic Expense');
+  let db=await oracle(instance),expense=db.transactions.find(r=>r.description==='Synthetic Expense');
+  await page.locator('#transactions-body [data-edit]').click();
+  await page.locator('#edit-description').fill('Accounting stale draft');
+  const competing=await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:null,product_id:expense.product_id,kind:'income',amount_minor:1,date:'2026-11-26',description:'Accounting competitor'});
+  assert.equal(competing.status,200);
+  await page.locator('#edit-form [type=submit]').click();/* A real revision conflict gets the same 409 as a refused resend of a committed write: the message must stay uncertain, never claim success or failure. */await expect(page.locator('#edit-error')).toHaveText(catalogIt['errors.data.conflict_write']);/* A real conflict must also restore focus to the still-open editor. */await expect(page.locator('#edit-form [type=submit]')).toBeFocused();
+  await expect(page.locator('#edit-description')).toHaveValue('Accounting stale draft');
+  db=await oracle(instance);
+  assert.equal(db.transactions.find(r=>r.id===expense.id).description,'Synthetic Expense');
+  assert.equal(db.transactions.filter(r=>r.description==='Accounting competitor').length,1);
+  assert.equal(db.transactions.some(r=>r.description==='Accounting stale draft'),false);
+  await page.locator('#close-edit').click();
+  // A settings-preview conflict must refresh authoritative state too, while retaining the rejected input.
+  await settings(page);
+  await page.locator('#new-group').click();
+  await page.locator('#group-name').fill('Accounting stale group');
+  db=await oracle(instance);
+  const competingSettings=await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:null,product_id:expense.product_id,kind:'income',amount_minor:1,date:'2026-11-26',description:'Accounting preview competitor'});
+  assert.equal(competingSettings.status,200);
+  await page.locator('#group-form [type=submit]').click();
+  await expect(page.locator('#group-error')).toHaveText(JSON.parse(require('node:fs').readFileSync('web/locales/it-IT.json','utf8'))['settings.reload.concurrent']);
+  await expect(page.locator('#group-name')).toHaveValue('Accounting stale group');
+  db=await oracle(instance);
+  assert.equal(db.groups.some(g=>g.name==='Accounting stale group'),false);
+  await expect.poll(()=>page.evaluate(async()=>(await import('/state.js')).state.data_revision)).toBe(db.revision);
+  await page.locator('#group-dialog').press('Escape');
+  await transactions(page,'Synthetic Expense');
+  await page.locator('#transactions-body [data-delete]').click();
+  const revision=db.revision;
+  await expect(page.locator('dialog[open] input[name=consent]').last()).toBeVisible();/* the preview has read 2026-11-28 before the day changes */await instance.control('DAY 2026-11-29','day');
+  await consent(page);/* the dialog's own paragraph alert; the earlier group conflict may follow the dialog as an essential outcome */await expect(page.locator('dialog[open] p[role=alert]')).toBeVisible();
+  assert.equal((await oracle(instance)).revision,revision);
+  await page.locator('dialog[open]').press('Escape');
+  await instance.control('DAY 2026-11-28','day');
+  let writes=0,releaseResolve,heldResolve;const held=new Promise(ok=>heldResolve=ok),release=new Promise(ok=>releaseResolve=ok);
+  await page.route('**/api/transactions/save',async route=>{writes++;const response=await route.fetch();heldResolve();await release;await route.fulfill({response});});
+  await newMovement(page,{kind:'income',amount:'1,23',description:'Accounting double submit'});
+  await page.locator('#edit-form [type=submit]').click();
+  await held;
+  await page.locator('#edit-form').evaluate(form=>form.dispatchEvent(new SubmitEvent('submit',{cancelable:true,bubbles:true,submitter:form.querySelector('[type=submit]')})));
+  releaseResolve();
+  await expect(page.locator('#edit-dialog')).not.toBeVisible();
+  assert.equal(writes,1);
+  await page.unroute('**/api/transactions/save');
+  db=await oracle(instance);
+  assert.equal(db.transactions.filter(r=>r.description==='Accounting double submit').length,1);
+  let lost=0;
+  await page.route('**/api/transactions/save',async route=>{lost++;const response=await route.fetch();assert.equal(response.status(),200);await observed.abortInjected(route);});
+  await newMovement(page,{kind:'income',amount:'1,11',description:'Accounting lost reply'});
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-error')).toContainText(catalogIt['errors.engine.uncertain']);
+  assert.equal(lost,1);
+  db=await oracle(instance);
+  assert.equal(db.transactions.filter(r=>r.description==='Accounting lost reply').length,1);
+  await page.unroute('**/api/transactions/save');
+  await page.locator('#close-edit').click();
+  // A response body can be truncated after the native commit, independently of fetch admission.
+  let truncated=0;
+  await page.route('**/api/transactions/save',async route=>{truncated++;const response=await route.fetch();assert.equal(response.status(),200);await route.fulfill({status:200,contentType:'application/json',body:'{'});});
+  await newMovement(page,{kind:'income',amount:'1,12',description:'Accounting truncated reply'});
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-error')).toContainText(catalogIt['errors.engine.uncertain']);
+  assert.equal(truncated,1);
+  db=await oracle(instance);
+  assert.equal(db.transactions.filter(r=>r.description==='Accounting truncated reply').length,1);
+  await page.unroute('**/api/transactions/save');
+  await page.locator('#close-edit').click();
+  // A confirmed write followed by a lost state read must remain a confirmed fact.
+  let loseRead=true;await page.route('**/api/state?**',route=>{if(loseRead){loseRead=false;return observed.abortInjected(route);}return route.continue();});
+  await newMovement(page,{kind:'income',amount:'2,22',description:'Accounting confirmed read lost'});await saveMovement(page);
+   // One essential warning for the confirmed write; an earlier retained conflict may coexist.
+   const confirmedRead=page.locator('.essential-notice').filter({hasText:catalogIt['errors.engine.completed_refresh']});
+   await expect(confirmedRead).toHaveCount(1);
+   await expect(confirmedRead).toHaveAttribute('data-type','warning');
+   await expect(confirmedRead.locator('.essential-message')).toHaveText(catalogIt['errors.engine.completed_refresh']);
+   db=await oracle(instance);
+   assert.equal(db.transactions.filter(r=>r.description==='Accounting confirmed read lost').length,1);
+   await page.unroute('**/api/state?**');
+   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   await expect.poll(()=>page.evaluate(async()=>(await import('/state.js')).state.data_revision)).toBe(db.revision);
+  const tab=await context.newPage(),tabWatch=watch(tab),second=await runtime(instance.directory,false,true);
+  await visit(tab,second.url);
+  await ready(tab,'Synthetic USD');
+  assert.equal(await second.exited,0);
+  assert.equal(tabWatch.calls.some(([,p])=>p==='/api/public/open'),false);
+  let responseResolve,continueResolve;
+  const responded=new Promise(ok=>responseResolve=ok),continueResponse=new Promise(ok=>continueResolve=ok);
+  await page.route('**/api/transactions/save',async route=>{const response=await route.fetch();responseResolve();await continueResponse;await route.fulfill({response});});
+  await newMovement(page,{kind:'income',amount:'1,00',description:'Accounting late reply'});
+  await page.locator('#edit-form [type=submit]').click();
+  await responded;
+  await settings(tab);
+  await profileAction(tab,'Cambia profilo').click();
+  await expect(page.locator('.definitive-access')).toBeVisible();
+  continueResolve();
+  await expect(page.locator('#edit-dialog')).not.toBeVisible();
+  assert.equal(await page.locator('#transactions-body').textContent(),'');
+  assert.equal(await page.locator('#account-balances').textContent(),'');
+  await page.unroute('**/api/transactions/save');
+  await open(tab);
+  await ready(tab,'Synthetic USD');
+  db=await oracle(instance);
+  assert.equal(db.transactions.filter(r=>r.description==='Accounting late reply').length,1);
+  assert.deepEqual(observed.errors,[]);
+  assert.deepEqual(tabWatch.errors,[]);
+  await secretsAbsent(page);
+  // The native COMMIT is real; only post-commit session availability is injected.
+  let partial=0;
+  await tab.route('**/api/transactions/save',async route=>{partial++;const response=await route.fetch(),body=await response.json();assert.equal(body.outcome,'completed');body.session_available=false;await route.fulfill({status:200,json:body});});
+  await newMovement(tab,{kind:'income',amount:'1,00',description:'Accounting confirmed without session'});
+  await tab.locator('#edit-form [type=submit]').click();
+  await expect(tab.locator('.definitive-access')).toBeVisible();
+  await expect(tab.locator('#toast')).toHaveText(catalogIt['errors.engine.completed_no_session']);
+  assert.equal(partial,1);
+  db=await oracle(instance);
+  assert.equal(db.transactions.filter(r=>r.description==='Accounting confirmed without session').length,1);
+  assert.equal(await tab.locator('#transactions-body').textContent(),'');
+  assert.deepEqual(tabWatch.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Two real simultaneous tabs open a sole plain profile once without invalidating each other',{timeout:60000},async()=>{
+ const instance=await fixture(true),context=await italianContext(),first=await context.newPage(),second=await context.newPage(),a=watch(first),b=watch(second),responses=[];
+ for(const page of [first,second])page.on('response',response=>{if(new URL(response.url()).pathname==='/api/public/open')responses.push(response.json());});
+ try{
+  // A request barrier controls scheduling only; both HTTP admissions and native opens remain real.
+  let arrived=0,release;
+  const both=new Promise(ok=>release=ok);
+  for(const page of [first,second])await page.route('**/api/public/open',async route=>{if(++arrived===2)release();await both;await route.continue();});
+  const launch=await runtime(instance.directory,false,true);
+  await Promise.all([visit(first,instance.url),visit(second,launch.url)]);
+  assert.equal(await launch.exited,0);
+  await Promise.all([ready(first,'Synthetic USD'),ready(second,'Synthetic USD')]);
+  const opened=await Promise.all(responses);
+  assert.equal(opened.length,2);
+  assert.equal(opened.filter(r=>r.access===null).length,1);
+  assert.equal(opened.filter(r=>r.access?.opened===true).length,1);
+  assert.equal(a.credentials.session===b.credentials.session,true,'Both tabs use the same authority');
+  assert.equal([...a.calls,...b.calls].filter(([,path])=>path==='/api/backups/auto/run').length,0);
+  assert.deepEqual(a.errors,[]);
+  assert.deepEqual(b.errors,[]);
+  await secretsAbsent(first);
+  await secretsAbsent(second);
+ }finally{await context.close();await instance.stop();}
+});
+
+// Static startup notice (web/index.html). It covers the time before the JavaScript start shows a usable state,
+// so a start that stops early (a module that never loads) or is still waiting never leaves an empty page.
+// Interceptions below only fail or hold requests; the runtime, admission and profile opening stay real.
+const STARTUP_IT='Avvio dell’applicazione… Se questa schermata persiste, prova a ricaricare la pagina.';
+const STARTUP_EN='Starting the application… If this screen persists, try reloading the page.';
+async function startupNoticeShown(page){
+ const notice=page.locator('#startup-notice');
+ await expect(notice).toBeVisible();
+ await expect(notice.locator('p[lang="it-IT"]')).toHaveText(STARTUP_IT);
+ await expect(notice.locator('p[lang="en-GB"]')).toHaveText(STARTUP_EN);
+ // A starting application is not an error and is not announced: no live region, no alert, no focus taken.
+ assert.equal(await notice.evaluate(node=>node.closest('[role],[aria-live]')===null),true);
+ assert.equal(await page.evaluate(()=>document.activeElement===document.body),true);
+}
+function contrastRatio(foreground,background){
+ const luminance=color=>{const [r,g,b]=color.match(/\d+(\.\d+)?/g).slice(0,3).map(Number).map(value=>{value/=255;return value<=0.03928?value/12.92:((value+0.055)/1.055)**2.4;});return 0.2126*r+0.7152*g+0.0722*b;};
+ const [light,dark]=[luminance(foreground),luminance(background)].sort((a,b)=>b-a);
+ return (light+0.05)/(dark+0.05);
+}
+
+test('Static startup notice: failed or held module, handled start failure, normal start and no script or style sheet',{timeout:120000},async()=>{
+ const instance=await fixture(true),launches=[];
+ const launch=async()=>{const next=await runtime(instance.directory,false,true);assert.equal(await next.exited,0);launches.push(next);return next.url;};
+ const contexts=[];const newContext=async options=>{const context=await italianContext(options);contexts.push(context);return context;};
+ try{
+  // 1. Intentional failure: an indispensable module never loads, so app.js never runs. The notice stays, readable
+  //    and in both languages. This injection exercises only an unavailable module.
+  const failed=await (await newContext()).newPage(),failedObserved=watch(failed);let aborted=0;
+  await failed.route('**/profiles.js',route=>{aborted++;return failedObserved.abortInjected(route);});
+  await failed.goto(new URL('/',instance.url).href);assert.equal(aborted,1);
+  await startupNoticeShown(failed);await expect(failed.locator('body')).toHaveClass(/definitive-locked/);
+  await expect(failed.getByRole('alert')).toHaveCount(0);assert.deepEqual(failedObserved.errors,[]);
+
+  // 2. Normal start, no injected failure: the notice is in the served page and is gone once the application is ready.
+  const normalContext=await newContext(),normal=await normalContext.newPage(),normalObserved=watch(normal);
+  const root=await visit(normal,instance.url);assert.ok((await root.text()).includes('id="startup-notice"'));
+  await ready(normal,'Synthetic USD');await expect(normal.locator('#startup-notice')).toHaveCount(0);
+  await secretsAbsent(normal);assert.deepEqual(normalObserved.errors,[]);
+
+  // 3. A module and then the bootstrap request are held until the test releases them. The notice is shown while each
+  //    waits (also while the catalogues hide the body: data-i18n-pending) and the start then reaches the application.
+  //    Same browser context as page 2: its open session is shared through the existing tab channel.
+  const held=await normalContext.newPage(),heldObserved=watch(held),heldUrl=await launch();
+  let moduleEntered,releaseModule,bootstrapEntered,releaseBootstrap,bootstrapCalls=0;
+  const moduleArrived=new Promise(ok=>moduleEntered=ok),moduleReleased=new Promise(ok=>releaseModule=ok);
+  const bootstrapArrived=new Promise(ok=>bootstrapEntered=ok),bootstrapReleased=new Promise(ok=>releaseBootstrap=ok);
+  await held.route('**/profiles.js',async route=>{moduleEntered();await moduleReleased;await route.continue();});
+  await held.route('**/api/public/bootstrap',async route=>{if(++bootstrapCalls===1){bootstrapEntered();await bootstrapReleased;}await route.continue();});
+  await held.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));const loading=held.goto(heldUrl);
+  await moduleArrived;await startupNoticeShown(held);
+  releaseModule();await bootstrapArrived;
+  await expect(held.locator('html')).toHaveAttribute('data-i18n-pending','');await startupNoticeShown(held);
+  releaseBootstrap();await loading;await ready(held,'Synthetic USD');await expect(held.locator('#startup-notice')).toHaveCount(0);
+  await secretsAbsent(held);assert.deepEqual(heldObserved.errors,[]);
+
+  // 4. Start failures already handled by the application keep their own message, without the static notice:
+  //    a failed language registry shows the emergency alert, and reloading after the failure starts normally;
+  //    a page without admission shows the stopped page.
+  const handled=await normalContext.newPage(),handledObserved=watch(handled),handledUrl=await launch();
+  await handled.route('**/locales/languages.json',route=>handledObserved.abortInjected(route));
+  await visit(handled,handledUrl);await expect(handled.getByRole('alert')).toHaveText('Open Pecunia from the application’s launch link to continue.');
+  await expect(handled.locator('#startup-notice')).toHaveCount(0);
+  await handled.unroute('**/locales/languages.json');await handled.reload();await ready(handled,'Synthetic USD');
+  await expect(handled.locator('#startup-notice')).toHaveCount(0);await expect(handled.getByRole('alert')).toHaveCount(0);assert.deepEqual(handledObserved.errors,[]);
+  const unauthorized=await (await newContext()).newPage(),unauthorizedObserved=watch(unauthorized);await unauthorized.goto(new URL('/',instance.url).href);
+  await expect(unauthorized.locator('.definitive-access')).toContainText('collegamento');
+  await expect(unauthorized.locator('#startup-notice')).toHaveCount(0);
+  assert.deepEqual(unauthorizedObserved.errors,[]);
+
+  // 5. Without JavaScript, at a compact width (320 CSS px, the reflow width of 1280 px at 400% zoom): without the
+  //    style sheet the native HTML text is readable; with it, also in forced colours, the notice is the only content.
+  //    These are structural and computed-colour checks, not a WCAG qualification.
+  for(const [name,options,styles] of [['no-css',{},false],['light',{},true],['forced-dark',{forcedColors:'active',colorScheme:'dark'},true]]){
+   const page=await (await newContext({javaScriptEnabled:false,viewport:{width:320,height:568},...options})).newPage(),pageObserved=watch(page);
+   if(!styles)await page.route('**/style.css',route=>pageObserved.abortInjected(route));
+   await page.goto(new URL('/',instance.url).href);await startupNoticeShown(page);
+   const layout=await page.locator('#startup-notice').evaluate(node=>{const box=node.getBoundingClientRect(),style=getComputedStyle(node.querySelector('p'));
+    return {top:box.top,right:box.right,overflow:node.scrollWidth>node.clientWidth,fontSize:parseFloat(style.fontSize),bodyFontSize:parseFloat(getComputedStyle(document.documentElement).fontSize),color:style.color,background:getComputedStyle(document.body).backgroundColor};});
+   assert.ok(layout.top<568&&layout.right<=320&&!layout.overflow,name+': the notice is on the first screen without horizontal scrolling');
+   // Readable size: never smaller than the page's own body text (the approved typography, or the browser default).
+   assert.ok(layout.fontSize>=layout.bodyFontSize,name+': text not smaller than the body text');
+   if(styles){
+    await expect(page.locator('main')).toBeHidden();await expect(page.locator('.sidebar')).toBeHidden();
+    if(name==='light')assert.ok(contrastRatio(layout.color,layout.background)>=4.5,name+': text contrast at least 4.5:1');
+   }
+   assert.deepEqual(pageObserved.errors,[]);
+  }
+ }finally{for(const context of contexts)await context.close();await instance.stop();}
+});

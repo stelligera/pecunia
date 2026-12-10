@@ -1,0 +1,268 @@
+# Interface design
+
+This document describes Pecunia's browser interface: its screens and flows, visual system, components,
+localisation and the rules that keep the interface consistent with the engine. It is written for developers who
+change files in `web/`. Accessibility requirements are in [ACCESSIBILITY.md](ACCESSIBILITY.md); module
+responsibilities are summarised in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Principles
+
+- **The engine decides.** Balances, totals, classifications, projections, duplicates and validation of financial
+  data come from the engine. The interface displays them, collects explicit choices and sends commands. After a
+  confirmed write it rereads the state; it never updates figures optimistically.
+- **Explicit consent.** Destructive or uncertain actions (deleting, importing possible duplicates, accepting
+  differences, replacing a model) need a visible confirmation that names what will happen.
+- **Native first.** HTML elements (`<dialog>`, `<input type="date">`, `<select>`), CSS and browser APIs (`Intl`,
+  `BigInt`, `fetch`) are used before any custom mechanism. There is no framework, bundler or build step.
+- **Separate layers.** Markup in `index.html`, visual rules in `style.css`, behaviour in ES modules. Untrusted text
+  is inserted with `textContent` or DOM APIs only.
+
+## Screens and navigation
+
+```mermaid
+stateDiagram-v2
+  accTitle: Access flow
+  accDescr: At start the interface reads the profile list. With no profile it offers creation. With one unprotected profile it opens it. With one protected profile it asks for the password. With several profiles it shows the choice. An open profile shows the four main views. An inactivity lock returns to the password, and closing the application shows the stopped page.
+  [*] --> Bootstrap
+  Bootstrap --> Create: no profiles
+  Bootstrap --> Opened: one unprotected profile
+  Bootstrap --> Password: one protected profile
+  Bootstrap --> Choose: several profiles
+  Choose --> Password: protected profile chosen
+  Choose --> Opened: unprotected profile chosen
+  Create --> Opened
+  Password --> Opened: correct password
+  Opened --> Password: inactivity lock
+  Opened --> Stopped: application closed
+  Stopped --> [*]
+```
+
+An open profile shows four views, reached from the sidebar: Dashboard, Transactions, Import and Settings. Each
+view has one internal name used three ways: the address fragment (`#dashboard`), the element id (`#view-dashboard`)
+and the `data-view` value of its navigation button. The fragment is also remembered for the current browser tab, so
+these names are part of the interface contract and do not change with the display language.
+Only the four canonical English fragments are recognised. An unrecognised fragment falls back to Dashboard;
+navigation replaces the current history entry and remembers the canonical route for session restoration.
+
+| View | Element | Content |
+| --- | --- | --- |
+| Dashboard | `#view-dashboard` | Balances by product and group, annual flows with actual and scenario, monthly charts, savings goals, category report, upcoming planned movements |
+| Transactions | `#view-transactions` | Filtered and paginated movement list, editors for income, expense and transfers, selection, deletion preview, XLSX export |
+| Import | `#view-import` | Upload, inspection, column mapping, preview with duplicate classes and suggestions, confirmation, import history |
+| Settings | `#view-settings` | Profile (name, avatar, password, inactivity lock, backups, deletion), products and groups, categories, rules, import models, theme and language |
+
+- The header shows the profile avatar and name with actions to switch or edit the profile, the year selector and the
+  global balance. Theme and language are global preferences, available before a profile is unlocked.
+- The profile menu lists, in order: Switch profile, Edit, a separator, Check for updates, About Pecunia and Exit
+  Pecunia. Choosing an entry closes the menu; a dialog opened from it returns focus to the avatar.
+- **About Pecunia** shows, in order: a centred vertical identity block with the original 64 px logo above four
+  centred lines (name, the version from `APP_VERSION` with "Portable" only for a portable copy,
+  "© 2026 Flactarus · stelligera.eu" (the fixed project website opens only on activation), then the local EU flag with "Made in
+  EU"); a separator; the licence section (GNU GPLv3+ badge, the licence summary and buttons that open Pecunia's
+  licence and the third-party notices as local plain text in medium child dialogs, 640 px at most); a separator; the support section, whose donation button appears only when
+  `project.DONATION_URL` is configured; and the Close button. The facts come from the start-up data, so opening it
+  calls no route. The identity has a 5 px logo-to-name gap; section headings, paragraphs, badges and actions are
+  centred. The footer keeps Close on the right. Its localised heading remains accessible but is visually hidden;
+  the close control remains visible.
+  The third-party notices are native expandable entries 10 px apart, each with a decorative
+  chevron that points right when closed and down when open; titles use a plain hyphen.
+- **Check for updates** retains its context and heading, followed by the original 64 px logo on the left and
+  "Pecunia" with aligned current/latest version labels on the right. Values come from the engine: a failed check
+  shows "Non verificabile" in Italian ("Unable to verify" in English); a current check reports no update without
+  inventing a latest version. The latest-version line uses the existing ink colour and a bold value. A valid
+  `published_at` adds its UTC calendar date in parentheses beside the version number, formatted with Pecunia's
+  locale; the date keeps normal weight. Missing or invalid dates are omitted, never inferred from another value.
+  The dialog checks at once and announces one state through `role="status"`: checking (with a busy indicator), up to
+  date (only after a valid answer), new version (version, release notes as plain text in English and a link to the
+  full changelog) or unable to check (the cause, and Retry when a retry can help). A portable copy offers "Download
+  update", which delivers the verified ZIP through the browser download with extraction instructions. An installed
+  copy offers "Update Pecunia", which asks for explicit consent and then closes Pecunia through the ordinary exit;
+  an installation for all users instead shows, in an information box, how to update it from the release page.
+  A pending check may return immediately to another tab; the dialog polls its existing status without starting
+  another check. Closing the dialog remains available and does not cancel the shared check. Explicit download
+  cancellation completes only after its network work has stopped.
+  The checkbox "Check for updates automatically" (off by default) is saved at once and does not depend on the
+  profile; its explanation follows it in an information box. Only the footer has a separator. Content groups are
+  15 px apart, with 25 px between the version identity and changelog; changelog/action contents are 10 px apart.
+  Release notes retain plain text and monospace,
+  shrink for short notes and scroll after six lines.
+  Changelog and retry actions fill the content width. The installation warning states that all tabs will close,
+  profiles will be preserved and unconfirmed changes will be lost. Pending-draft confirmation remains unchanged.
+  An automatic check found a new version shows one information notification per tab. See
+  [UPDATES.md](UPDATES.md).
+- The sidebar footer shows the product name and version (`APP_VERSION`).
+- Planned movements live in the dashboard panel "Upcoming income and expenses"; their editors are dialogs.
+- Transaction deletion previews reuse the import-batch deletion table and aligned native balance and total deltas.
+  Selection, surviving counterparts, affected plans and the unticked deletion consent retain their existing meaning.
+  The named, focusable table scrolls with native keyboard controls. Sections are 20 px apart, with 25 px before
+  the balance summary; expired affected plans show "Needs review" with the shared warning badge.
+- Restoring a backup always creates a new profile; there is no replace or merge.
+- Until the first start completes, a static bilingual notice (`#startup-notice` in `index.html`) covers the page
+  ("Starting the application..."). It needs no script, catalogue or style sheet and disappears when the interface
+  shows a usable state. There is no timer or automatic reload.
+
+## Visual system
+
+| Element | Choice |
+| --- | --- |
+| Typefaces | Literata (titles, wordmark) and Inter (text, controls, tables, charts), local variable WOFF2 files, `font-display: swap` |
+| Base sizes | Body 13 px, section 15 px, small 11.5 px, chart 11 px; page titles Literata 36 px (32 px on compact screens), dialog titles 24 px |
+| Colour | Semantic custom properties in `style.css` (`--ink`, `--paper`, `--surface`, `--green`, `--red`, roles for controls, tables and notices); separate light and dark values |
+| Themes | System, light, dark; `theme.js` applies the choice through `data-theme` |
+| Icons | Remix Icon 4.6.0 SVG files served locally (Apache-2.0) |
+| Logo | Two original Pecunia SVG files for light and dark themes, 38 by 38 CSS pixels, decorative (empty alternative text); the wordmark is "Pecunia" |
+| Amounts | Tabular numerals; negative values carry a sign, not only colour |
+
+Licences and checksums of fonts and icons are listed in [`licenses/README.md`](../licenses/README.md).
+
+Layout adapts with CSS media queries from wide desktop screens to narrow windows of 320 CSS pixels, and supports
+browser zoom up to 400 %. Under `forced-colors: active` the system palette is used; under
+`prefers-reduced-motion: reduce` transitions are removed. The print stylesheet prints only the recovery sheet
+(see [SECURITY-MODEL.md](SECURITY-MODEL.md)).
+
+## Components
+
+### Dialogs
+
+All editors, confirmations and wizards are native `<dialog>` elements shown modally.
+
+- A dialog may open a child dialog; the parent is hidden, not closed, and is restored when the child closes.
+- Opening and closing use a 180 ms CSS transition, removed when the user prefers reduced motion. A hidden step
+  disappears immediately.
+- Focus moves into the dialog on opening and returns to the control that opened it, or to its replacement after a
+  reread.
+- Closing for security reasons (lock, session loss) is immediate and clears sensitive content before anything else.
+- Every dialog has a title (`aria-labelledby`) and a close button with an accessible name.
+
+### Notifications
+
+One floating notification area shows feedback:
+
+| Type | Duration |
+| --- | --- |
+| Success | 4 seconds |
+| Information | 5 seconds |
+| Warning | 8 seconds |
+| Error | Until dismissed |
+
+- Hovering or focusing a timed notification pauses it; each has a close button. A pertinent error is not replaced
+  by lower-priority feedback.
+- A write that was confirmed but whose reread failed shows a warning that stays until dismissed.
+- Inside a modal dialog the notification is placed after the scroll area so it never covers the dialog's buttons.
+- Notifications are not stored; there is no history.
+- Errors that need action stay next to the field or in the dialog (`role="alert"`), not only in a notification.
+- A contextual error describes the current state of its field, page section or dialog. Repeating the same error
+  there replaces it in place; retrying, correcting or closing that context removes it, without leaving a copy in a
+  separate notice.
+- An uncertain outcome (the operation may already have taken effect), the outcome of an independent operation such
+  as the automatic backup at access, and a warning are kept as separate notices, each with its own close button,
+  when their region is cleared or reused, and stay until dismissed. Changing view also keeps the message shown in
+  the page's shared region.
+- Lasting error outcomes are listed by catalogue key in `lastingOutcomeKeys` (`web/ui.js`). A new error message
+  whose operation may already have taken effect must be added there; any other error is contextual and is
+  replaced or removed with its context.
+
+### Forms and tables
+
+- Every control has a visible label. Invalid fields get `aria-invalid` and a described error.
+- Dates use native date inputs bounded to the engine's range.
+- Large tables scroll inside their own region; import previews have resizable columns (drag, arrow keys, or a
+  numeric width dialog).
+
+## Localisation
+
+### Language registry
+
+`web/locales/languages.json` is the only list of languages:
+
+```json
+{"default": "it-IT", "fallback": ["en-GB", "it-IT"],
+ "languages": [{"code": "en-GB", "name": "English", "xlsx_date_format": "yyyy-mm-dd"},
+               {"code": "it-IT", "name": "Italiano", "xlsx_date_format": "dd/mm/yyyy"}]}
+```
+
+- `code` is a canonical BCP 47 language-region tag. It names the catalogue `web/locales/<code>.json`, the
+  document `lang` and the `Intl` locale. There are no short aliases.
+- The interface and `pecunia/languages.py` (preference validation, static allowlist, XLSX export) read the same
+  file.
+- The language preference is `system` or a registered code. Without a saved choice, or when the saved value is not
+  a registered code, the preference is `system`; the engine never rewrites the file to say so. `system` follows the
+  browser's ordered languages: an exact tag, then a variant of the same language, otherwise the default. The language is resolved at start or
+  on explicit selection, never while editors are open.
+- A text missing in the shown language is taken from the `fallback` languages in order and marked with its own
+  `lang`.
+- A tag is accepted only if the browser's `Intl` really supports it for numbers, dates and plurals, with Latin
+  digits, groups of three, single decimal and group separators and the Gregorian calendar. One unsupported entry
+  makes the registry invalid and the start stops with an English emergency notice.
+
+**Adding a compatible language needs exactly two JSON files:** an entry in `languages.json` and
+`web/locales/<code>.json` with every key. Then run `scripts/dev.ps1 check` and restart Pecunia. No source, script
+or test changes. A language is registered only with an approved translation.
+
+### Keys
+
+- Keys name a meaning, not a text: `area.subject.detail` in lowercase snake_case, for example
+  `plans.status.pending`. No hashes, sentences or positional placeholders.
+- All catalogues are peers: none is the source. They must have the same keys and the same named placeholders;
+  plurals use `Intl.PluralRules` and `{count}`.
+- A key built at run time (`'plans.status.' + status`) needs a declared, complete domain in
+  `tests/test_frontend.cjs`.
+- Engine and interface error codes are identities resolved explicitly to `errors.<code>`. An unknown code shows a
+  generic message. A new error code needs its own key in every catalogue.
+- Displayed text is never translated back to a key, and user data is never translated.
+
+### Amounts and dates
+
+- The interface language never changes the profile currency or the amounts.
+- Amounts are shown, edited and parsed with the separators of the **money** format of the profile currency in the
+  interface locale (`Intl.NumberFormat` with `style: "currency"`), which may differ from plain numbers.
+- `parseAmount` in `ui.js` validates the whole input first (one sign, optional currency, valid grouping, at most
+  the currency's decimals) and converts it with `BigInt`. Another language's convention is refused, never guessed:
+  `12.34` is refused in Italian and `12,34` in English.
+- On an amount field the numeric keypad's decimal key types the locale's decimal separator; typed or pasted
+  characters are never converted.
+- Application-formatted dates use `Intl.DateTimeFormat` in UTC from civil `YYYY-MM-DD` values, so a day is never
+  shifted by the time zone. Native date inputs may display their format according to the browser or system
+  language; their values remain ISO dates. Changing the interface language does not control that native format.
+
+## State, drafts and concurrency
+
+```mermaid
+flowchart LR
+  accTitle: Read and write flow in the interface
+  accDescr: The application module starts the admission, the profiles module opens one session, the state module reads the snapshot and the area modules render it. A user command carries the revision it was based on. After the engine confirms it, the state is reread.
+  HTML["index.html"] --> App["app.js"]
+  App --> Admission["api.js: one-use handshake"]
+  Admission --> Profiles["profiles.js: one profile session"]
+  Profiles --> State["state.js: engine snapshot"]
+  State --> Views["Area modules render"]
+  Views --> Command["Command with original revision"]
+  Command --> API["Engine operation"]
+  API --> State
+```
+
+- **Snapshot.** `GET /api/state` returns everything the open profile shows. `state.js` keeps it with its revision
+  and discards responses that belong to an older profile, generation or revision.
+- **Drafts.** Settings and import drafts keep the revision they started from. Leaving a view with unsaved changes
+  asks for one confirmation; closing the tab with pending settings triggers the browser's warning. A save with a
+  stale revision is refused (`data.conflict`) and the user reloads.
+- **Uncertain outcomes.** A lost response is not a failure and is never retried automatically. The interface
+  distinguishes a refusal, an uncertain outcome, a confirmed write whose reread failed, and a revoked session.
+- **Browser storage.** `sessionStorage` holds only the instance token and the session reference used after a
+  reload. Passwords, financial data and drafts never enter browser storage.
+- **Activity.** Trusted pointer, keyboard and wheel input counts as user activity and is sent at a limited rate;
+  synthetic events and presence messages do not extend a protected session. A warning appears 60 seconds before
+  the inactivity lock.
+- **Revocation.** A lock, session loss or stop clears views, dialogs, caches and avatar object URLs.
+
+## Making a change
+
+- Find the owning module in [ARCHITECTURE.md](ARCHITECTURE.md). Bind events once in the area's initialisation;
+  reuse the transport, state and dialog helpers. Do not add global variables, a second financial model or
+  observers that override another module.
+- Shared modules (`api.js`, `state.js`, `ui.js`, `theme.js`, `i18n.js`) never import area modules; composition
+  belongs in `app.js`. `tests/test_frontend.cjs` checks the import graph.
+- A new static file needs an explicit entry in `STATIC_FILES` in `pecunia/api.py` with its MIME type. Paths are
+  never derived from URLs.
+- Change every catalogue together and run `scripts/dev.ps1 check`.
+- Keep labels, focus, keyboard alternatives and explicit consent; see [ACCESSIBILITY.md](ACCESSIBILITY.md).

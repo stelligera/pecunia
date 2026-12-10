@@ -1,0 +1,53 @@
+# Local data and test files (may contain sensitive information)
+data/
+.local/
+.test-data/
+
+# Python caches and virtual environments
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Spreadsheet and CSV data
+*.xlsm
+*.xlsx
+*.csv
+
+# Local SQLite databases and associated files
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Environment files; allow a credential-free example template
+.env
+.env.*
+!.env.example
+
+# Development tool caches and coverage reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs, SQLite variants and generated backups
+*.log
+*.sqlite
+*.sqlite-*
+pecunia_*backup*.zip
+
+# Node.js dependencies and Playwright test artifacts
+node_modules/
+playwright-report/
+test-results/
+
+# Private runtime metadata (all data directories stay local)
+instance.json
+instance.lock
+*.pecunia
+
+# Local release archive and private maintainer documents: never tracked or published
+/dist/
+/docs/WORKFLOW.md

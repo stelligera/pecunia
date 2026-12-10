@@ -1,0 +1,170 @@
+{
+  "format_version": 1,
+  "purpose": "Environment constraints, exact runtime artefacts and qualification limits. This is not a lockfile; recorded digests establish integrity, not external authenticity.",
+  "status_values": {
+    "constraint": "Project requirement.",
+    "observed": "Observed in the development environment; not an exact project pin.",
+    "pin-verified": "Exact project version checked in the development environment.",
+    "hash-verified": "Digest computed on the named bytes and compared with the recorded value. Integrity only: not proof of publisher origin or build safety.",
+    "unavailable": "Required component not available.",
+    "to-approve": "Requires a maintainer decision or a qualification test before use."
+  },
+  "python": {
+    "status": "pin-verified",
+    "implementation": "CPython",
+    "version": "3.14.10",
+    "platform": "Windows 11 x64 (other Windows versions, Linux and macOS not qualified)",
+    "location": ".local/python-3.14.10/tools/python.exe",
+    "layout": "Original CPython NuGet extraction; no CRT overlay or modified DLLs.",
+    "artifact": {
+      "file": "python.3.14.10.nupkg",
+      "bytes": 15589216,
+      "sha256": "f54ba67c9951c3d773ea47d2bb095150c037c399f0423a968bcda22809241784",
+      "sha256_status": "hash-verified",
+      "published_sha512_base64": "fZln2RPYmfZLoVEYVNaczQCatkuZyLHSuhhMhjzmgtHSFP+mlChqyVpVmjr5Wi2o6ZQ3WwK+B0vefqz9kCpTcQ==",
+      "published_sha512_status": "hash-verified",
+      "reference": "NuGet package digests recorded for integrity comparison; independent container signature verification remains outstanding.",
+      "provenance": "The package contains .signature.p7s, but its container signature has not been independently verified. External authenticity is not confirmed.",
+      "bundled_c_runtime": {
+        "vcruntime140.dll": "14.51.36247, sha256 d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+        "vcruntime140_1.dll": "14.51.36247, sha256 a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e"
+      }
+    },
+    "c_runtime": {
+      "source": "Original python.3.14.10.nupkg tools/; component Authenticode checked offline, without fresh revocation or independent container CMS verification.",
+      "version": "14.51.36247.0",
+      "sha256": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7"
+    },
+    "runtime_files": {
+      "python.exe": "d718435b892db4ad5b547d12fec61be7baa7faf7a58d857ea58053be24c7a000",
+      "python3.dll": "7bb0a7df2d5cb829319dd8d122039843e2a762361bb5a61bb5d24ca34f4040b5",
+      "python314.dll": "d8a06cc6ca3348925ea29e343e1c5c5895fe0bb433ff913e1cee44caf358aa6a",
+      "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+      "DLLs/libcrypto-3.dll": "75495fe0e079ab00d49be740d3c710a0b94e3f74f9648cb7cc9f768fc7f52319",
+      "DLLs/libssl-3.dll": "8957182a9c385bfd9f3f790921de2ddc614cf91f99edbed4e9e5446a46504e32"
+    }
+  },
+  "virtual_environment": {
+    "status": "constraint",
+    "location": ".venv",
+    "creation": ".local/python-3.14.10/tools/python.exe -I -B -m venv --without-pip .venv",
+    "pip": {
+      "status": "observed",
+      "version": "26.2.2",
+      "source": "Bundled with the package above (Lib/ensurepip/_bundled), installed offline with: .venv/Scripts/python.exe -I -B -m ensurepip --default-pip"
+    },
+    "rules": [
+      "Create on each PC; never copy between PCs.",
+      "No system site-packages; base interpreter and import paths only inside the repository root.",
+      "No package beyond pip, sqlcipher3 and the pinned XLSX libraries without separate maintainer approval."
+    ]
+  },
+  "dependencies": [
+    {
+      "name": "sqlcipher3 (driver with SQLCipher 4, SQLite, OpenSSL)",
+      "package": "sqlcipher3",
+      "status": "pin-verified",
+      "required": true,
+      "installed": true,
+      "requirements_file": "scripts/requirements-runtime.txt",
+      "wheel": {
+        "file": "sqlcipher3-0.6.5+pecunia.1-cp314-cp314-win_amd64.whl",
+        "bytes": 2517063,
+        "sha256": "cf7bcbbbe583b0bdb2e1f98980a5c27ff45dd8820b13d03a8654907a51483125",
+        "sha256_status": "hash-verified",
+        "reference": "Project-built, unsigned wheel. See docs/DEVELOPMENT.md for distribution and provenance limits.",
+        "metadata": "sqlcipher3 0.6.5+pecunia.1, cp314-cp314-win_amd64, no Requires-Dist; local unsigned wheel, five notices; SQLCipher 4.20.0 / SQLite 3.54.1 / static OpenSSL 3.5.10 no-autoload-config; MSVC 14.44.35207.",
+        "native_extension_sha256": "aece6242cf0d065536155cff8ef73fd46f115bd79c0c682cf0ef4d2febdac064"
+      },
+      "note": "Product and persistent format versions are independent. Runtime uses original CPython CRT; no Visual Studio or overlay required. No Authenticode, FIPS or bit-for-bit reproducibility claim."
+    },
+    {
+      "name": "openpyxl",
+      "status": "pin-verified",
+      "required": true,
+      "installed": true,
+      "requirements_file": "scripts/requirements-runtime.txt",
+      "wheel": {
+        "file": "openpyxl-3.1.5-py2.py3-none-any.whl",
+        "bytes": 250910,
+        "sha256": "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2",
+        "sha256_status": "hash-verified",
+        "source": "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl",
+        "reference": "Digest published by PyPI (https://pypi.org/pypi/openpyxl/3.1.5/json) and recomputed on the downloaded file: equal.",
+        "metadata": "Requires-Dist: et-xmlfile; Requires-Python >=3.8."
+      },
+      "note": "Reads XLSX files for inspection and import models with read_only=True, data_only=True and keep_links=False."
+    },
+    {
+      "name": "et_xmlfile",
+      "status": "pin-verified",
+      "required": true,
+      "installed": true,
+      "requirements_file": "scripts/requirements-runtime.txt",
+      "wheel": {
+        "file": "et_xmlfile-2.0.0-py3-none-any.whl",
+        "bytes": 18059,
+        "sha256": "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa",
+        "sha256_status": "hash-verified",
+        "source": "https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl",
+        "reference": "Digest published by PyPI (https://pypi.org/pypi/et-xmlfile/2.0.0/json) and recomputed on the downloaded file: equal.",
+        "metadata": "No Requires-Dist; Requires-Python >=3.8."
+      }
+    },
+    {
+      "name": "defusedxml",
+      "status": "pin-verified",
+      "required": true,
+      "installed": true,
+      "requirements_file": "scripts/requirements-runtime.txt",
+      "wheel": {
+        "file": "defusedxml-0.7.1-py2.py3-none-any.whl",
+        "bytes": 25604,
+        "sha256": "a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61",
+        "sha256_status": "hash-verified",
+        "source": "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl",
+        "reference": "Digest published by PyPI (https://pypi.org/pypi/defusedxml/0.7.1/json) and recomputed on the downloaded file: equal.",
+        "metadata": "No Requires-Dist."
+      }
+    },
+    {
+      "name": "xlsxwriter",
+      "status": "pin-verified",
+      "required": true,
+      "installed": true,
+      "requirements_file": "scripts/requirements-runtime.txt",
+      "wheel": {
+        "file": "xlsxwriter-3.3.4-py3-none-any.whl",
+        "bytes": 192178,
+        "sha256": "da62fecb24fdd0f003c874c86109b9e1245ae89533052745ab85a085eb2b04d7",
+        "sha256_status": "hash-verified",
+        "source": "https://files.pythonhosted.org/packages/a4/f4/42d98147a0e3e2ae905a1c51bd6fcac1e551e4223b35fbf5d9769f59ffb6/xlsxwriter-3.3.4-py3-none-any.whl",
+        "reference": "Digest and size published in the PyPI release metadata (https://pypi.org/pypi/XlsxWriter/3.3.4/json) and recomputed on the downloaded file: equal. A modified copy was refused by pip --require-hashes in an isolated environment.",
+        "metadata": "Pure Python (Root-Is-Purelib, tag py3-none-any), License-Expression BSD-2-Clause, Requires-Python >=3.8, no Requires-Dist. Installs the helper script vba_extract.py into .venv/Scripts (unused by Pecunia)."
+      },
+      "note": "Used only by pecunia/exports.py with in_memory=True (no temporary files) and the automatic string conversions off."
+    },
+    {
+      "name": "Node.js",
+      "status": "observed",
+      "required": false,
+      "version_observed": "26.13.0",
+      "note": "Runs the repository interface and browser checks; the application engine does not require Node.js."
+    },
+    {
+      "name": "Playwright",
+      "status": "observed",
+      "required": false,
+      "version_observed": "1.65.2",
+      "browser": "Chromium Headless Shell 159.0.8154.6 (Playwright revision chromium_headless_shell-1255), in .local/gui-tooling-1.65.2/ms-playwright; set PLAYWRIGHT_BROWSERS_PATH to it in the current process only.",
+      "note": "package.json pins this exact version; package-lock.json is authoritative. Upstream default launch arguments disable TcpPortRandomizationWin (Playwright #43545, PR #43605), observed in the test browser command line. This mitigates test-tool load and does not resolve the intermittent loopback error in ordinary browsers. Never add another --disable-features argument: it can replace the default list."
+    }
+  ],
+  "not_qualified": [
+    "Release-wide qualification of the final candidate; focused and integration results do not replace it.",
+    "Functional use on a second Windows 11 PC without Git, Node.js, Playwright or development tools; a self-contained distribution remains to be prepared and verified.",
+    "Independent cryptography review and external toolchain provenance.",
+    "Other Windows versions, Linux and macOS."
+  ]
+}

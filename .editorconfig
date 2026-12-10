@@ -1,0 +1,11 @@
+# Pecunia editor settings: a help for compatible editors, not a proof of the bytes on disk.
+# .gitattributes decides what Git stores; scripts/check_repository.py checks the working files.
+root = true
+
+[{pecunia,tests,scripts,web}/**.{py,sql,cjs,js,json,ps1,txt,html,css}]
+end_of_line = lf
+insert_final_newline = true
+
+[{docs/*.md,tests/**/*.md,README.md,AGENTS.md,CONTRIBUTING.md,SECURITY.md,package.json,package-lock.json,.gitignore,.gitattributes,.editorconfig}]
+end_of_line = lf
+insert_final_newline = true

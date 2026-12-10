@@ -1,0 +1,229 @@
+# User guide
+
+This guide explains how to carry out everyday tasks in Pecunia. If you are starting for the first time, follow
+[Getting started](GETTING-STARTED.md) first. Names in **bold** are the labels of the English interface.
+
+## Contents
+
+- [Profiles](#profiles)
+- [Products and groups](#products-and-groups)
+- [Categories and rules](#categories-and-rules)
+- [Transactions](#transactions)
+- [Planned transactions](#planned-transactions)
+- [Importing a bank statement](#importing-a-bank-statement)
+- [Reports and savings goals](#reports-and-savings-goals)
+- [Exporting to Excel](#exporting-to-excel)
+- [Backups](#backups)
+- [Language and appearance](#language-and-appearance)
+- [About and updates](#about-and-updates)
+- [Installing and uninstalling](#installing-and-uninstalling)
+- [Exiting](#exiting)
+
+## Profiles
+
+A profile holds one set of finances in one currency. You can have several profiles, but only one is open at a time.
+
+- **Open or switch.** At start Pecunia opens your only profile, or shows the list. The profile menu in the header and **Settings**,
+  section **Profile**, offer **Switch profile**.
+- **Create.** Use **New profile** on the start page or in **Settings** > **Profile**. The currency (euro, US
+  dollar, pound sterling, Swiss franc) cannot be changed later.
+- **Rename** and **Edit avatar.** In **Settings** > **Profile**. The avatar can be a PNG or JPEG image, which you
+  crop to a square.
+- **Protect profile.** Adds a password to an unprotected profile and encrypts it. Protection cannot be removed
+  afterwards.
+- **Change password.** Needs the current password and the new one twice.
+- **Recovery sheet.** While choosing a password you can print a recovery sheet. Including the password on it is
+  optional; anyone who reads a sheet with the password can open the profile. Pecunia cannot recover a forgotten
+  password.
+- **Automatic lock.** A protected profile locks after a period without activity: 15 minutes by default, adjustable
+  from 5 to 240 minutes with **Automatic lock**. One minute before, a warning offers **Lock now** and
+  **Continue session**.
+- **Delete profile.** Deletes the profile's files for good. You must type the exact profile name, confirm, and give
+  the password of a protected profile. Make a backup first.
+- **Unavailable profiles.** If a profile's database file is missing, the list shows it as unavailable; you can remove
+  it from the list. Pecunia never deletes such files by itself.
+
+## Products and groups
+
+Products are your accounts: **Current account**, **Prepaid card**, **Digital wallet** or **Cash**. Manage them in
+**Settings** > **Products**.
+
+- **New product** and **New group** add items; drag them, or use the move buttons, to change their order. **Sort A-Z**
+  orders them alphabetically.
+- **Opening balance.** The amount on a given day. Transactions dated before that day do not count in the product's
+  balance. Changing it shows the transactions that will be included or excluded before you save.
+- **Savings goal.** A monthly target, as a percentage of income or a fixed amount. The dashboard then shows how much
+  you can still spend in the month.
+- A product that has transactions or planned transactions cannot be deleted.
+
+Changes in **Settings** are saved only when you confirm them. If someone (or another tab) changed the same profile
+meanwhile, Pecunia asks you to reload instead of overwriting.
+
+## Categories and rules
+
+- **Categories** classify income and expenses. Deleting a category leaves its transactions "uncategorised"; it does
+  not delete them.
+- **Description rules** suggest a category during imports when a transaction's description contains a given text.
+  The comparison ignores upper and lower case and accents. The first matching rule in the list wins; reorder rules
+  with their handle. Rules never change transactions that are already saved.
+
+## Transactions
+
+Open **Transactions** to see, filter and change your transactions.
+
+- **New transaction** records an **Expense**, an **Income** or an **Internal transfer** between two products.
+- Amounts are written in your interface language's format, for example `1.234,56` in Italian or `1,234.56` in
+  English. A different format is refused rather than guessed.
+- A **tax deduction** can be noted on an expense. It is for your information and does not reduce the expense.
+- **Filters** select by period, product, type, category and text; **Reset filters** clears them.
+- **Select transactions** lets you choose rows on several pages. Then:
+  - **Link as transfer** turns an expense and an income of the same amount on two different products into one
+    transfer;
+  - **Unlink transfer** turns a transfer back into an expense and an income, with their earlier categories;
+  - **Delete selected** shows exactly what will change (including the other side of a transfer and matched plans)
+    and asks for confirmation.
+
+Transfers move money between your products: they change the product balances but are never counted as income or
+expense.
+
+## Planned transactions
+
+Planned transactions are future income and expenses, shown on the **Dashboard** under **Upcoming income and
+expenses**. They make the projected balances and the yearly scenario.
+
+```mermaid
+stateDiagram-v2
+  accTitle: Life of a planned transaction
+  accDescr: A planned transaction is pending. After its date it needs review. Confirming it as occurred, or matching it with an existing transaction, makes it matched. Unlinking returns it to pending or to review.
+  [*] --> Pending: New planned transaction
+  Pending --> Expired: planned date passed
+  Pending --> Matched: Confirm as occurred or Match transaction
+  Expired --> Matched: Confirm as occurred or Match transaction
+  Matched --> Pending: Unlink transaction
+  Matched --> Expired: Unlink transaction after the date
+```
+
+- **New planned transaction** creates a planned income, expense or internal transfer.
+- **Confirm as occurred** creates the real transaction from the plan, letting you adjust date and amount.
+- **Match transaction** links the plan to a transaction you already recorded or imported. If date or amount differ,
+  Pecunia asks you to accept the difference.
+- **Unlink transaction** removes the link only; the real transaction stays.
+- A matched plan no longer counts in forecasts; its real transaction does.
+
+## Importing a bank statement
+
+Pecunia reads CSV and Excel (XLSX) statements. Nothing is saved until you confirm.
+
+```mermaid
+flowchart LR
+  accTitle: Importing a statement
+  accDescr: Upload the file, match its columns to Pecunia's fields, check each transaction with its duplicate status and suggestions, then confirm the import. The import then appears among previous imports, where it can be deleted.
+  U["Upload the file"] --> M["Match the columns"]
+  M --> C["Check the transactions"]
+  C --> I["Confirm import"]
+  I --> H["Previous imports"]
+```
+
+1. **Upload the file.** Choose the product the statement belongs to and the file (up to 15 MiB and 50,000 rows).
+   For a workbook, choose the sheet.
+2. **Match the columns.** Tell Pecunia which columns hold the date, the amount (one signed column, or separate
+   income and expense columns), the description and, optionally, the currency, the bank's category and a note.
+   Choose the date order and decimal separator, or leave them automatic when the file is unambiguous. Save the
+   settings as an **import template** to reuse them next time.
+3. **Check the transactions.** Each row is shown as:
+   - **New**: selected by default;
+   - **Possible duplicate**: a transaction with the same date, amount and description already exists; select it
+     only if it is really a different transaction;
+   - **Already imported**: the same row of the same file was imported before; it cannot be imported again.
+
+   Rows with problems (a missing date, an invalid amount) are listed with the reason. You can also accept suggested
+   categories, **Match transfers** with existing transactions on other products, and match planned transactions.
+4. **Confirm import.** All chosen rows are saved together, or none if something changed meanwhile.
+
+A file whose currency differs from the profile's is refused. If the file has no currency column, Pecunia asks you to
+confirm that it uses the profile currency.
+
+**Previous imports** lists each import with the number of transactions created and still present. Deleting an import
+removes its remaining transactions after a preview; if some were edited after the import, Pecunia asks once more.
+
+**Import templates** are managed in **Settings**. **Export all** saves them as a JSON file (without any financial
+data) and **Import JSON** loads templates from such a file.
+
+## Reports and savings goals
+
+The **Dashboard** shows, for the selected year:
+
+- balances by product and group, today and projected;
+- **Month by month**: income, expenses and transfers, actual and with planned transactions;
+- **How you spend**: income and expenses by category, with uncategorised transactions shown apart;
+- savings goals: for each product with a goal, the target, the remaining budget and the savings rate.
+
+Reports can be limited to a group, a product or a product type.
+
+## Exporting to Excel
+
+In **Transactions**, **Export to Excel** saves either all transactions or those matching the current filters
+(across all pages) as an XLSX workbook. Dates and amounts are real Excel values. The file is **not encrypted**: store
+it with care.
+
+## Backups
+
+In **Settings** > **Profile**:
+
+- **Create backup** downloads a `.pecunia` file with the whole profile. A protected profile's backup stays encrypted
+  and needs its password to be restored; an unprotected profile's backup is readable by anyone who has the file.
+- **Automatic backups** keeps copies in a folder of your choice, or in Pecunia's own folder: daily, weekly or
+  monthly, keeping 1 to 30 copies. A backup is made when you open the profile and one is due. Pecunia deletes only
+  the old copies it made itself. Prefer a folder on another disk.
+- **Restore backup** (also on the start page) reads a backup file, shows its name, currency and date, and creates a
+  **new** profile from it. It never replaces an existing profile.
+- **Database maintenance** appears only when Pecunia finds a leftover temporary file next to the profile after an
+  interruption; it tidies it up with your consent.
+
+## Language and appearance
+
+In **Settings** > **Interface**, choose the **Language** (Italian, English, or the system's language, which is used until you choose) and the
+**Appearance** (light, dark or system). The language changes how dates and amounts are written, never the amounts or
+the currency.
+
+## About and updates
+
+Open the profile menu and choose **About Pecunia** to see the version, the licence and the third-party notices.
+These texts are part of Pecunia and open without an internet connection.
+
+Choose **Check for updates** to ask whether a new version exists. This is the only feature of Pecunia that uses the
+internet: it reads the public list of releases and sends none of your data. If a new version exists, Pecunia shows
+what changed and checks the signature and the file before offering it:
+
+- **Portable copy**: choose **Download update**. Extract the downloaded ZIP into a separate folder, close Pecunia,
+  then start the new version. Your profiles are preserved.
+- **Installed copy, only for you**: choose **Update Pecunia** and confirm. Pecunia closes and the installer starts;
+  follow its steps. Your profiles are preserved.
+- **Installed copy for all users**: Pecunia explains how to update. Open the full changelog, download the installer
+  from that official release page and run it; Windows asks for an administrator's permission.
+
+You can close the update dialog while a check runs and continue using Pecunia. Reopening the dialog shares
+that check. **Cancel** during a download stops that transfer before another download can start. Exiting Pecunia
+also stops update network work; it does not interrupt a financial operation.
+
+Tick **Check for updates automatically** to let Pecunia check at most once a day after you open a profile. It is off
+until you turn it on, and a failed automatic check shows nothing.
+
+## Installing and uninstalling
+
+The installer asks whether to install Pecunia **only for you** (the default, no administrator permission) or **for
+all users** of the computer (administrator permission needed). Pecunia always runs with your normal rights, and
+every Windows account keeps its own profiles, even when the program is shared.
+
+Uninstalling removes the program and keeps your data. When you uninstall a copy installed only for you, the
+uninstaller first asks whether to remove Pecunia; then, before anything is removed, a window shows your Pecunia
+data folder and the box **Also delete Pecunia's personal data**, unticked. Tick it only if you want to delete
+every profile, setting and backup kept in that folder, which the portable version uses too, then choose
+**Uninstall**: the deletion happens once the program has been removed and cannot be undone. **Cancel** stops the
+uninstallation and changes nothing. Backups saved in other folders are not touched. An installation for all users
+never deletes personal data when it is uninstalled.
+
+## Exiting
+
+Open the profile menu (your avatar and name in the header) and choose **Exit Pecunia**. Exiting closes Pecunia in all its tabs; unconfirmed changes are lost. If you
+close the browser without exiting, Pecunia stops by itself after about ten minutes.

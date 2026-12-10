@@ -1,0 +1,19 @@
+# Runtime pins do not establish qualification. Install offline only, hash-checked, from a
+# local wheel folder, as shown in docs/DEVELOPMENT.md (pip --no-index --no-deps --require-hashes).
+#
+# SQLCipher driver: local qualified wheel, not an official upstream release.
+# Uses original CPython 3.14.10 CRT, static OpenSSL 3.5.10; no overlay.
+sqlcipher3==0.6.5+pecunia.1 --hash=sha256:cf7bcbbbe583b0bdb2e1f98980a5c27ff45dd8820b13d03a8654907a51483125
+#
+# XLSX reading uses official PyPI wheels. Each SHA-256 below is the digest
+# published by PyPI and was recomputed on the downloaded file (equal). Files:
+# openpyxl-3.1.5-py2.py3-none-any.whl, et_xmlfile-2.0.0-py3-none-any.whl, defusedxml-0.7.1-py2.py3-none-any.whl.
+# openpyxl needs et_xmlfile; defusedxml is the hardened XML parser that openpyxl uses when it is installed.
+openpyxl==3.1.5 --hash=sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2
+et_xmlfile==2.0.0 --hash=sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa
+defusedxml==0.7.1 --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
+#
+# XLSX writing is used only for movement export. This is an official PyPI wheel; the
+# SHA-256 below is the digest published by PyPI and was recomputed on the downloaded file (equal). File:
+# xlsxwriter-3.3.4-py3-none-any.whl (192,178 bytes, pure Python, BSD-2-Clause, no Requires-Dist).
+xlsxwriter==3.3.4 --hash=sha256:da62fecb24fdd0f003c874c86109b9e1245ae89533052745ab85a085eb2b04d7
