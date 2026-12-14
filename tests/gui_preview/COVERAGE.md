@@ -29,6 +29,7 @@ Screenshots and optional pixel comparisons never approve themselves or replace b
 | Stale and uncertain writes | [test_gui_accounting.cjs](../test_gui_accounting.cjs), [test_gui_runtime.cjs](../test_gui_runtime.cjs) | Real revision and civil-day refusal, lost replies, committed resend, failed reread, retained drafts, keyboard focus and no implicit retry |
 | Settings consequences | [test_gui_accounting.cjs](../test_gui_accounting.cjs), [test_gui_settings_refinements.cjs](../test_gui_settings_refinements.cjs) | Category/rule removal, independent drafts, exact opening capture, explicit save and failed reorder attribution |
 | Dashboard scope | [test_gui_interaction_contracts.cjs](../test_gui_interaction_contracts.cjs) | Configured group/product order, ungrouped scope, authoritative reports, stale/error guards, disappearance and profile boundary |
+| Dashboard category navigation | [test_gui_runtime.cjs](../test_gui_runtime.cjs) | Accepted month/year, actual-only forecast boundary, SQL-oracle IDs and exact sums across all pages, category identities, group/ungrouped/product scopes, export, fiscal reset, keyboard/touch emulation, current membership, unavailable choices and profile teardown |
 
 ## Files and imports
 

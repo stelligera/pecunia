@@ -84,7 +84,13 @@ Open **Transactions** to see, filter and change your transactions.
 - Amounts are written in your interface language's format, for example `1.234,56` in Italian or `1,234.56` in
   English. A different format is refused rather than guessed.
 - A **tax deduction** can be noted on an expense. It is for your information and does not reduce the expense.
-- **Filters** select by period, product, type, category and text; **Reset filters** clears them.
+- **Filters** select by period, product or product group, type, category and text; **Reset filters** clears them.
+  The product selector also offers all products and ungrouped products. Groups use their current membership.
+  An unavailable selection shows no transactions; choose another selection or reset the filters.
+- On the **Dashboard**, select a category name in the spending chart to open its actual expenses for the displayed
+  month or year and product scope. This clears earlier filters and selections. Future-dated actual expenses are
+  included within that period. Planned transactions stay out of this list even when the chart includes forecasts;
+  its projected amount can therefore differ from the actual expenses shown.
 - **Select transactions** lets you choose rows on several pages. Then:
   - **Link as transfer** turns an expense and an income of the same amount on two different products into one
     transfer;

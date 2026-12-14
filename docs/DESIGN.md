@@ -96,6 +96,18 @@ navigation replaces the current history entry and remembers the canonical route 
   Selection, surviving counterparts, affected plans and the unticked deletion consent retain their existing meaning.
   The named, focusable table scrolls with native keyboard controls. Sections are 20 px apart, with 25 px before
   the balance summary; expired affected plans show "Needs review" with the shared warning badge.
+- Category names in the Dashboard spending chart are native links to Transactions. Hover and keyboard focus
+  underline them; collapsed categories are hidden from keyboard navigation. Activation focuses the category filter.
+  The accepted report supplies the category identity, full calendar month or year and product group scope.
+  Navigation clears other filters, pending search, pagination and bulk selection. It selects actual expenses,
+  including future-dated entries within that period. The null category uses the uncategorised filter; a real
+  category with the same displayed name remains distinct. Forecast charts retain their scenario amounts and
+  explain that category links open actual expenses only, including when a category contains forecasts alone.
+- The Transactions product selector supports all products, a named group, ungrouped products and a single product.
+  Product, group and category choices use native identities. Refresh uses current membership and names.
+  An unavailable selection remains explicit and returns no rows until the user changes or resets it.
+  Profile teardown clears the selection. Totals, export and bulk actions use the same filtered rows across all pages.
+  The fiscal Dashboard action resets to all products and retains its full calendar period.
 - Restoring a backup always creates a new profile; there is no replace or merge.
 - Until the first start completes, a static bilingual notice (`#startup-notice` in `index.html`) covers the page
   ("Starting the application..."). It needs no script, catalogue or style sheet and disappears when the interface

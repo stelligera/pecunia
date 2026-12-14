@@ -1366,3 +1366,176 @@ test('Global fiscal card and drill-down agree across groups and all pages',async
  }finally{await v.close();}
  }
 });
+
+test('Dashboard category links preserve accepted periods, identities and product scopes across actual and forecast views',async()=>{
+ const {visit,api,assertClean,overflow}=require('./gui_preview/runtime.cjs');
+ for(const language of ['it-IT','en-GB']){
+  const v=await visit(browser,{scenario:'plain',language,theme:language==='it-IT'?'light':'dark',width:language==='it-IT'?1440:390});
+  const {page,runtime,observed}=v,oracle=()=>runtime.control('ORACLE','oracle');
+  try{
+   const snapshot=()=>page.evaluate(async()=>(await import('/state.js')).native);
+   const refresh=()=>page.evaluate(async()=>{await(await import('/state.js')).refresh();});
+   const save=async(path,body)=>{
+    const response=await api(page,observed.credentials,path,{expected_revision:(await oracle()).revision,...body});
+    assert.equal(response.status,200,JSON.stringify(response.body));
+   };
+   let native=await snapshot(),layout=structuredClone(native.settings.product_layout);
+   layout.groups[1].products.push(layout.groups[0].products.pop());
+   await save('/api/settings/save',{product_layout:layout,categories:[...native.settings.categories,
+    {name:language==='it-IT'?'Da classificare':'Uncategorised'},{name:'Forecast only'},{name:'Extra category'}]});
+   await refresh();native=await snapshot();
+   const ordinary=native.settings.categories.find(c=>c.name==='Synthetic Category').id;
+   const named=native.settings.categories.find(c=>c.name===(language==='it-IT'?'Da classificare':'Uncategorised')).id;
+   const forecast=native.settings.categories.find(c=>c.name==='Forecast only').id;
+   const extra=native.settings.categories.find(c=>c.name==='Extra category').id;
+   const products=(await oracle()).products,first=layout.groups[0].products[0].id;
+   for(let i=0;i<60;i++)await save('/api/transactions/save',{
+    product_id:i<53?layout.groups[0].products[i%2].id:products[i%products.length].id,
+    kind:'expense',amount_minor:-(100+i),date:i===0?'2026-11-30':'2026-11-20',category_id:ordinary,description:'Category page '+i});
+   for(const category of [null,named,extra])for(const product of products)await save('/api/transactions/save',{
+    product_id:product.id,kind:'expense',amount_minor:-321,date:'2026-11-30',category_id:category,description:'Distinct category'});
+   for(const [kind,amount,date]of [['income',500,'2026-11-20'],['expense',-727,'2026-12-31'],['expense',-828,'2025-11-20']])await save('/api/transactions/save',{
+    product_id:first,kind,amount_minor:amount,date,category_id:ordinary,description:'Period and kind boundary'});
+   for(const category of [ordinary,forecast])await save('/api/plans/save',{
+    operation:'create',product_id:first,kind:'expense',amount_minor:-999,date:'2026-11-30',category_id:category,description:'Category projection'});
+   await refresh();
+   const prepared=await oracle();
+   const select=async(id,value,key,expected=value)=>{
+    await page.selectOption(id,value);
+    await expect.poll(async()=>(await snapshot())[key]).toBe(expected);
+   };
+   async function listed(expected){
+    const seen=[];
+    for(;;){
+     seen.push(...await page.locator('#transactions-body [data-edit]').evaluateAll(nodes=>nodes.map(node=>node.dataset.edit)));
+     if(await page.locator('#next-page').isDisabled())break;
+     await page.locator('#next-page').click();
+    }
+    assert.deepEqual(seen.sort(),expected.map(row=>row.id).sort());
+    const sum=expected.reduce((sum,row)=>sum-BigInt(row.amount_minor),0n);
+    assert.equal(await page.evaluate(async()=>String((await import('/transactions.js')).currentTransactionView().summary.expenses)),String(sum));
+   }
+   const scopes=['',layout.groups[0].id,layout.groups[1].id,'ungrouped'];
+   for(const month of [11,null]){
+    await select('#dashboard-month',month?'2026-11':'all','month',month);
+    for(const group of scopes){
+     if((await snapshot()).group_id!== (group||null))await select('#dashboard-group',group,'group_id',group||null);
+     for(const planned of [false,true]){
+      await page.locator('#include-planned').setChecked(planned);
+      await expect.poll(async()=>(await snapshot()).include_planned).toBe(planned);
+      let accepted=await snapshot();
+      const report=accepted.category_report[planned?'scenario':'actual'].categories.filter(c=>c.expense_count);
+      const links=page.locator('#category-chart a');assert.equal(await links.count(),report.length);
+      if(report.length>3){
+       if(await page.locator('#toggle-categories').getAttribute('aria-expanded')==='true')await page.locator('#toggle-categories').click();
+       await expect(links.nth(3)).toBeHidden();
+       await page.locator('#toggle-categories').click();await expect(links.nth(3)).toBeVisible();
+      }
+      if(planned)await expect(page.locator('#categories-panel .panel-heading p')).toContainText(language==='it-IT'?'solo le uscite effettive':'actual expenses only');
+      for(const category of report){
+       // Pending selector edits do not change the report that owns the rendered link.
+       await page.locator('#dashboard-month').evaluate(node=>node.value=node.value==='all'?'2026-11':'all');
+       const link=page.locator('#category-chart a[data-category-id="'+(category.category_id||'')+'"]');
+       await link.focus();await page.keyboard.press('Enter');
+       await expect(page.locator('#view-transactions')).toBeVisible();await expect(page.locator('#filter-category')).toBeFocused();
+       await expect(page.locator('#filter-from')).toHaveValue(month?'2026-11-01':'2026-01-01');
+       await expect(page.locator('#filter-to')).toHaveValue(month?'2026-11-30':'2026-12-31');
+       await expect(page.locator('#filter-account')).toHaveValue(group==='ungrouped'?group:group?'group:'+group:'');
+       const allowed=group==='ungrouped'?layout.ungrouped_products:group?layout.groups.find(g=>g.id===group).products:products;
+       const expected=prepared.transactions.filter(row=>row.kind==='expense'&&row.category_id===category.category_id&&row.date.startsWith(month?'2026-11':'2026-')&&allowed.some(p=>p.id===row.product_id));
+       await listed(expected);
+       await expect(page.locator('#transactions-actual-note')).toContainText(language==='it-IT'?'solo movimenti effettivi':'actual transactions only');
+       await page.locator('[data-view=dashboard]').click();
+       await page.locator('#dashboard-month').evaluate((node,value)=>node.value=value,month?'2026-11':'all');
+      }
+     }
+    }
+   }
+   // Manual filters, export and fiscal navigation share the same current view.
+   await select('#dashboard-group',layout.groups[0].id,'group_id');
+   await page.locator('#category-chart a[data-category-id="'+ordinary+'"]').click();
+   await page.selectOption('#filter-account','product:'+first);
+   await page.selectOption('#filter-category',ordinary);
+   const manual=prepared.transactions.filter(row=>row.kind==='expense'&&row.product_id===first&&row.category_id===ordinary&&row.date.startsWith('2026-'));
+   await listed(manual);
+   await page.locator('#export').click();await page.selectOption('[name=export_scope]','filtered');
+   const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/export'),download=page.waitForEvent('download');
+   await page.locator('dialog[open] button.primary').click();
+   const exported=await request;assert.deepEqual(exported.postDataJSON().ids.sort(),manual.map(row=>row.id).sort());await download;
+   await page.locator('[data-view=dashboard]').click();
+   await page.locator('#show-deduction-movements').click();
+   await expect(page.locator('#filter-account')).toHaveValue('');
+   await expect(page.locator('#filter-kind')).toHaveValue('');
+   await expect(page.locator('#filter-to')).toHaveValue('2026-12-31');
+   // Pending search, bulk selection and pagination are discarded on category navigation.
+   await page.locator('#reset-filters').click();await page.locator('#toggle-bulk').click();
+   await page.locator('#bulk-select-page').check();await page.locator('#next-page').click();
+   await page.locator('#filter-search').fill('incompatible');
+   await page.locator('[data-view=dashboard]').click();
+   await page.locator('#category-chart a[data-category-id="'+ordinary+'"]').click();
+   await expect(page.locator('#filter-search')).toHaveValue('');await expect(page.locator('#previous-page')).toBeDisabled();
+   assert.equal(await page.locator('#transactions-body [data-bulk-id]:checked').count(),0);
+   await expect(page.locator('#filter-deduction')).not.toBeChecked();
+   assert.deepEqual(await oracle(),prepared,'Navigation, filters and export never write financial data');
+   await overflow(page);await assertClean(page,observed);
+  }finally{await v.close();}
+ }
+});
+
+test('Category scopes follow current membership, retain unavailable identities and clear at profile boundaries',async()=>{
+ const {visit,api,assertClean,overflow}=require('./gui_preview/runtime.cjs');
+ for(const language of ['it-IT','en-GB']){
+  const v=await visit(browser,{scenario:'plain',language,theme:language==='it-IT'?'dark':'light',width:390,hasTouch:true});
+  const {page,runtime,observed}=v,oracle=()=>runtime.control('ORACLE','oracle');
+  try{
+   const snapshot=()=>page.evaluate(async()=>(await import('/state.js')).native);
+   const refresh=()=>page.evaluate(async()=>{await(await import('/state.js')).refresh();});
+   const save=async(body)=>assert.equal((await api(page,observed.credentials,'/api/settings/save',{expected_revision:(await oracle()).revision,...body})).status,200);
+   let native=await snapshot(),layout=structuredClone(native.settings.product_layout),group=layout.groups[0].id;
+   const category=native.settings.categories.find(c=>c.name==='Synthetic Category').id;
+   await page.selectOption('#dashboard-group',group);await expect.poll(async()=>(await snapshot()).group_id).toBe(group);
+   await page.locator('#include-planned').check();await expect.poll(async()=>(await snapshot()).include_planned).toBe(true);
+   await page.locator('#category-chart a').first().focus();
+   assert.equal(await page.locator('#category-chart a').first().evaluate(node=>getComputedStyle(node).textDecorationLine),'underline');
+   await page.locator('#categories-panel').screenshot({path:join(runtime.directory,'..','category-'+language+'.png')});
+   await page.locator('#category-chart a[data-category-id="'+category+'"]').tap();
+   await expect(page.locator('#filter-category')).toBeFocused();
+   await page.locator('#view-transactions').screenshot({path:join(runtime.directory,'..','transactions-'+language+'.png')});
+   await page.evaluate(async()=>{globalThis.categoryTestSnapshot=(await import('/state.js')).native;});
+   layout.groups[1].products.push(layout.groups[0].products.shift());layout.groups[0].name='Changed scope';
+   await save({product_layout:layout});await refresh();
+   await expect(page.locator('#filter-account')).toHaveValue('group:'+group);
+   await expect(page.locator('#filter-account option:checked')).toContainText('Changed scope');
+   const db=await oracle(),allowed=layout.groups[0].products.map(p=>p.id);
+   const expected=db.transactions.filter(r=>r.kind==='expense'&&r.category_id===category&&r.date.startsWith('2026-11')&&allowed.includes(r.product_id)).map(r=>r.id).sort();
+   assert.deepEqual(await page.evaluate(async()=>(await import('/transactions.js')).getFiltered().map(r=>r.id).sort()),expected);
+   await page.locator('#filter-search').fill('keep this filter');
+   await page.evaluate(async()=>{(await import('/transactions.js')).showCategoryMovements('',globalThis.categoryTestSnapshot);});
+   await expect(page.locator('#filter-search')).toHaveValue('keep this filter');
+   await page.locator('#filter-search').fill('');await page.locator('#filter-search').press('Tab');
+   // Deleting the selected group must retain an explicit unavailable filter.
+   layout.ungrouped_products.push(...layout.groups.shift().products);
+   layout.ungrouped_position=layout.groups.length;
+   // The existing refresh path first refuses the deleted Dashboard group, then rereads all groups.
+   observed.expectHttpFailure('/api/state',400);
+   const unavailable=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/state'&&new URL(response.url()).searchParams.get('group_id')===group&&response.status()===400);
+   await save({product_layout:layout});await refresh();
+   assert.equal((await unavailable).status(),400);
+   await expect(page.locator('#filter-account')).toHaveValue('group:'+group);
+   await expect(page.locator('#filter-account option:checked')).toHaveText(language==='it-IT'?'Selezione non disponibile (nessun movimento)':'Unavailable selection (no transactions)');
+   assert.deepEqual(await page.evaluate(async()=>(await import('/transactions.js')).getFiltered()),[]);
+   await page.selectOption('#filter-account','ungrouped');
+   native=await snapshot();await save({categories:native.settings.categories.filter(c=>c.id!==category)});await refresh();
+   await expect(page.locator('#filter-category')).toHaveValue(category);
+   assert.deepEqual(await page.evaluate(async()=>(await import('/transactions.js')).getFiltered()),[]);
+   await settings(page);await profileAction(page,language==='it-IT'?'Nuovo profilo':'New profile').click();
+   await page.locator('dialog[open] input[name=name]').fill('Isolated category destination');await page.selectOption('dialog[open] select[name=currency]','EUR');
+   await page.locator('dialog[open] button.primary').click();await ready(page,'Isolated category destination');
+   await expect(page.locator('#filter-account')).toHaveValue('');await expect(page.locator('#filter-category')).toHaveValue('');
+   await expect(page.locator('#filter-from')).toHaveValue('');await expect(page.locator('#filter-kind')).toHaveValue('');
+   await page.evaluate(async()=>{(await import('/transactions.js')).showCategoryMovements('',globalThis.categoryTestSnapshot);delete globalThis.categoryTestSnapshot;});
+   await expect(page.locator('#view-dashboard')).toBeVisible();await expect(page.locator('#category-chart a')).toHaveCount(0);
+   await overflow(page);await assertClean(page,observed);
+  }finally{await v.close();}
+ }
+});

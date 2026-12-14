@@ -5911,3 +5911,12 @@ input[type="range"][name="avatar_zoom"] {
 @media (forced-colors:active) {
   .about-licence-badge, .licence-text, .release-notes { border-color:CanvasText; }
 }
+
+.category-navigation {
+  color:inherit;
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.category-navigation:is(:hover,:focus) {
+  text-decoration:underline;
+}

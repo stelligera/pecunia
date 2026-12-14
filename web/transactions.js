@@ -12,7 +12,7 @@ import {
 }
 from './api.js';
 import {
-  assertCurrent, capture, failure, hasLinkedPlan, minor, native, ordinaryPayload, present, product, read, refresh, revision, rows, state, write
+  UNGROUPED_SCOPE, assertCurrent, capture, failure, hasLinkedPlan, minor, native, ordinaryPayload, present, product, read, refresh, revision, rows, state, write
 }
 from './state.js';
 // Bulk selection.
@@ -141,10 +141,37 @@ function openUnlink(rows){
     });
   });
 }
+function renderTransactionFilters(){
+  const scopes=[{id:'',name:I18n.present('dashboard.filters.all_products')}];
+  for(const group of state.config.product_groups||[])scopes.push({id:'group:'+group.id,name:I18n.present('transactions.filters.group_scope',{name:group.name})});
+  if(state.config.products.some(product=>product.group_id===null))scopes.push({id:'ungrouped',name:I18n.present('products.groups.ungrouped')});
+  for(const product of state.config.products)scopes.push({id:'product:'+product.id,name:product.name});
+  const categories=[{id:'',name:I18n.present('dashboard.filters.all_categories')},...native.settings.categories];
+  for(const [id,choices] of [['filter-account',scopes],['filter-category',categories]]){
+    const select=$(id),previous=select.value;
+    select.replaceChildren(...choices.map(choice=>{
+      const option=new Option('',choice.id);
+      I18n.applyResolvedText(option,choice.name);
+      return option;
+    }));
+    // Retain unavailable identities as an explicit empty filter, never broaden to all rows.
+    if(previous&&!choices.some(choice=>choice.id===previous))select.append(I18n.option('transactions.filters.unavailable',previous));
+    select.value=previous;
+  }
+}
+function matchesProductScope(row){
+  const scope=$("filter-account").value;
+  if(!scope)return true;
+  const product=state.config.products.find(product=>product.id===row.product_id);
+  if(!product)return false;
+  if(scope==='ungrouped')return product.group_id===null;
+  if(scope.startsWith('group:'))return product.group_id===scope.slice(6);
+  return scope==='product:'+product.id;
+}
 function getFiltered(){
   // Search folds case with the default Unicode mapping: the same results in every UI language.
   const search=$("filter-search").value.toLowerCase();
-  return state.rows.filter(r=>(!search||[r.description,r.note,r.raw_description].some(t=>t.toLowerCase().includes(search)))&&(!$("filter-account").value||r.account===$("filter-account").value)&&(!$("filter-category").value||r.category===$("filter-category").value)&&(!$("filter-kind").value||r.kind===$("filter-kind").value)&&(!$("filter-from").value||r.date>=$("filter-from").value)&&(!$("filter-to").value||r.date<=$("filter-to").value)&&(!$("filter-deduction").checked||hasFiscalDeduction(r))&&(!$("filter-unclassified").checked||(!r.category&&r.kind!=="transfer")));
+  return state.rows.filter(r=>(!search||[r.description,r.note,r.raw_description].some(t=>t.toLowerCase().includes(search)))&&matchesProductScope(r)&&(!$("filter-category").value||r.category_id===$("filter-category").value)&&(!$("filter-kind").value||r.kind===$("filter-kind").value)&&(!$("filter-from").value||r.date>=$("filter-from").value)&&(!$("filter-to").value||r.date<=$("filter-to").value)&&(!$("filter-deduction").checked||hasFiscalDeduction(r))&&(!$("filter-unclassified").checked||(!r.category&&r.kind!=="transfer")));
 }
 function transactionViewKey(){
   return JSON.stringify(["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"].map(id=>$(id).value).concat($("filter-unclassified").checked,$("filter-deduction").checked));
@@ -184,6 +211,13 @@ function transactionCategoryMarkup(row){
 }
 function renderTransactions(options={
 }){
+  let note=$("transactions-actual-note");
+  if(!note){
+    note=text('p',I18n.present('transactions.filters.actual_only'),'muted small-text');
+    note.id='transactions-actual-note';
+    $("view-transactions").querySelector('.filter-panel').before(note);
+  }
+  I18n.applyResolvedText(note,I18n.present('transactions.filters.actual_only'));
   const view=currentTransactionView(options.reuse===true);
   filtered=view.filtered;
   const pages=Math.max(1,Math.ceil(filtered.length/50));
@@ -317,13 +351,34 @@ function deductionEditValues(){
     fiscal_deduction_enabled,fiscal_deduction_minor
   };
 }
-function showDeductionMovements(){
-  for(const id of ["filter-search","filter-account","filter-category","filter-kind"])$(id).value="";
-  $("filter-account").value="";
-  const year=state.native.year,month=state.native.month;
+function resetMovementFilters(){
+  clearTimeout(searchTimer);
+  searchTimer=null;
+  for(const id of ["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"])$(id).value="";
+  $("filter-unclassified").checked=false;
+  $("filter-deduction").checked=false;
+  clearBulkSelection(false);
+  page=0;
+}
+function showCategoryMovements(categoryId,snapshot){
+  if(snapshot!==native)return;
+  resetMovementFilters();
+  setMovementPeriod(snapshot.year,snapshot.month);
+  $("filter-kind").value='expense';
+  $("filter-category").value=categoryId;
+  $("filter-unclassified").checked=!categoryId;
+  $("filter-account").value=snapshot.group_id===UNGROUPED_SCOPE?'ungrouped':snapshot.group_id?'group:'+snapshot.group_id:'';
+  setView('transactions');
+  $("filter-category").focus();
+}
+function setMovementPeriod(year,month){
   const period=`${year}-${String(month).padStart(2,"0")}`;
   $("filter-from").value=month?`${period}-01`:`${year}-01-01`;
   $("filter-to").value=month?`${period}-${String(new Date(year,month,0).getDate()).padStart(2,"0")}`:`${year}-12-31`;
+}
+function showDeductionMovements(){
+  resetMovementFilters();
+  setMovementPeriod(native.year,native.month);
   $("filter-unclassified").checked=false;
   $("filter-deduction").checked=true;
   page=0;
@@ -489,11 +544,7 @@ function bindTransactionsEvents(){
     $(id).addEventListener("change",updateTransactionFilters);
   }
   $("reset-filters").addEventListener("click",()=>{
-    for(const id of ["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"])$(id).value="";
-    $("filter-unclassified").checked=false;
-    $("filter-deduction").checked=false;
-    clearBulkSelection();
-    page=0;
+    resetMovementFilters();
     renderTransactions();
   });
   $("previous-page").addEventListener("click",()=>{
@@ -547,6 +598,7 @@ function selectedRows() {
   return state.rows.filter(row => bulkSelection.has(row.id));
 }
 function clearTransactions() {
+  resetMovementFilters();
   editRevision = null;
   editSequence++;
   transactionView = null;
@@ -557,5 +609,5 @@ function clearTransactions() {
   clearTimeout(searchTimer);
 }
 export {
-  currentTransactionView, saveMovement, bindTransactionsEvents, clearBulkSelection, clearTransactions, filteredTotals, getFiltered, openDeletion, openEdit, renderTransactions, showDeductionMovements, sourceLocation, updateMovementFields
+  renderTransactionFilters, showCategoryMovements, currentTransactionView, saveMovement, bindTransactionsEvents, clearBulkSelection, clearTransactions, filteredTotals, getFiltered, openDeletion, openEdit, renderTransactions, showDeductionMovements, sourceLocation, updateMovementFields
 };

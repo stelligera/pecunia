@@ -19,7 +19,7 @@ import {
 }
 from './profiles.js';
 import {
-  bindDashboardEvents, query, renderAnnualChoices, renderBalances, renderDashboard
+  clearDashboard, bindDashboardEvents, query, renderAnnualChoices, renderBalances, renderDashboard
 }
 from './dashboard.js';
 import {
@@ -39,7 +39,7 @@ import {
 }
 from './settings.js';
 import {
-  bindTransactionsEvents, clearBulkSelection, clearTransactions, renderTransactions
+  renderTransactionFilters, bindTransactionsEvents, clearBulkSelection, clearTransactions, renderTransactions
 }
 from './transactions.js';
 import {
@@ -69,8 +69,7 @@ function renderState(next){
   }):I18n.present("dashboard.greeting"));
   renderImportModels();
   $("nav-count").textContent=state.rows.length;
-  fillSelect("filter-account",state.config.accounts,I18n.present("dashboard.filters.all_products"));
-  fillSelect("filter-category",state.config.categories,I18n.present("dashboard.filters.all_categories"));
+  renderTransactionFilters();
   fillProductSelect("import-account");
   updateImportProduct();
   fillSelect("edit-account",state.config.accounts);
@@ -108,6 +107,7 @@ function navigate(name, previous) {
   if (name === 'transactions') renderTransactions();
 }
 function clearViews() {
+  clearDashboard();
   clearTransactions();
   clearPlans();
   clearSettings();

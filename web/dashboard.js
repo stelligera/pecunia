@@ -7,7 +7,7 @@ import {
 }
 from './i18n.js';
 import {
-  UNGROUPED_SCOPE, accountReport, activeProfile, annual, categories, dashboardPeriod, native, refresh, state, summary
+  UNGROUPED_SCOPE, accountReport, activeProfile, annual, dashboardPeriod, native, refresh, state, summary
 }
 from './state.js';
 import {
@@ -18,7 +18,9 @@ import {
   renderForecastStatus
 }
 from './plans.js';
+import {showCategoryMovements} from './transactions.js';
 let categoriesExpanded=false,categoryCount=0;
+let categorySnapshot=null;
 function query(overrides={
 }){
   const today=new Date(),asOf=native?.as_of_date||`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
@@ -73,11 +75,15 @@ function renderDashboard(){
   })],
     [I18n.present("dashboard.metrics.net_change"),s.net,"primary-metric","wallet-3-line",s.net>0?I18n.present("dashboard.balance.income_exceeds_expenses"):s.net<0?I18n.present("dashboard.balance.expenses_exceed_income"):I18n.present("dashboard.balance.balanced")]
   ].map(([label,value,cls,icon,caption])=>`<article class="metric ${cls=== "primary-metric"?`${cls}${value<0?" budget-danger negative-balance":""}`:""}"><div class="metric-label">${I18n.markup(label)}<span class="metric-icon">${remixIcon(icon)}</span></div><div class="metric-value ${cls=== "primary-metric"?"":cls}">${rows.length?money(value):"-"}</div><div class="metric-caption">${rows.length?I18n.markup(caption):I18n.html("dashboard.recent.empty")}</div></article>`).join(""));
-  const cats=new Map(categories(true).map(([name,amount,uncategorised])=>[name,{amount,uncategorised}]));
-  ;
-  const sorted=[...cats].sort((a,b)=>b[1].amount-a[1].amount);
-  const max=Math.max(1,...sorted.map(x=>Math.abs(x[1].amount)));
-  I18n.applyHTML($("category-chart"),sorted.length?sorted.map(([name,{amount,uncategorised}])=>`<div class="category-row"><div class="category-meta"><span>${uncategorised?I18n.html("categories.uncategorised"):esc(name)}</span><span>${money(amount)}</span></div><div class="bar-track"><div class="bar-fill" data-width="${Math.abs(amount)/max*100}"></div></div></div>`).join(""):`<div class="chart-empty">${I18n.html("dashboard.categories.no_expenses")}</div>`);
+  // Keep the accepted report and category identities, including the null bucket.
+  categorySnapshot=native;
+  const sorted=native.category_report[native.include_planned?'scenario':'actual'].categories
+    .filter(category=>category.expense_count).slice().sort((a,b)=>b.expense_minor-a.expense_minor);
+  const max=Math.max(1,...sorted.map(category=>Math.abs(category.expense_minor)));
+  const description=$("categories-panel").querySelector('.panel-heading p');
+  description.dataset.i18n=native.include_planned?'dashboard.categories.actual_only':'dashboard.categories.description';
+  I18n.applyResolvedText(description,I18n.present(description.dataset.i18n));
+  I18n.applyHTML($("category-chart"),sorted.length?sorted.map(category=>`<div class="category-row"><div class="category-meta"><a class="category-navigation" href="#transactions" data-category-id="${esc(category.category_id||'')}">${category.category_id===null?I18n.html("categories.uncategorised"):esc(category.category_name)}</a><span>${money(category.expense_minor)}</span></div><div class="bar-track"><div class="bar-fill" data-width="${Math.abs(category.expense_minor)/max*100}"></div></div></div>`).join(""):`<div class="chart-empty">${I18n.html("dashboard.categories.no_expenses")}</div>`);
   $("category-chart").querySelectorAll("[data-width]").forEach(e=>e.style.width=e.dataset.width+"%");
   $("category-chart").classList.toggle("dashboard-chart-empty",!sorted.length);
   categoryCount=sorted.length;
@@ -368,7 +374,20 @@ function drawAnnualReport(report,scope){
     return `<td class="number ${i===12?"annual-total":""} ${bad?"over-budget":""} ${r.status?"status-cell":""}">${content}</td>`;
   }).join("")}</tr>`).join("")}</tbody>`);
 }
+function clearDashboard(){
+  categorySnapshot=null;
+  categoriesExpanded=false;
+  categoryCount=0;
+}
 function bindDashboardEvents(){
+  $("category-chart").addEventListener('click',event=>{
+    const link=event.target.closest('[data-category-id]');
+    if(!link)return;
+    event.preventDefault();
+    // A detached chart must never carry filters into a newer profile or report.
+    if(categorySnapshot!==native)return;
+    showCategoryMovements(link.dataset.categoryId,categorySnapshot);
+  });
   $("dashboard-empty").addEventListener('click',event=>{
     if(!event.target.closest('[data-dashboard-products]'))return;
     setView('settings');
@@ -397,5 +416,5 @@ function bindDashboardEvents(){
   });
 }
 export {
-  bindDashboardEvents, query, renderAnnualChoices, renderBalances, renderDashboard
+  clearDashboard, bindDashboardEvents, query, renderAnnualChoices, renderBalances, renderDashboard
 };
