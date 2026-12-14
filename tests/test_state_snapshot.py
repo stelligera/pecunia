@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import tempfile
 
 import sqlcipher3
@@ -79,6 +79,9 @@ class StateSnapshotTests(unittest.TestCase):
 
     def compare_public_readers(self, result):
         def observe(c):
+            self.assertEqual(result.global_deduction_minor, sum(row[0] or 0 for row in c.execute(
+                "SELECT deduction_minor FROM transactions WHERE kind='expense' AND date BETWEEN ? AND ?",
+                (result.balances.period_start, result.balances.period_end))))
             expected = {
                 "settings": settings.read_settings(c),
                 "balances": ledger.read_balances(c, as_of_date=result.as_of_date,
@@ -104,6 +107,66 @@ class StateSnapshotTests(unittest.TestCase):
             self.assertEqual(result.backup_due, backup.is_auto_backup_due(expected["backup_settings"],
                                                                         now=result.reference_time.astimezone(UTC)))
         self.execute(observe)
+
+    def test_global_deductions_follow_calendar_period_independently_of_report_scope(self):
+        expected = self.execute(lambda db: sum(row[0] or 0 for row in db.execute(
+            "SELECT deduction_minor FROM transactions WHERE kind='expense' AND date BETWEEN ? AND ?",
+            ("2026-01-01", "2026-12-31"))))
+        result = self.read()
+        self.assertEqual(result.global_deduction_minor, expected)
+        for product_id in (self.ids["A"], self.ids["B"], self.ids["C"]):
+            self.assertEqual(self.read(product_id=product_id).global_deduction_minor, expected)
+        for group in result.settings.product_layout.groups:
+            self.assertEqual(self.read(group_id=group.id).global_deduction_minor, expected)
+        self.assertEqual(self.read(include_planned=True).global_deduction_minor, expected)
+        self.manager.close(self.token)
+        self.token = self.manager.open(self.empty.id, None).session_id
+        self.assertEqual(self.read().global_deduction_minor, 0)
+
+    def test_global_deduction_calendar_precision_and_snapshot_failures(self):
+        def seed(db):
+            layout = settings._read_settings(db).product_layout
+            products = {p.name: settings.ProductInput(**{field.name: getattr(p, field.name)
+                for field in dataclasses.fields(settings.ProductInput)})
+                for group in layout.groups for p in group.products}
+            products.update({p.name: settings.ProductInput(**{field.name: getattr(p, field.name)
+                for field in dataclasses.fields(settings.ProductInput)}) for p in layout.ungrouped_products})
+            settings.save_settings(db, storage.read_revision(db), product_layout=settings.ProductLayout(
+                groups=[settings.GroupInput(name="First", products=[products["A"]]),
+                        settings.GroupInput(name="Second", products=[products["B"]]),
+                        settings.GroupInput(name="Empty", products=[])],
+                ungrouped_products=[products["C"]], ungrouped_position=3))
+            for product, day, amount in [("A", "2026-01-01", 5000), ("B", "2026-01-31", 4500),
+                                         ("C", "2026-01-20", 500), ("C", "2028-02-29", 7)]:
+                ledger.save_movement(db, storage.read_revision(db), product_id=self.ids[product],
+                    kind="expense", amount_minor=amount, deduction_minor=amount, date=day,
+                    description="Synthetic fiscal boundary")
+        self.execute(seed)
+        for arguments in [{}, {"product_id": self.ids["A"]}, {"product_id": self.ids["B"]},
+                          {"product_type": "wallet"}, {"group_id": "ungrouped"}]:
+            result = self.read(month=1, **arguments)
+            self.assertEqual(result.global_deduction_minor, 10000)
+            self.compare_public_readers(result)
+        for group in self.read().settings.product_layout.groups:
+            self.assertEqual(self.read(month=1, group_id=group.id).global_deduction_minor, 10000)
+        self.assertEqual(self.read(month=1, product_id=self.ids["A"]).annual_report.months[0].actual.deduction_minor, 5000)
+        self.assertEqual(self.read(year=2028, month=2).global_deduction_minor, 7)
+        self.assertEqual(self.read(year=2028, month=1).global_deduction_minor, 0)
+        before = self.read()
+        broken = SimpleNamespace(execute=Mock(side_effect=sqlcipher3.OperationalError("integer overflow")))
+        self.refused("amount.aggregate_limit", reports._read_global_deduction, broken,
+                     ("2026-01-01", "2026-01-31"))
+        for amount in (ledger.JSON_SAFE_INTEGER_MAX, ledger.JSON_SAFE_INTEGER_MAX + 1):
+            with patch.object(ledger, "_fetch_sums", return_value=[(amount,)]):
+                if amount == ledger.JSON_SAFE_INTEGER_MAX:
+                    self.assertEqual(self.execute(lambda db: reports._read_global_deduction(db,
+                        ("2026-01-01", "2026-01-31"))), amount)
+                else:
+                    self.refused("amount.aggregate_limit", self.execute,
+                        lambda db: reports._read_global_deduction(db, ("2026-01-01", "2026-01-31")))
+        with patch.object(reports, "_read_global_deduction", side_effect=StorageError("amount.aggregate_limit", "Synthetic")):
+            self.refused("amount.aggregate_limit", self.read)
+        self.assertEqual(self.read(), before)
 
     def test_empty_plain_and_protected_profiles_match_every_public_reader(self):
         for protected in (False, True):
@@ -407,7 +470,7 @@ class StateSnapshotTests(unittest.TestCase):
 
     def test_select_errors_keep_primary_no_partial_result_and_healthy_session(self):
         before=self.execute(snapshot)
-        for module,name in [(settings,"_read_settings"),(reports,"_read_category_report")]:
+        for module,name in [(settings,"_read_settings"),(reports,"_read_category_report"),(reports,"_read_global_deduction")]:
             primary=StorageError("amount.aggregate_limit","PRIVATE primary detail")
             with patch.object(module,name,side_effect=primary):
                 caught=self.refused("amount.aggregate_limit",self.read)

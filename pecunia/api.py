@@ -497,7 +497,7 @@ def _state_json(state):
     layout = state.settings.product_layout
     projected = state.projected_balances
     return {
-        **_pick(state, ("revision", "currency_code")),
+        **_pick(state, ("revision", "currency_code", "global_deduction_minor")),
         "reference_time": _instant(state.reference_time),
         **_pick(state, ("as_of_date", "year", "month", "include_planned", "group_id", "product_id",
                         "product_type", "lock_minutes")),

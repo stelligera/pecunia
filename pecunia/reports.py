@@ -289,6 +289,16 @@ def _check_amount_limit(values) -> None:
                                " nothing was returned.")
 
 
+def _read_global_deduction(db: sqlcipher3.Connection, period: tuple[str, str]) -> int:
+    """Sum declared actual expense deductions across the profile in the caller's snapshot."""
+    amount = ledger._fetch_sums(db,
+        "SELECT COALESCE(SUM(deduction_minor), 0) FROM transactions"
+        " WHERE kind = 'expense' AND date BETWEEN :first_day AND :last_day",
+        {"first_day": period[0], "last_day": period[1]})[0][0]
+    _check_amount_limit((amount,))
+    return amount
+
+
 def _flow_totals(income: int, expense: int, transfer_in: int, transfer_out: int, deduction: int,
                  single_product: bool) -> FlowTotals:
     """The metrics of one period from its five sums; the transfer-inclusive totals only for one product."""

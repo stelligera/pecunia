@@ -16,7 +16,7 @@ async function load() {
 async function fixture(override = null) {
   const modules = await load(), calls = [], reads = [];
   const flows = {income_minor:0,expense_minor:0,ordinary_net_minor:0,transfer_in_minor:0,transfer_out_minor:0,deduction_minor:0,total_in_minor:0,total_out_minor:0,total_net_minor:0};
-  const snapshot = {revision:7,currency_code:'USD',year:2026,month:null,as_of_date:'2026-11-28',include_planned:false,
+  const snapshot = {global_deduction_minor:0,revision:7,currency_code:'USD',year:2026,month:null,as_of_date:'2026-11-28',include_planned:false,
     profile:{id:'profile'},settings:{product_layout:{groups:[],ungrouped_products:[
       {id:'a',name:'Account',type:'checking',opening_date:null,opening_balance_minor:null,savings_mode:'none',savings_bps:0,savings_fixed_minor:0},
       {id:'b',name:'Cash',type:'cash',savings_mode:'none'}, {id:'c',name:'Third',type:'wallet',savings_mode:'none'}],ungrouped_position:0},

@@ -676,11 +676,18 @@ for(const [language,scheme] of [['it-IT','light'],['en-GB','dark']]){
    await page.setViewportSize({width:1440,height:900});
    const groups=await page.locator('#dashboard-group option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean));
    await refreshed(page,()=>page.selectOption('#dashboard-group',groups[0]));
-   await expect(context).toHaveText(c['dashboard.deductions.scope']);
+   await expect(context).toContainText(language==='it-IT'?'Tutti i prodotti':'All products');
    await expect(summary.locator('div > strong')).toHaveText(c['dashboard.deductions.title']);
-   await expect(summary.locator('button')).toBeHidden();
+   await expect(summary.locator('button')).toBeVisible();
    await refreshed(page,()=>page.selectOption('#dashboard-group',''));
    await expect(summary.locator('button')).toBeVisible();
+   assert.equal(await summary.locator('button').evaluate(button=>{
+    const reference=document.createElement('button');reference.className='button-with-icon secondary small';
+    reference.textContent=button.textContent;button.parentElement.append(reference);
+    const a=getComputedStyle(button),b=getComputedStyle(reference);
+    const same=['fontSize','paddingTop','paddingBottom','minHeight','borderRadius'].every(key=>a[key]===b[key]);
+    reference.remove();return same;
+   }),true,'Fiscal action uses the shared compact control');
    const note=page.locator('#forecast-note');
    await expect(note).toBeHidden();
    await refreshed(page,()=>page.locator('#include-planned').check());

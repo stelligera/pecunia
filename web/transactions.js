@@ -320,11 +320,10 @@ function deductionEditValues(){
 function showDeductionMovements(){
   for(const id of ["filter-search","filter-account","filter-category","filter-kind"])$(id).value="";
   $("filter-account").value="";
-  const period=$("dashboard-month").value, year=state.report.year;
-  const month=period==="all"?null:Number(period.slice(5));
+  const year=state.native.year,month=state.native.month;
+  const period=`${year}-${String(month).padStart(2,"0")}`;
   $("filter-from").value=month?`${period}-01`:`${year}-01-01`;
   $("filter-to").value=month?`${period}-${String(new Date(year,month,0).getDate()).padStart(2,"0")}`:`${year}-12-31`;
-  if($("filter-to").value>state.report.as_of)$("filter-to").value=state.report.as_of;
   $("filter-unclassified").checked=false;
   $("filter-deduction").checked=true;
   page=0;

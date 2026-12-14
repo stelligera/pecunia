@@ -217,6 +217,11 @@ Only one upload of each kind (bank file or backup archive) can be in progress at
 `data.conflict`. An uploaded file lives only in a private temporary file of the session and is removed when the
 session closes or a new file replaces it.
 
+The existing state response includes `global_deduction_minor`, a non-negative integer in minor units for
+all actual expense deductions in the selected calendar period across the authenticated profile. It shares the
+response snapshot and revision. It is independent of report scope and forecast mode. Zero is explicit and
+aggregate overflow refuses the entire response with `amount.aggregate_limit`.
+
 ## Body size limits
 
 | Route | Limit |

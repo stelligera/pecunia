@@ -344,7 +344,7 @@ function checkAmountsInLocales(localization, ui, initializeUI, catalogs) {
   // the authoritative report rather than reproduce the accounting in JavaScript.
   const flow = {income_minor: 200001, expense_minor: 10000, ordinary_net_minor: 190001, transfer_in_minor: 3, transfer_out_minor: 4, total_in_minor: 200004, total_out_minor: 10004, total_net_minor: 190000, deduction_minor: 5000};
   const raw = {
-    revision: 7, currency_code: 'EUR', profile: {id: 'a'.repeat(32), name: 'Synthetic Profile', protected: false, currency_code: 'EUR'},
+    global_deduction_minor: 0, revision: 7, currency_code: 'EUR', profile: {id: 'a'.repeat(32), name: 'Synthetic Profile', protected: false, currency_code: 'EUR'},
     year: 2026, month: 11, as_of_date: '2026-11-28', include_planned: false,
     settings: {product_layout: {groups: [], ungrouped_position: 0, ungrouped_products: [{id: 'b'.repeat(32), name: 'Synthetic Checking', type: 'checking', opening_date: null, opening_balance_minor: null, savings_mode: 'none', savings_bps: 0, savings_fixed_minor: 0}]}, categories: [], rules: [], import_models: []},
     movements: [], plans: [], savings_reports: [], last_imports: [],

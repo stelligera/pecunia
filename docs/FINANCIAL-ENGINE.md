@@ -202,6 +202,12 @@ Real flows include every movement dated in the month, regardless of opening bala
 pending planned movements dated in the year on or after the reference day. With planned movements excluded, the
 scenario equals the real flows. A transfer received by a prepaid card is counted as a transfer in, not as income.
 
+The standalone dashboard tax-deduction summary uses a separate global aggregate for the selected calendar
+month or year. It sums declared deductions on actual expenses across the authenticated profile, with inclusive
+period bounds, including stored future-dated actuals and movements before an opening date. Plans contribute
+nothing. The aggregate shares the application-state read transaction and exact integer limits. It does not
+change scoped annual flows, expenses, balances or savings.
+
 ### Savings report
 
 `reports.read_savings_report` applies a product's goal to its monthly flows. For a period: I = income plus transfers

@@ -239,7 +239,6 @@
   "dashboard.chart.no_data": "Senza dati",
   "dashboard.chart.year_empty": "Nessun movimento da visualizzare per l'anno selezionato.",
   "dashboard.deductions.amount_all_products": "Importo {period} · Tutti i prodotti",
-  "dashboard.deductions.scope": "Importo del riepilogo selezionato",
   "dashboard.deductions.title": "Detrazioni fiscali",
   "dashboard.deductions.view": "Vedi detrazioni fiscali →",
   "dashboard.description": "Entrate, spese e risparmi: il tuo bilancio a colpo d’occhio.",

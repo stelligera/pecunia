@@ -8,10 +8,21 @@ function fixture(){
  const flows={income_minor:101,expense_minor:99,ordinary_net_minor:2,transfer_in_minor:0,transfer_out_minor:0,deduction_minor:0,total_in_minor:101,total_out_minor:99,total_net_minor:2};
  const goal={flows,activity_count:2,status:'on_track',target_minor:0,spending_budget_minor:101,remaining_budget_minor:2,savings_rate:'2.0'};
  const months=Array.from({length:12},(_,i)=>({month:i+1,actual:flows,scenario:flows}));
- return {revision:0,currency_code:'USD',profile:{id:'profile'},settings:{product_layout:{groups:[],ungrouped_products:[product],ungrouped_position:0},categories:[],rules:[],import_models:[]},
+ return {global_deduction_minor:0,revision:0,currency_code:'USD',profile:{id:'profile'},settings:{product_layout:{groups:[],ungrouped_products:[product],ungrouped_position:0},categories:[],rules:[],import_models:[]},
   year:2026,month:null,as_of_date:'2026-11-28',include_planned:false,annual_report:{months,year_actual:flows,year_scenario:flows},savings_reports:[{product_id:'p',goal:{mode:'percentage',fixed_minor:0,bps:1},months:months.map(m=>({...m,actual:goal,scenario:goal})),year_actual:goal,year_scenario:goal}],
   movements:[],plans:[],balances:{as_of_date:'2026-11-28',product_balances:[{product_id:'p',balance_minor:null}]},projected_balances:null};
 }
+test('Global fiscal response requires an exact nonnegative scalar and preserves zero',()=>{
+ for(const value of [undefined,null,-1,1.5,Number.MAX_SAFE_INTEGER+1]){
+  const s=fixture();s.global_deduction_minor=value;
+  assert.throws(()=>presentation.mapState(s,[],x=>x));
+ }
+ for(const value of [0,1,Number.MAX_SAFE_INTEGER]){
+  const s=fixture();s.global_deduction_minor=value;
+  assert.equal(presentation.mapState(s,[],x=>x).global_deduction_minor,value);
+ }
+});
+
 test('Dashboard year membership uses whole-profile actual dates and only eligible native plans',()=>{
  const s=fixture();
  s.settings.product_layout.ungrouped_products[0].opening_date='1998-01-01';

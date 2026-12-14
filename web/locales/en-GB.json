@@ -239,7 +239,6 @@
   "dashboard.chart.no_data": "No data",
   "dashboard.chart.year_empty": "No transactions to display for the selected year.",
   "dashboard.deductions.amount_all_products": "{period} amount · All products",
-  "dashboard.deductions.scope": "Amount for the selected summary",
   "dashboard.deductions.title": "Tax deductions",
   "dashboard.deductions.view": "View tax deductions →",
   "dashboard.description": "Income, spending and savings: your finances at a glance.",

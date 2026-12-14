@@ -1292,3 +1292,77 @@ test('Static startup notice: failed or held module, handled start failure, norma
   }
  }finally{for(const context of contexts)await context.close();await instance.stop();}
 });
+
+test('Global fiscal card and drill-down agree across groups and all pages',async()=>{
+ const {visit,api,assertClean}=require('./gui_preview/runtime.cjs');
+ for(const scenario of ['plain','protected']){
+ const v=await visit(browser,{scenario}),{page,runtime,observed}=v;
+ try{
+  if(scenario==='protected'){await page.locator('[name=unlock]').fill(require('./gui_preview/runtime.cjs').PASSWORD);await page.locator('.definitive-access button.primary').click();await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);}
+  const oracle=()=>runtime.control('ORACLE','oracle');
+  let db=await oracle();const products=db.products;
+  for(let i=0;i<53;i++){
+   const product=products[i%products.length],deduction=i===0?5000:i===1?4500:i===2?500:1;
+   const response=await api(page,observed.credentials,'/api/transactions/save',{
+    expected_revision:(await oracle()).revision,product_id:product.id,kind:'expense',amount_minor:-deduction,
+    deduction_minor:deduction,date:i===0?'2026-11-30':'2026-11-01',description:'Synthetic fiscal '+i});
+   assert.equal(response.status,200);
+  }
+  await page.evaluate(async()=>{await(await import('/state.js')).refresh();});
+  db=await oracle();const expected=db.transactions.filter(r=>r.kind==='expense'&&r.deduction_minor>0&&r.date.startsWith('2026-11'));
+  const total=expected.reduce((sum,r)=>sum+r.deduction_minor,0);
+  const groups=await page.locator('#dashboard-group option').evaluateAll(nodes=>nodes.map(n=>n.value));
+  for(const group of groups){
+   if(group!==await page.locator('#dashboard-group').inputValue()){
+    const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/state');
+    await page.selectOption('#dashboard-group',group);await response;
+    await expect.poll(()=>page.evaluate(async()=>(await import('/state.js')).native.group_id||'')).toBe(group);
+   }
+   await expect(page.locator('#deduction-summary')).toBeVisible();
+   assert.equal(await page.evaluate(async()=>(await import('/state.js')).state.global_deduction_minor),total);
+   const button=page.locator('#show-deduction-movements');await expect(button).toBeVisible();
+   await page.locator('#filter-search').evaluate(node=>node.value='incompatible');
+   await button.focus();await page.keyboard.press('Enter');
+   await expect(page.locator('#view-transactions')).toBeVisible();
+   await expect(page.locator('#filter-from')).toHaveValue('2026-11-01');
+   await expect(page.locator('#filter-to')).toHaveValue('2026-11-30');
+   await expect(page.locator('#filter-search')).toHaveValue('');
+   const actual=[];
+   for(;;){
+    actual.push(...await page.locator('#transactions-body [data-edit]').evaluateAll(nodes=>nodes.map(n=>n.dataset.edit)));
+    if(await page.locator('#next-page').isDisabled())break;
+    await page.locator('#next-page').click();
+   }
+   assert.deepEqual(actual.sort(),expected.map(r=>r.id).sort());
+   assert.equal(await page.evaluate(async()=>String((await import('/transactions.js')).filteredTotals((await import('/transactions.js')).getFiltered()).fiscal_deduction_minor)),String(total));
+   await expect(page.locator('#filtered-summary')).toContainText(new Intl.NumberFormat('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(total/100));
+   await page.locator('[data-view=dashboard]').click();
+  }
+  assert.deepEqual(await oracle(),db);
+  const annualResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/state');
+  await page.selectOption('#dashboard-month','all');await annualResponse;
+  await expect.poll(()=>page.evaluate(async()=>(await import('/state.js')).native.month)).toBe(null);
+  await page.locator('#show-deduction-movements').click();
+  await expect(page.locator('#filter-from')).toHaveValue('2026-01-01');
+  await expect(page.locator('#filter-to')).toHaveValue('2026-12-31');
+  assert.equal(await page.evaluate(async()=>String((await import('/transactions.js')).filteredTotals((await import('/transactions.js')).getFiltered()).fiscal_deduction_minor)),String(total));
+  await page.locator('[data-view=dashboard]').click();
+  await page.locator('#deduction-summary').screenshot({path:require('node:path').join(runtime.directory,'..','global-fiscal.png')});
+  const edited=expected[0];
+  const changed=await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:edited.id,product_id:edited.product_id,kind:'expense',amount_minor:edited.amount_minor,deduction_minor:null,date:edited.date,description:edited.description});
+  assert.equal(changed.status,200);
+  await page.evaluate(async()=>{await(await import('/state.js')).refresh();});
+  assert.equal(await page.evaluate(async()=>(await import('/state.js')).state.global_deduction_minor),total-edited.deduction_minor);
+  const periodResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/state');
+  await page.selectOption('#dashboard-month','2026-12');await periodResponse;
+  await expect.poll(()=>page.evaluate(async()=>(await import('/state.js')).native.month)).toBe(12);
+  await expect(page.locator('#deduction-summary')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Vedi detrazioni fiscali',exact:true})).toHaveCount(0);
+  await page.locator('#definitive-profile-trigger').click();
+  await page.locator('#definitive-profile-menu').getByRole('button',{name:'Cambia profilo',exact:true}).click();
+  await expect(page.locator('body')).toHaveClass(/definitive-locked/);
+  await expect(page.locator('#deduction-summary')).toBeEmpty();
+  await assertClean(page,observed);
+ }finally{await v.close();}
+ }
+});

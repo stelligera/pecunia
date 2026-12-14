@@ -62,6 +62,7 @@ class ApplicationState:
     backup_settings: backup.BackupSettings
     backup_due: bool
     journal_status: str
+    global_deduction_minor: int
 
 
 def _now() -> datetime:
@@ -131,6 +132,7 @@ def _compose(db, lock, profile_id, protected, reference_time, as_of, year, month
     movements = ledger._read_movements(db, {name: None for name in (
         "period_start", "period_end", "product_id", "kind", "category_id", "group_id")})
     planned = plans._read_plans(db, as_of)
+    global_deduction = reports._read_global_deduction(db, period)
     annual = reports._read_annual_report(db, year, as_of, include_planned, group_id, product_id, product_type)
     categories = reports._read_category_report(db, year, month, as_of, include_planned,
                                                 group_id, product_id, product_type)
@@ -154,4 +156,5 @@ def _compose(db, lock, profile_id, protected, reference_time, as_of, year, month
     return ApplicationState(revision, currency, reference_time, as_of, year, month, include_planned,
                             group_id, product_id, product_type, lock_minutes, profile, configuration,
                             balances, projected, movements, planned, annual, categories, savings,
-                            imports, backup_settings, backup_due, profiles.read_journal_status(lock, profile_id))
+                            imports, backup_settings, backup_due, profiles.read_journal_status(lock, profile_id),
+                            global_deduction)

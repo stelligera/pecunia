@@ -5821,22 +5821,6 @@ input[type="range"][name="avatar_zoom"] {
     justify-content:center;
   }
 }
-/* Markup remains a button with its existing handler. Reuse secondary tokens;
-   this appearance also applies outside compact layouts. */
-@media screen {
-  #show-deduction-movements {
-    background:var(--surface);
-    color:var(--ink);
-    border:1px solid var(--button-border);
-    border-radius:var(--button-radius);
-    padding:var(--button-padding-y) var(--button-padding-x);
-    min-height:var(--button-min-height);
-    font-size:var(--button-font-size);
-    font-weight:600;
-    text-decoration:none;
-  }
-  #show-deduction-movements:hover { background:var(--control-hover-bg); text-decoration:none; }
-}
 /* Forced adjustment erases CSS background-only chart marks. Retain system
    colours only on marks/legend swatches, with solid/hollow/hatched series. No
    financial width/height is changed; zero-height marks remain absent. */

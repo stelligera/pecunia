@@ -69,6 +69,11 @@ meanwhile, Pecunia asks you to reload instead of overwriting.
   The comparison ignores upper and lower case and accents. The first matching rule in the list wins; reorder rules
   with their handle. Rules never change transactions that are already saved.
 
+The dashboard tax-deduction summary covers all products in the selected calendar month or year, including
+recorded future-dated expenses. Changing the financial group keeps this fiscal scope. **View tax deductions**
+opens the contributing actual expenses for the entire selected period. Declared deductions are informative
+and do not reduce recorded spending or determine legal tax eligibility.
+
 ## Transactions
 
 Open **Transactions** to see, filter and change your transactions.

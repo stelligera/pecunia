@@ -46,8 +46,8 @@ function renderDashboard(){
   I18n.applyResolvedText($("dashboard-scope-note"),I18n.present("dashboard.scope.note"));
   const s=summary();
   renderForecastStatus();
-  $("deduction-summary").hidden=s.fiscal_deduction_minor<=0;
-  I18n.applyHTML($("deduction-summary"),`<div><strong>${I18n.html("dashboard.deductions.title")}</strong><span class="deduction-summary-context">${I18n.html("dashboard.deductions.amount_all_products",{period:(period==="all"?I18n.present("dashboard.goal.annual"):I18n.present("dashboard.goal.monthly"))})}</span></div><strong class="deduction-summary-value">${money(s.fiscal_deduction_minor)}</strong><button type="button" class="button-with-icon text-button" id="show-deduction-movements">${remixIcon("file-search-line")}${I18n.html("dashboard.deductions.view")}</button>`);
+  $("deduction-summary").hidden=state.global_deduction_minor<=0;
+  I18n.applyHTML($("deduction-summary"),`<div><strong>${I18n.html("dashboard.deductions.title")}</strong><span class="deduction-summary-context">${I18n.html("dashboard.deductions.amount_all_products",{period:(native.month===null?I18n.present("dashboard.goal.annual"):I18n.present("dashboard.goal.monthly"))})}</span></div><strong class="deduction-summary-value">${money(state.global_deduction_minor)}</strong><button type="button" class="button-with-icon secondary small" id="show-deduction-movements">${remixIcon("file-search-line")}${I18n.html("dashboard.deductions.view")}</button>`);
   // The snapshot includes all actual movements, independent of dashboard filters.
   const noProducts=productsForConfig().length===0,intro=$("dashboard-empty");
   intro.hidden=!noProducts&&state.rows.length>0;
@@ -64,11 +64,6 @@ function renderDashboard(){
   intro.querySelector('.empty-symbol use').setAttribute('href',noProducts?'/assets/bank-card-line.svg':'/assets/upload-2-line.svg');
   if(noProducts){button.removeAttribute('data-go');button.dataset.dashboardProducts='';}
   else{delete button.dataset.dashboardProducts;button.dataset.go='import';}
-  if(groupId){
-    // The title carries its own language span, so the context line is addressed by its class.
-    I18n.applyResolvedText($("deduction-summary").querySelector(".deduction-summary-context"),I18n.present("dashboard.deductions.scope"));
-    $("deduction-summary").querySelector("button").hidden=true;
-  }
   I18n.applyHTML($("metrics"),[
     [I18n.present("dashboard.metrics.income"),s.income,"income","arrow-left-down-line",I18n.present("dashboard.categories.income_count",{
     count:(rows.filter(r=>r.kind==="income").length)

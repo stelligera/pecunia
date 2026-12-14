@@ -309,6 +309,7 @@ function report(s,product=null){
 }
 function mapState(s,profiles,t){
   if(!s||!Number.isSafeInteger(s.revision)||!['EUR','USD','GBP','CHF'].includes(s.currency_code))throw failure('currency.invalid_response');
+  if(!Number.isSafeInteger(s.global_deduction_minor)||s.global_deduction_minor<0)throw failure('currency.invalid_response');
   const layout=s.settings.product_layout,products=[];
   const add=(p,group)=>products.push({
     ...p,group_id:group,opening_balance_minor:p.opening_balance_minor,
@@ -325,7 +326,7 @@ function mapState(s,profiles,t){
       paired_id:r.transfer_peer_id||(r.transfer_id?s.plans.find(p=>p.transfer_id===r.transfer_id&&p.id!==r.id)?.id:undefined),transfer_pair_id:r.transfer_peer_id,transaction_id:r.matched_transaction_id
   });
   const out={
-    native:s,data_revision:s.revision,settings_revision:s.revision,profiles,profile_id:s.profile.id,money:{
+    native:s,global_deduction_minor:s.global_deduction_minor,data_revision:s.revision,settings_revision:s.revision,profiles,profile_id:s.profile.id,money:{
       currency_code:s.currency_code,minor_digits:2,scale:100,max_amount_minor:10_000_000_000_000
     },
       product_types:Object.fromEntries(['checking','prepaid_card','cash','wallet'].map(type=>[type,{

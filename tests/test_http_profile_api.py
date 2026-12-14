@@ -247,6 +247,7 @@ class StateJson(ProfileApiHttp):
         status, _, response = self.state(token, query)
         self.assertEqual(status, 200)
         data = response["state"]
+        self.assertEqual(data["global_deduction_minor"], 3000)
         direct = api._state_json(self.manager.read_state(token, year=2026, include_planned=True,
                                                               horizon_date="2199-12-31"))
         self.assertEqual({k: v for k, v in data.items() if k != "reference_time"},
@@ -344,6 +345,12 @@ class StateJson(ProfileApiHttp):
             status, _, body = self.call("/api/state?year=2026", method="GET", session_id=token)
         self.assertEqual((status, json.loads(body)), (500, {"error": {"code": "internal", "field": None,
                                                                        "params": {}}}))
+        with patch.object(reports, "_read_global_deduction",
+                          side_effect=StorageError("amount.aggregate_limit", "Synthetic aggregate refusal")):
+            status, _, response = self.state(token)
+        self.assertEqual(status, 400)
+        self.assertEqual(response["error"]["code"], "amount.aggregate_limit")
+        self.assertNotIn("state", response)
         self.assertEqual(self.state(token)[0], 200)
         self.assertEqual(self.manager.state().profile_id, profile_id)
 
