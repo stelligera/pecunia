@@ -392,10 +392,47 @@ function renderCategoryPreview(list,focusIndex){
     }
     return badge;
   }));
-  if(focusIndex!==null){
-    const name=names[focusIndex];
-    restoreFocus(()=>[...list.querySelectorAll('.badge-name')].find(button=>settingsBadges.categories[Number(button.dataset.badgeIndex)]===name));
+  filterCategoryBadges();
+  if(focusIndex!==null)focusCategoryBadge(names[focusIndex]);
+}
+function categorySearchText(value){
+  return value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+}
+function filterCategoryBadges(){
+  const search=$('category-search');
+  const query=search.value.trim();
+  const comparison=categorySearchText(query);
+  const badges=$('settings-categories').children;
+  let count=0;
+  // Hide whole list items so their original indices and both actions stay together.
+  for(let index=0;index<badges.length;index++){
+    const name=settingsBadges.categories[index];
+    const matches=!query||(comparison!==''&&categorySearchText(name).includes(comparison));
+    badges[index].hidden=!matches;
+    if(matches)count++;
   }
+  $('clear-category-search').hidden=search.value==='';
+  $('category-search-icon').toggleAttribute('hidden',search.value!=='');
+  const scope=$('category-search-delete-scope'),bulk=$('delete-all-categories');
+  scope.hidden=!query;
+  if(query)bulk.setAttribute('aria-describedby',scope.id);
+  else bulk.removeAttribute('aria-describedby');
+
+  const status=$('category-search-status');
+  const key=!badges.length?'categories.list.empty':count?'categories.search.results':'categories.search.no_results';
+  const message=I18n.present(key,{count});
+  status.classList.toggle('sr-only',count>0);
+  // Avoid repeating an unchanged message when a refresh or another keystroke has the same result count.
+  if(status.textContent!==message.text||status.getAttribute('lang')!==message.language){
+    I18n.applyResolvedText(status,message);
+  }
+}
+function focusCategoryBadge(name,action='rename'){
+  restoreFocus(()=>{
+    const index=settingsBadges.categories.indexOf(name);
+    const badge=$('settings-categories').children[index];
+    return badge&&!badge.hidden?badge.querySelector('[data-'+action+'-badge]'):$('category-search');
+  });
 }
 function reorderBadgeArrays(key,indices){
   const values=settingsBadges[key],metadata=key==="accounts"?settingsProducts:categoryOrigins;
@@ -441,7 +478,8 @@ function openBadgeEditor(key,index=null){
   clearError();
   if(index!==null&&pendingBadgeDeletes[key].has(settingsBadges[key][index]))return;
   badgeEdit={
-    key,index,id:key==="accounts"&&index!==null?settingsProducts[index].id:null,profile:activeProfile,revision:settingsRevision
+    key,index,id:key==="accounts"&&index!==null?settingsProducts[index].id:null,profile:activeProfile,revision:settingsRevision,
+    categoryName:key==="categories"&&index!==null?settingsBadges.categories[index]:null
   };
   const category=key==="categories", editing=index!==null;
   $("product-fields").hidden=category;
@@ -472,10 +510,10 @@ async function saveBadge(event){
   clearError("badge-error");
   delete $("badge-error").dataset.reloadRelated;
   assertProductContext(badgeEdit);
-  const {
-    key
-  }
-  =badgeEdit,index=key==="accounts"&&badgeEdit.id?settingsProducts.findIndex(p=>p.id===badgeEdit.id):badgeEdit.index;
+  const {key}=badgeEdit;
+  let index=badgeEdit.index;
+  if(badgeEdit.id)index=settingsProducts.findIndex(product=>product.id===badgeEdit.id);
+  if(badgeEdit.categoryName!==null)index=settingsBadges.categories.indexOf(badgeEdit.categoryName);
   if(index===-1)throw localError(undefined,"common.confirmation_changed");
   const values=settingsBadges[key],name=$("badge-name").value;
   let error="";
@@ -536,8 +574,10 @@ async function saveBadge(event){
     }
     updateSettingsStatus();return;
   }
+  if(key==="categories"&&(badgeEdit!==editor||activeProfile!==editor.profile))return;
   $("badge-dialog").close();
-  renderBadges(key,settingsBadges[key].indexOf(name));
+  const savedName=key==="categories"?nativeTrim(name.normalize('NFC')):name;
+  renderBadges(key,settingsBadges[key].indexOf(savedName));
   updateSettingsStatus();
 }
 async function removeBadge(key,index){
@@ -550,8 +590,9 @@ async function removeBadge(key,index){
     return;
   }
   const deletion={kind:key,name:values[index],title:key==='accounts'?'products.delete.title':'categories.delete.title',consent:key==='accounts'?'products.delete.consent':'categories.delete.consent'};
+  const owner=capture();
   pendingBadgeDeletes[key].add(values[index]);
-  renderBadges(key,index);
+  renderBadges(key,key==="categories"?null:index);
   if(key==="categories")updateBadgeRules();
   else refreshOpeningOrder();
   try{
@@ -559,6 +600,10 @@ async function removeBadge(key,index){
   }catch(error){
     if(key!=="accounts"||error.code!=="product.in_use")throw error;
     toast(errorMessage(error,true),'error',{owner:null,key:'product-delete-refusal',persistent:true});
+  }finally{
+    if(key==="categories"&&owner.profile===activeProfile&&owner.generation===capture().generation){
+      focusCategoryBadge(deletion.name,'remove');
+    }
   }
   updateSettingsStatus();
 }
@@ -958,8 +1003,11 @@ function closeBadgeEditor(){
   if(settingsSaving)return;
   $("badge-dialog").close();
   if(badgeEdit?.profile===activeProfile&&badgeEdit.index!==null){
-    const index=badgeEdit.id?settingsProducts.findIndex(p=>p.id===badgeEdit.id):badgeEdit.index;
-    if(index>=0)renderBadges(badgeEdit.key,index);
+    if(badgeEdit.key==="categories")focusCategoryBadge(badgeEdit.categoryName);
+    else{
+      const index=settingsProducts.findIndex(product=>product.id===badgeEdit.id);
+      if(index>=0)renderBadges(badgeEdit.key,index);
+    }
   }
 }
 async function reloadSettings(){
@@ -1422,6 +1470,13 @@ function bindSettingsEvents(){
     event.preventDefault();closeBadgeEditor();
   });
   setupBadgeOrdering();
+  const categorySearch=$('category-search');
+  categorySearch.addEventListener('input',filterCategoryBadges);
+  $('clear-category-search').addEventListener('click',()=>{
+    categorySearch.value='';
+    filterCategoryBadges();
+    categorySearch.focus();
+  });
   document.addEventListener("click",event=>{
     const date=event.target.closest('input[type="date"]:enabled:not([readonly])');
   if(date)openNativeDate(date);
@@ -1452,6 +1507,7 @@ function bindSettingsEvents(){
     const row=addRule();row.querySelector(".rule-contains").focus();
   });
   for(const type of ["input","change"])document.addEventListener(type,event=>{
+    if(event.target===categorySearch)return;
     const row=event.target.closest(".rule-row");if(row){
       if(row.dataset.ruleValidationErrors)validateRuleEditor(row,false);else clearRuleErrors(row);updateRuleRows();
     }
@@ -1689,6 +1745,13 @@ function clearSettings() {
   };
   openingDraft.clear();
   categoryOrigins = [];
+  $('category-search').value='';
+  $('clear-category-search').hidden=true;
+  $('category-search-icon').removeAttribute('hidden');
+  $('category-search-delete-scope').hidden=true;
+  $('delete-all-categories').removeAttribute('aria-describedby');
+  $('category-search-status').textContent='';
+  $('category-search-status').classList.add('sr-only');
   settingsRevision = null;
   productExpansion.clear();
   for(const error of document.querySelectorAll('[data-settings-error]')){error.textContent='';error.hidden=true;}

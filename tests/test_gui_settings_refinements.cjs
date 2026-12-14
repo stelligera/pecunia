@@ -410,3 +410,185 @@ test('Settings opening draft: status update captures the open editor; cancel, sa
   assert.equal(await pending(),false);await assertClean(p,v.observed);
  }finally{await v.close();}
 });
+
+test('Category search filters the full catalogue immediately and leaves settings untouched',async()=>{
+ const v=await visit(browser,{scenario:'plain',language:'it-IT',theme:'light',width:1440}),{page,observed}=v;
+ try{
+  const longName='Z'.repeat(80);
+  const names=['Caffè [1]','CAFFE [2]','Casa <test>','Accessori per caffè',longName,
+   ...Array.from({length:195},(_,index)=>'Filler '+String(index).padStart(3,'0'))];
+  await seed(v,{categories:names.map(name=>({name}))});
+  await settings(v);
+  const search=page.getByRole('searchbox',{name:'Cerca categoria'});
+  const clear=page.getByRole('button',{name:'Azzera ricerca categorie'});
+  const list=page.locator('#settings-categories');
+  const status=page.locator('#category-search-status');
+  const before=await oracle(v);
+  const route=page.url();
+  const calls=observed.calls.length;
+  // The localisation helper includes a visually hidden copy for the accessible name.
+  const badgeNames=locator=>locator.evaluateAll(nodes=>nodes.map(node=>{
+   const label=node.cloneNode(true);
+   label.querySelectorAll('.sr-only').forEach(copy=>copy.remove());
+   return label.textContent;
+  }));
+  const fullOrder=await badgeNames(list.locator('.badge-name'));
+  assert.equal(fullOrder.length,200);
+  assert.deepEqual(new Set(fullOrder),new Set(names));
+  assert.equal(fullOrder[0],'Accessori per caffè');
+  assert.equal(fullOrder.at(-1),longName);
+  await expect(search).toHaveAttribute('type','search');
+  await expect(page.locator('#category-search-icon')).toBeVisible();
+  await expect(clear).toBeHidden();
+  await expect(status).toHaveAttribute('role','status');
+
+  const visibleNames=list.locator('.settings-badge:not([hidden]) .badge-name');
+  for(const query of ['  caFfE  ','CAFFÈ','caffe\u0300']){
+   await search.fill(query);
+   await expect.poll(()=>badgeNames(visibleNames)).toEqual(fullOrder.filter(name=>['Caffè [1]','CAFFE [2]','Accessori per caffè'].includes(name)));
+  }
+  await expect(status).toHaveText('3 categorie trovate');
+  await expect(status).toHaveClass(/sr-only/);
+  await expect(page.locator('#category-search-icon')).toBeHidden();
+  await search.fill('[2]');
+  await expect.poll(()=>badgeNames(visibleNames)).toEqual(['CAFFE [2]']);
+  await expect(list.getByRole('button',{name:'Caffè [1]',exact:true})).toHaveCount(0);
+  await expect(list.getByRole('button',{name:'CAFFE [2]',exact:true})).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await expect(clear).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-add-badge=categories]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#delete-all-categories')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(visibleNames).toBeFocused();
+  await search.fill('<test>');
+  await expect.poll(()=>badgeNames(visibleNames)).toEqual(['Casa <test>']);
+  await search.fill('.*');
+  await expect(visibleNames).toHaveCount(0);
+  await expect(status).toHaveText('Nessuna categoria trovata');
+  await expect(search).toBeFocused();
+  await expect(page.locator('#delete-all-categories')).toBeEnabled();
+  await expect(page.locator('#delete-all-categories')).toHaveAccessibleDescription(/tutte le categorie.*nascoste/i);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await expect(page.locator('#category-search-icon')).toBeVisible();
+  await expect(clear).toBeHidden();
+  await expect.poll(()=>badgeNames(visibleNames)).toEqual(fullOrder);
+  await expect(status).toHaveText('200 categorie trovate');
+  await expect(page.locator('#delete-all-categories')).toHaveAccessibleDescription('');
+  await search.fill('   ');
+  await expect.poll(()=>badgeNames(visibleNames)).toEqual(fullOrder);
+  await search.fill('');
+  await expect.poll(()=>badgeNames(visibleNames)).toEqual(fullOrder);
+
+  assert.deepEqual(await oracle(v),before);
+  assert.deepEqual(observed.calls.slice(calls).filter(call=>call.path!=='/api/session/activity'&&call.path!=='/api/presence'),[]);
+  assert.equal(page.url(),route);
+  assert.equal(await page.evaluate(async()=>(await import('/settings.js')).hasPendingSettings()),false);
+
+  await search.fill('caffè');
+  const panel=page.locator('article').filter({has:list});
+  await panel.screenshot({path:join(dirname(v.runtime.directory),'category-search-it-light-desktop.png')});
+  await page.locator('[data-view=dashboard]').click();
+  await expect(page.locator('#view-dashboard')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await settings(v);
+  await expect(search).toHaveValue('caffè');
+  await expect(visibleNames).toHaveCount(3);
+  await assertClean(page,observed);
+ }finally{await v.close();}
+});
+
+test('Category search reflows with long names and accessible controls in both languages and themes',async()=>{
+ for(const [language,theme,label,clearLabel,none,empty] of [
+  ['it-IT','light','Cerca categoria','Azzera ricerca categorie','Nessuna categoria trovata','Non ci sono ancora categorie.'],
+  ['en-GB','dark','Search categories','Clear category search','No categories found','There are no categories yet.']
+ ]){
+  const v=await visit(browser,{scenario:'plain',language,theme,width:320}),{page,observed}=v;
+  try{
+   const longName='É'.repeat(80);
+   await seed(v,{categories:[{name:longName}]});
+   await settings(v);
+   const search=page.getByRole('searchbox',{name:label});
+   const clear=page.getByRole('button',{name:clearLabel});
+   const status=page.locator('#category-search-status');
+   const scope=page.locator('#category-search-delete-scope');
+   const badge=page.locator('#settings-categories .badge-name');
+   const panel=page.locator('article').filter({has:badge});
+   await expect(page.locator('html')).toHaveAttribute('lang',language);
+   await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+   await expect(search).toHaveAttribute('placeholder',label);
+   await expect(page.locator('label[for=category-search]')).toHaveClass('sr-only');
+   for(const width of [320,1440]){
+    await page.setViewportSize({width,height:900});
+    await search.fill('ee');
+    await expect(badge).toHaveAccessibleName(longName);
+    await expect(badge).toBeVisible();
+    await expect(scope).toHaveClass('sr-only');
+    await expect(status).toHaveClass(/sr-only/);
+    const wrapper=search.locator('..');
+    const add=page.locator('[data-add-badge=categories]');
+    const wrapperBox=await wrapper.boundingBox(),addBox=await add.boundingBox();
+    assert.equal(wrapperBox.height,addBox.height,'Search matches the New category height');
+    if(width===1440){assert.equal(wrapperBox.width,240);assert.ok(wrapperBox.x+wrapperBox.width<=addBox.x);assert.equal(wrapperBox.y,addBox.y);}
+    for(const element of [search,clear,badge]){
+     const box=await element.boundingBox();
+     assert.ok(box.x>=0&&box.x+box.width<=width+1,'Category content fits the viewport');
+     assert.ok(await element.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Category content fits its control');
+    }
+    for(const control of [search,clear,badge]){
+     const {width:targetWidth,height}=await control.boundingBox();
+     assert.ok(targetWidth>=24&&height>=24,'Category controls have at least a 24 px target');
+    }
+    await page.keyboard.press('Tab');
+    await expect(clear).toBeFocused();
+    await expect(clear).toHaveCSS('outline-style','solid');
+    await expect(clear).toHaveCSS('outline-width','2px');
+    await expect(clear).toHaveCSS('border-top-width','0px');
+    const targetBefore=await clear.boundingBox();
+    await clear.hover();
+    const hoverColor=await clear.evaluate(node=>{
+     const probe=document.createElement('span');
+     probe.style.backgroundColor='var(--icon-hover)';
+     node.append(probe);
+     const color=getComputedStyle(probe).backgroundColor;
+     probe.remove();return color;
+    });
+    await expect(clear).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    const surface=await clear.evaluate(node=>{
+     const style=getComputedStyle(node,'::before');
+     return {width:style.width,height:style.height,color:style.backgroundColor,
+      radius:style.borderRadius,left:style.left,top:style.top,transform:style.transform};
+    });
+    assert.equal(surface.width,'26px');
+    assert.equal(surface.height,'26px');
+    assert.equal(surface.color,hoverColor);
+    assert.equal(surface.radius,await clear.evaluate(node=>getComputedStyle(node).borderRadius));
+    assert.equal(parseFloat(surface.left),targetBefore.width/2);
+    assert.equal(parseFloat(surface.top),targetBefore.height/2);
+    assert.equal(surface.transform,'matrix(1, 0, 0, 1, -13, -13)');
+    assert.deepEqual(await clear.boundingBox(),targetBefore,'Hover preserves the clickable area');
+    await expect(clear).toBeFocused();
+    await overflow(page);
+    if(width===320)await panel.screenshot({path:join(dirname(v.runtime.directory),'category-search-'+language+'-'+theme+'-320.png')});
+    await search.fill('unmatched');
+    await expect(status).toHaveText(none);
+    await expect(clear).toBeVisible();
+    await overflow(page);
+    if(width===320)await panel.screenshot({path:join(dirname(v.runtime.directory),'category-search-no-results-'+language+'-'+theme+'-320.png')});
+   }
+   await seed(v,{categories:[]});
+   await expect(search).toHaveValue('unmatched');
+   await expect(status).toHaveText(empty);
+   await expect(clear).toBeVisible();
+   await expect(page.locator('#delete-all-categories')).toBeDisabled();
+   await clear.click();
+   await expect(search).toBeFocused();
+   await expect(status).toHaveText(empty);
+   await assertClean(page,observed);
+  }finally{await v.close();}
+ }
+});

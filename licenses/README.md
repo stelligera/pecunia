@@ -9,6 +9,7 @@ Original SVG sources, relative to the upstream release:
 
 | Icon | Source |
 | --- | --- |
+| search-line | icons/System/search-line.svg |
 | eye-line | icons/System/eye-line.svg |
 | eye-off-line | icons/System/eye-off-line.svg |
 | sun-line | icons/Weather/sun-line.svg |
@@ -78,6 +79,7 @@ external use references. Source URLs and SHA-256 digests:
 | cash-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Finance/cash-line.svg | `9969f972d291e211a48a9d4096c10ab67adddf39d8b31ce7dce8d045776473d9` |
 | list-view.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Editor/list-view.svg | `819f78d394601fa5b060fe541d05d02e66d73cb8a6f878b4397d453230a2cf33` |
 | translate-2.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Editor/translate-2.svg | `2704fae7f646c66a71254428681297c2dc81bee583332e5495b83282dc5b4ce9` |
+| search-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/System/search-line.svg | `e36fd9d602a25425c6c2288005ef5a413eec710f9718bd01dbfd81cb4d6b5c19` |
 | palette-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Design/palette-line.svg | `3164a6d63a937f7331d0d596b007c7879150aa9e252ead9acc9ccf760220907f` |
 
 ## Local typefaces and Pecunia logos

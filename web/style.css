@@ -2655,6 +2655,55 @@ body.forecast-active #view-dashboard .metrics {
   gap:9px;
   min-height:55px
 }
+.category-search {
+  width:240px;
+  max-width:100%;
+  height:34px;
+  box-sizing:border-box
+}
+.category-search > input {
+  padding:7px 9px;
+  font-size:var(--font-base);
+  height:32px
+}
+.category-search > .ui-icon {
+  flex:none;
+  margin-inline:8px
+}
+.category-search > #clear-category-search {
+  position:relative;
+  min-height:32px;
+  border:0
+}
+.category-search > #clear-category-search::before {
+  content:"";
+  position:absolute;
+  width:26px;
+  height:26px;
+  inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);
+  border-radius:inherit;
+  pointer-events:none
+}
+.category-search > #clear-category-search:hover {
+  background:none
+}
+.category-search > #clear-category-search:hover::before {
+  background:var(--icon-hover)
+}
+#clear-category-search > .ui-icon {
+  position:relative
+}
+@media screen and (max-width:600px) {
+  .category-search { width:100%; height:38px; }
+  .category-search > input { height:36px; }
+}
+#category-search::-webkit-search-cancel-button {
+  display:none
+}
+#settings-categories:not(:has(> :not([hidden]))) {
+  min-height:0
+}
 .settings-badge {
   display:inline-flex;
   align-items:stretch;
@@ -5751,7 +5800,7 @@ input[type="range"][name="avatar_zoom"] {
   #view-settings .product-card-buttons > button { width:100%; justify-content:center; }
   #view-settings .product-card-actions > .product-delete { align-self:center; margin-inline:0; }
   #settings-categories > .settings-badge { width:100%; }
-  #settings-categories .badge-name { flex:1; overflow-wrap:normal; }
+  #settings-categories .badge-name { flex:1; }
 }
 /* The planned editor keeps its stacked footer below 320px as well (for example at 400% zoom in a narrower window).
    Without it the footer falls back to a wrapped row: Cancel at its own width beside a stretched Save. */

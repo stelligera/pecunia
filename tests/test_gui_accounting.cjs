@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
 const {readFileSync}=require('node:fs');
-const {visit,api,assertClean,overflow}=require('./gui_preview/runtime.cjs');
+const {visit,api,assertClean,overflow,PASSWORD}=require('./gui_preview/runtime.cjs');
 let browser;
 before(async()=>{browser=await chromium.launch();});
 after(async()=>{await browser?.close();});
@@ -398,9 +398,9 @@ test('Category panel: native alphabetical create rename reread and single deleti
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.setViewportSize({width:390,height:844});
   await panel.scrollIntoViewIfNeeded();
-  await expect(panel.locator('p[data-i18n]')).toHaveText('Organise your transactions your way. Click a category to rename it.');
+  await expect(panel.locator('p[data-i18n="categories.description"]')).toHaveText('Organise your transactions your way. Click a category to rename it.');
   await expect(panel).not.toContainText('drag');
-  await expect(panel.locator('button')).toHaveCount(10);
+  await expect(panel.getByRole('button')).toHaveCount(10);
   await overflow(page);
   await page.screenshot({path:require('node:path').join(runtime.directory,'..','categories-en-dark-mobile.png')});
   await assertClean(page,observed);
@@ -430,6 +430,10 @@ test('Bulk categories: native effects, preserved drafts, single consent and atom
   await page.reload();await expect(page.locator('#definitive-profile-trigger')).toBeVisible();await page.locator('[data-view=settings]').click();
   const before=await oracle(),stateBefore=(await api(page,observed.credentials,'/api/state?year=2026')).body.state;
   await page.locator('#add-rule').click();const draft=page.locator('.rule-row').last();await draft.locator('.rule-contains').fill('Independent unsaved text');
+  const search=page.locator('#category-search');
+  await search.fill(category.name);
+  await expect(page.locator('#settings-categories .settings-badge:not([hidden])')).toHaveCount(1);
+  await expect(page.locator('#delete-all-categories')).toHaveAccessibleDescription(/tutte le categorie.*nascoste/i);
   const preview=await bulkCategoryPreview(page),dialog=page.locator('#delete-categories-dialog');
   await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
   assert.equal(await dialog.evaluate(node=>node.getBoundingClientRect().width),480);
@@ -449,12 +453,17 @@ test('Bulk categories: native effects, preserved drafts, single consent and atom
   await settingsIdle(page);
   await expect(page.locator('#delete-all-categories')).toBeFocused();
   await expect(draft.locator('.rule-contains')).toHaveValue('Independent unsaved text');
-  await bulkCategoryPreview(page);
+  assert.deepEqual(await oracle(),before);
+  await search.fill('No category matches this text');
+  await expect(page.locator('#category-search-status')).toHaveText('Nessuna categoria trovata');
+  await expect(page.locator('#delete-all-categories')).toBeEnabled();
+  assert.deepEqual(await bulkCategoryPreview(page),preview);
   await expect(dialog.locator('[name=consent]')).not.toBeChecked();
   await dialog.locator('.dialog-footer .secondary').click();
   await settingsIdle(page);
   assert.deepEqual(await oracle(),before);
-  await bulkCategoryPreview(page);await dialog.locator('[name=consent]').check();const savesBefore=observed.calls.filter(row=>row.path==='/api/settings/save').length;
+  assert.deepEqual(await bulkCategoryPreview(page),preview);
+  await dialog.locator('[name=consent]').check();const savesBefore=observed.calls.filter(row=>row.path==='/api/settings/save').length;
   const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/settings/save');
   await dialog.locator('.primary').dblclick();
   assert.deepEqual((await request).postDataJSON(),{expected_revision:before.revision,categories:[]});
@@ -472,6 +481,8 @@ test('Bulk categories: native effects, preserved drafts, single consent and atom
   for(const key of ['balances','projected_balances','annual_report','savings_reports'])assert.deepEqual(stateAfter[key],stateBefore[key]);
   await expect(page.locator('#settings-categories .settings-badge')).toHaveCount(0);
   await expect(page.locator('#delete-all-categories')).toBeDisabled();
+  await expect(search).toHaveValue('No category matches this text');
+  await expect(page.locator('#category-search-status')).toHaveText('Non ci sono ancora categorie.');
   await expect(page.locator('.rule-row')).toHaveCount(1);
   await expect(draft.locator('.rule-contains')).toHaveValue('Independent unsaved text');
   await expect(draft.locator('.rule-category option')).toHaveCount(1);
@@ -525,6 +536,9 @@ test('Bulk categories: dependent draft guard, stale two-tab consent and revoked 
   await page.locator('[data-view=settings]').click();
   await page.locator('#add-rule').click();
   const draft=page.locator('.rule-row').last();
+  const search=page.locator('#category-search');
+  await search.fill('Salary');
+  await expect(page.locator('#settings-categories .settings-badge:not([hidden])')).toHaveCount(1);
   await draft.locator('.rule-contains').fill('Dependent draft');
   await draft.locator('.rule-category').selectOption({label:'Synthetic Category'});
   const calls=observed.calls.filter(row=>row.path==='/api/settings/preview').length;
@@ -562,6 +576,8 @@ test('Bulk categories: dependent draft guard, stale two-tab consent and revoked 
   assert.deepEqual(await runtime.control('ORACLE','oracle'),concurrent);
   await page.locator('#reload-settings').click();
   await settingsIdle(page);
+  await expect(search).toHaveValue('Salary');
+  await expect(page.locator('#settings-categories .settings-badge:not([hidden])')).toHaveCount(1);
   await bulkCategoryPreview(page);
   await expect(page.locator('#delete-categories-dialog [name=consent]')).not.toBeChecked();
   await page.locator('#delete-categories-dialog').press('Escape');
@@ -589,6 +605,7 @@ test('Bulk categories: dependent draft guard, stale two-tab consent and revoked 
   release();
   await page.unrouteAll({behavior:'wait'});
   await expect(page.locator('#delete-categories-dialog')).toHaveCount(0);
+  await expect(search).toHaveValue('');
   await tab.locator('.definitive-access button.primary').click();
   await expect(tab.locator('body')).not.toHaveClass(/definitive-locked/);
   assert.deepEqual(await runtime.control('ORACLE','oracle'),concurrent);
@@ -740,4 +757,134 @@ test('Ambiguous write: a refused copy of a committed save is reported as uncerta
    await page.unroute('**/api/state?**');assert.deepEqual(observed.errors,[]);
   }finally{await v.close();}
  }
+});
+
+test('Filtered category actions preserve original identities and consent in a protected profile',async()=>{
+ const v=await visit(browser,{scenario:'protected'}),{page,runtime,observed}=v;
+ const oracle=()=>runtime.control('ORACLE','oracle');
+ const keys=['products','groups','transactions','planned','matches','rules','models','batches'];
+ const categoryRows=rows=>rows.map(({id,name})=>({id,name})).sort((left,right)=>left.id.localeCompare(right.id));
+ const requestSave=()=>page.waitForRequest(request=>new URL(request.url()).pathname==='/api/settings/save');
+ const search=page.locator('#category-search');
+ const categoryButton=name=>page.locator('#settings-categories').getByRole('button',{name,exact:true});
+ const editor=page.locator('#badge-dialog');
+ const nameField=page.locator('#badge-name');
+ try{
+  await page.locator('[name=unlock]').fill(PASSWORD);
+  await page.locator('.definitive-access button.primary').click();
+  await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
+  const initial=await oracle();
+  const response=await api(page,observed.credentials,'/api/settings/save',{
+   expected_revision:initial.revision,
+   categories:[...categoryRows(initial.categories),{id:null,name:'Zeta proof'}],
+   rules:[{pattern:'Keep independent rule',category_id:initial.categories[0].id}]
+  });
+  assert.equal(response.status,200);
+  await page.evaluate(async()=>{await (await import('/state.js')).refresh();});
+  await page.locator('[data-view=settings]').click();
+  const before=await oracle(),original=before.categories.find(row=>row.name==='Zeta proof');
+  const protectedState=(await api(page,observed.credentials,'/api/state?year=2026')).body.state;
+  assert.equal(protectedState.profile.protected,true);
+  await search.fill('ZeTa');
+  const originalButton=categoryButton(original.name);
+  await expect(originalButton).toHaveAttribute('data-badge-index','2');
+  await expect(page.locator('#settings-categories .settings-badge:not([hidden])')).toHaveCount(1);
+
+  await originalButton.click();
+  await expect(nameField).toHaveValue(original.name);
+  await nameField.fill('Discard this draft');
+  await editor.press('Escape');
+  await expect(originalButton).toBeFocused();
+  assert.deepEqual(await oracle(),before);
+
+  let expected=categoryRows(before.categories);
+  for(const [oldName,newName,focus] of [
+   ['Zeta proof','Zeta renamed',categoryButton('Zeta renamed')],
+   ['Zeta renamed','Renamed proof',search]
+  ]){
+   await categoryButton(oldName).click();
+   await expect(nameField).toHaveValue(oldName);
+   const previous=await oracle();
+   const sent=requestSave();
+   await nameField.fill(newName);
+   await page.locator('#save-badge').click();
+   await expect(editor).not.toBeVisible();
+   await expect(focus).toBeFocused();
+   expected=expected.map(row=>row.id===original.id?{...row,name:newName}:row);
+   const payload=(await sent).postDataJSON();
+   assert.equal(payload.expected_revision,previous.revision);
+   assert.deepEqual(categoryRows(payload.categories),expected);
+   const saved=await oracle();
+   assert.equal(saved.revision,previous.revision+1);
+   assert.deepEqual(categoryRows(saved.categories),expected);
+   await expect(search).toHaveValue('ZeTa');
+  }
+
+  await expect(page.locator('#category-search-status')).toHaveText('Nessuna categoria trovata');
+  const previous=await oracle();
+  await page.locator('[data-add-badge=categories]').click();
+  await nameField.fill('Zeta new');
+  const createdRequest=requestSave();
+  await page.locator('#save-badge').click();
+  await expect(categoryButton('Zeta new')).toBeFocused();
+  const created=(await createdRequest).postDataJSON();
+  assert.equal(created.expected_revision,previous.revision);
+  assert.deepEqual(created.categories.filter(row=>row.id===null),[{id:null,name:'Zeta new'}]);
+  assert.deepEqual(categoryRows(created.categories.filter(row=>row.id!==null)),expected);
+  const afterCreate=await oracle();
+  assert.equal(afterCreate.revision,previous.revision+1);
+  assert.deepEqual(afterCreate.categories.filter(row=>row.name==='Zeta new').map(row=>row.name),['Zeta new']);
+  assert.deepEqual(categoryRows(afterCreate.categories.filter(row=>row.name!=='Zeta new')),expected);
+  await expect(search).toHaveValue('ZeTa');
+
+  await search.fill('zeta new');
+  const remove=page.locator('#settings-categories .settings-badge:not([hidden]) [data-remove-badge]');
+  await expect(remove).toHaveAttribute('data-badge-index','3');
+  const deletion=page.locator('dialog[open]');
+  await remove.click();
+  await expect(deletion).toContainText('Zeta new');
+  await expect(deletion.locator('[name=consent]')).not.toBeChecked();
+  await expect(deletion.locator('.primary')).toBeDisabled();
+  await deletion.press('Escape');
+  await expect(remove).toBeFocused();
+  assert.deepEqual(await oracle(),afterCreate);
+
+  await remove.click();
+  await deletion.locator('[name=consent]').check();
+  const deletedRequest=requestSave();
+  await deletion.locator('.primary').click();
+  await expect(deletion).toHaveCount(0);
+  await expect(search).toBeFocused();
+  const deleted=(await deletedRequest).postDataJSON();
+  assert.equal(deleted.expected_revision,afterCreate.revision);
+  assert.deepEqual(categoryRows(deleted.categories),expected);
+  const afterDelete=await oracle();
+  assert.equal(afterDelete.revision,afterCreate.revision+1);
+  assert.deepEqual(categoryRows(afterDelete.categories),expected);
+  for(const key of keys)assert.deepEqual(afterDelete[key],before[key],key);
+  assert.equal(afterDelete.integrity,'ok');
+  assert.deepEqual(afterDelete.foreign_keys,[]);
+
+  // The pending editor and original revision survive a competing write and the refusal.
+  await search.fill('renamed proof');
+  await categoryButton('Renamed proof').click();
+  await nameField.fill('Unsaved stale category text');
+  const competing=await api(page,observed.credentials,'/api/settings/save',{
+   expected_revision:afterDelete.revision,categories:[...expected,{id:null,name:'Another saved category'}]
+  });
+  assert.equal(competing.status,200);
+  const afterCompeting=await oracle();
+  observed.expectHttpFailure('/api/settings/preview',409);
+  await page.locator('#save-badge').click();
+  await expect(page.locator('#badge-error')).toBeVisible();
+  await expect(nameField).toHaveValue('Unsaved stale category text');
+  await expect(search).toHaveValue('renamed proof');
+  assert.deepEqual(await oracle(),afterCompeting);
+  await editor.locator('[data-reload-settings]').click();
+  await expect(editor).not.toBeVisible();
+  await expect(search).toHaveValue('renamed proof');
+  await expect(categoryButton('Renamed proof')).toBeVisible();
+  assert.deepEqual(await oracle(),afterCompeting);
+  await assertClean(page,observed);
+ }finally{await v.close();}
 });

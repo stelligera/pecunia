@@ -118,6 +118,15 @@
   "categories.editor.intro": "Dai un nome alla categoria per ritrovarla quando classifichi un movimento.",
   "categories.editor.new_title": "Nuova categoria",
   "categories.editor.rename_title": "Rinomina categoria",
+  "categories.list.empty": "Non ci sono ancora categorie.",
+  "categories.search.clear": "Azzera ricerca categorie",
+  "categories.search.delete_scope": "Elimina categorie riguarda tutte le categorie, anche quelle nascoste dal filtro.",
+  "categories.search.label": "Cerca categoria",
+  "categories.search.no_results": "Nessuna categoria trovata",
+  "categories.search.results": {
+    "one": "{count} categoria trovata",
+    "other": "{count} categorie trovate"
+  },
   "categories.title": "Categorie",
   "categories.uncategorised": "Da classificare",
   "common.actions.add": "Aggiungi",

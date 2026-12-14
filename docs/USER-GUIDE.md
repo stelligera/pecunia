@@ -62,7 +62,9 @@ meanwhile, Pecunia asks you to reload instead of overwriting.
 ## Categories and rules
 
 - **Categories** classify income and expenses. Deleting a category leaves its transactions "uncategorised"; it does
-  not delete them.
+  not delete them. In **Settings > Categories**, type part of a name in **Search categories**. The search
+  ignores case and accents. Clear the search to see all categories again. **Delete categories** always applies
+  to the whole catalogue and asks for confirmation.
 - **Description rules** suggest a category during imports when a transaction's description contains a given text.
   The comparison ignores upper and lower case and accents. The first matching rule in the list wins; reorder rules
   with their handle. Rules never change transactions that are already saved.

@@ -161,6 +161,12 @@ test('Broadcast recovery and a copied tab remain coordinated across a real profi
   assert.equal(await tab.evaluate(()=>location.hash),'#transactions');
   await v.page.reload();await expect(v.page.locator('body')).not.toHaveClass(/definitive-locked/);
   await v.page.locator('[data-view=settings]').click();
+  await tab.locator('[data-view=settings]').click();
+  const search=v.page.locator('#category-search'),remoteSearch=tab.locator('#category-search');
+  await search.fill('First tab synthetic query');
+  await remoteSearch.fill('Second tab synthetic query');
+  await expect(search).toHaveValue('First tab synthetic query');
+  assert.equal(await v.page.evaluate(()=>JSON.stringify(sessionStorage).includes('synthetic query')||JSON.stringify(localStorage).includes('synthetic query')||location.href.includes('synthetic%20query')),false);
   await v.page.getByRole('button',{name:'Nuovo profilo',exact:true}).click();
   const dialog=v.page.locator('.definitive-onboarding-dialog');
   await dialog.locator('[name=name]').fill('Synthetic Next');await dialog.locator('button.primary').click();
@@ -175,6 +181,11 @@ test('Broadcast recovery and a copied tab remain coordinated across a real profi
   assert.equal(next.profile!==saved.profile&&next.profile===current,true);
   await expect(tab.locator('.definitive-access')).toBeVisible();assert.equal(await record(tab),null);
   await expect(tab.locator('#metrics')).toBeEmpty();
+  await expect(remoteSearch).toHaveValue('');
+  await expect(tab.locator('#category-search-status')).toBeEmpty();
+  await v.page.locator('[data-view=settings]').click();
+  await expect(search).toHaveValue('');
+  await expect(v.page.locator('#category-search-status')).toHaveText('Non ci sono ancora categorie.');
   observed.expectHttpFailure('/api/state',409);
   assert.equal((await api(tab,{instance:saved.instance,session:saved.session},'/api/state?year=2026')).status,409);
  }finally{await tab?.close();await v.close();}

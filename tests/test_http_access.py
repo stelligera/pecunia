@@ -636,6 +636,7 @@ class HttpAccessTests(unittest.TestCase):
         attributed = {name + '.svg' for name in re.findall(r'^\| ([a-z0-9-]+) \| icons/', notices, re.M)}
         self.assertEqual(attributed, assets - {'favicon.svg', 'logo-light.svg', 'logo-dark.svg', 'eu-flag.svg'})
         expected = {
+            "search-line.svg":"e36fd9d602a25425c6c2288005ef5a413eec710f9718bd01dbfd81cb4d6b5c19",
             "bank-line.svg":"c364343ceb9e8a497c00f917eff89c50d205a167bd425b5aa3ce005b841866ea",
             "cash-line.svg":"9969f972d291e211a48a9d4096c10ab67adddf39d8b31ce7dce8d045776473d9",
             "list-view.svg":"819f78d394601fa5b060fe541d05d02e66d73cb8a6f878b4397d453230a2cf33",

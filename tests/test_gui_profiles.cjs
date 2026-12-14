@@ -664,6 +664,9 @@ test('WCAG-02: native warning timer, narrow themes and Lock now preserve the dea
       await page.clock.install({time:new Date(INSTANT)});await page.clock.setSystemTime(new Date(INSTANT));
     }}),{page,runtime,observed}=result;
     try{
+      await page.locator('[data-view=settings]').click();
+      const search=page.locator('#category-search');
+      await search.fill('Private synthetic search before lock');
       const activities=observed.calls.filter(c=>c.path==='/api/session/activity').length;
       await runtime.control('SESSION_ELAPSED 838','elapsed');await page.clock.fastForward(838000);
       await expect(page.locator('#session-lock-warning')).toHaveCount(0);
@@ -683,6 +686,8 @@ test('WCAG-02: native warning timer, narrow themes and Lock now preserve the dea
       await expect.poll(async()=>(await runtime.control('SESSION_STATUS','session_status')).active).toBe(false);
       assert.equal(observed.calls.filter(c=>c.path==='/api/session/activity').length,activities,'Timer, focus and lock never renew');
       assert.equal(observed.calls.filter(c=>c.path==='/api/session/close').length,1);
+      await expect(search).toHaveValue('');
+      await expect(page.locator('#category-search-status')).toBeEmpty();
       await assertClean(page,observed);
     }finally{await result.close();}
   }

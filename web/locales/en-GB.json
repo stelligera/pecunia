@@ -118,6 +118,15 @@
   "categories.editor.intro": "Name the category so you can find it when classifying a transaction.",
   "categories.editor.new_title": "New category",
   "categories.editor.rename_title": "Rename category",
+  "categories.list.empty": "There are no categories yet.",
+  "categories.search.clear": "Clear category search",
+  "categories.search.delete_scope": "Delete categories affects all categories, including those hidden by the filter.",
+  "categories.search.label": "Search categories",
+  "categories.search.no_results": "No categories found",
+  "categories.search.results": {
+    "one": "{count} category found",
+    "other": "{count} categories found"
+  },
   "categories.title": "Categories",
   "categories.uncategorised": "Uncategorised",
   "common.actions.add": "Add",

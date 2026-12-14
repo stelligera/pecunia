@@ -91,6 +91,7 @@ STATIC_FILES = {
         "file-excel-2-line.svg",
         "file-list-3-line.svg",
         "file-search-line.svg",
+        "search-line.svg",
         "folder-open-line.svg",
         "hand-coin-line.svg",
         "history-line.svg",

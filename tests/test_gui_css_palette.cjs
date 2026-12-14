@@ -49,6 +49,12 @@ test('CSS palette: native text, semantic states, controls and essential chart co
    await page.evaluate(async theme=>(await import('/theme.js')).Theme.set(theme),theme);await page.evaluate(()=>document.fonts.ready);
    const pairs=await page.evaluate(colorChecks);assert.deepEqual(pairs.filter(pair=>pair.ratio<pair.minimum),[],JSON.stringify(pairs.filter(pair=>pair.ratio<pair.minimum)));results[theme]=pairs;
    for(const route of ['dashboard','transactions','import','settings']){await page.locator('[data-view='+route+']').click();await page.evaluate(async()=>{for(const animation of document.getAnimations()){if(!Number.isFinite(animation.effect?.getComputedTiming().iterations))continue;try{await animation.finished;}catch(error){if(error.name!=='AbortError')throw error;}}});assert.deepEqual(await page.evaluate(visibleTextChecks),[],theme+'/'+route);}
+   const search=page.locator('#category-search');
+   await search.fill('No synthetic category matches');
+   await expect(page.locator('#category-search-status')).toBeVisible();
+   await expect(page.locator('#category-search-delete-scope')).toHaveClass('sr-only');
+   assert.deepEqual(await page.evaluate(visibleTextChecks),[],theme+'/category-search');
+   await page.locator('#clear-category-search').click();
    await page.locator('.sidebar-bottom').screenshot({path:path.join(out,'footer-'+theme+'.png')});
   }
   await page.locator('[data-view=transactions]').click();await page.keyboard.press('Tab');await page.locator('#new-movement').focus();await expect(page.locator('#new-movement')).toBeFocused();

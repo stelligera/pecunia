@@ -827,6 +827,18 @@
             <p data-i18n="categories.description">Organizza i movimenti come preferisci. Fai clic su una categoria per rinominarla.</p>
           </div>
           <div class="badge-panel-actions">
+            <div class="category-search password-control">
+              <label for="category-search" class="sr-only" data-i18n="categories.search.label">Cerca categoria</label>
+                <input id="category-search" type="search" autocomplete="off" aria-controls="settings-categories" placeholder="Cerca categoria" data-i18n-placeholder="categories.search.label">
+                <svg id="category-search-icon" class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="/assets/search-line.svg"></use></svg>
+                <button type="button" id="clear-category-search" class="icon-button secondary" hidden=""
+                  aria-label="Azzera ricerca categorie" data-i18n-aria-label="categories.search.clear"
+                  title="Azzera ricerca categorie" data-i18n-title="categories.search.clear">
+                  <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                    <use href="/assets/close-line.svg"></use>
+                  </svg>
+                </button>
+            </div>
             <input type="hidden" id="categories-order" value="manual">
             <button type="button" class="secondary small button-with-icon" data-add-badge="categories">
               <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -842,6 +854,8 @@
             </button>
           </div>
         </div>
+        <p id="category-search-delete-scope" class="sr-only" data-i18n="categories.search.delete_scope" hidden="">Elimina categorie riguarda tutte le categorie, anche quelle nascoste dal filtro.</p>
+        <p id="category-search-status" class="badges-empty sr-only" role="status"></p>
         <div id="settings-categories" class="settings-badges" role="list" aria-labelledby="categories-heading"></div>
       </article>
       <article id="settings-rules-panel" class="panel settings-panel">
