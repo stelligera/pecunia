@@ -1008,6 +1008,7 @@
   "transactions.editor.edit_title": "Modifica movimento",
   "transactions.editor.intro": "Indica tipo, data, importo e prodotto del movimento.",
   "transactions.editor.new_title": "Nuovo movimento",
+  "transactions.editor.product_required": "Crea un prodotto nelle Impostazioni prima di registrare un movimento.",
   "transactions.editor.refund": "Rimborso di una spesa",
   "transactions.editor.restart_required": "Riavvia Pecunia per usare il nuovo inserimento degli importi.",
   "transactions.editor.save": "Salva movimento",

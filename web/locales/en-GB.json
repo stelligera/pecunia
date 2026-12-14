@@ -1008,6 +1008,7 @@
   "transactions.editor.edit_title": "Edit transaction",
   "transactions.editor.intro": "Choose the type, date, amount and product for this transaction.",
   "transactions.editor.new_title": "New transaction",
+  "transactions.editor.product_required": "Create a product in Settings before recording a transaction.",
   "transactions.editor.refund": "Refund of an expense",
   "transactions.editor.restart_required": "Restart Pecunia to use the new amount entry form.",
   "transactions.editor.save": "Save transaction",

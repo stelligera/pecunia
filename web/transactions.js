@@ -200,9 +200,12 @@ function renderTransactions(options={
   renderBulkControls();
 }
 function openEdit(id){
+  const r=state.rows.find(r=>r.id===id);
+  // Every new actual movement opens here, from Movements or the Dashboard. A movement always belongs to a product,
+  // so without one the editor stays closed; hiding the Dashboard actions alone is not the guard.
+  if(!r&&!productsForConfig().length)throw localError(undefined,"transactions.editor.product_required");
   const sequence=++editSequence;
   editRevision=state.data_revision;
-  const r=state.rows.find(r=>r.id===id);
   I18n.applyResolvedText($("edit-title"),r?I18n.present("transactions.editor.edit_title"):I18n.present("transactions.editor.new_title"));
   $("edit-id").value=r?.id||"";
   $("edit-date").type="date";
@@ -498,7 +501,10 @@ function bindTransactionsEvents(){
       reuse:true
     });
   });
-  $("new-movement").addEventListener("click",()=>openEdit());
+  // The Movements and Dashboard actions open the same editor with the same defaults and save path.
+  for(const id of ["new-movement","dashboard-new-movement"]){
+    $(id).addEventListener("click",()=>guarded(()=>openEdit()));
+  }
   $("close-edit").addEventListener("click",()=>$("edit-dialog").close());
   $("edit-form").addEventListener("submit",saveEdit);
   $("delete-movement").addEventListener("click",()=>guarded(()=>openDeletion([$("edit-id").value])));

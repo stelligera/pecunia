@@ -410,12 +410,14 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
           await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
         }
         const intro=page.locator('#dashboard-empty'),headerImport=page.locator('#view-dashboard .page-header [data-go=import]');
+        const headerNew=page.locator('#dashboard-new-movement');
         if(scenario==='empty'){
           await expect(intro).toBeVisible();await expect(intro.locator('h2')).toHaveText(c['dashboard.intro.products_title']);
           await expect(intro.locator('p')).toHaveText(c['dashboard.intro.products_description']);
-          await expect(headerImport).toBeHidden();await expect(intro.locator('button use')).toHaveAttribute('href','/assets/add-circle-line.svg');
+          await expect(headerImport).toBeHidden();await expect(headerNew).toBeHidden();await expect(intro.locator('button use')).toHaveAttribute('href','/assets/add-circle-line.svg');
         }else{
-          await expect(headerImport).toBeVisible();
+          await expect(headerImport).toBeVisible();await expect(headerNew).toBeVisible();
+          await expect(headerNew).toHaveText(c['transactions.editor.new_title']);
           if(scenario==='no-movements'){
             await expect(intro).toBeVisible();await expect(intro.locator('h2')).toHaveText(c['dashboard.intro.transactions_title']);
             await expect(intro.locator('p > span')).toHaveText([c['dashboard.intro.transactions_description'],c['dashboard.intro.edit_after_import']]);
@@ -436,12 +438,21 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
         await overflow(page);await page.locator('#dashboard-charts').screenshot({path:path.join(shots,language+'-'+scenario+'-charts.png')});
         await page.screenshot({path:path.join(shots,language+'-'+scenario+'-dashboard.png')});
         if(scenario==='empty'){
+          // Without a product the shared entry path opens no editor, also from Movements, where the action stays.
+          await page.locator('[data-view=transactions]').click();await page.locator('#new-movement').click();
+          await expect(page.locator('#global-error')).toHaveText(c['transactions.editor.product_required']);
+          await expect(page.locator('#edit-dialog')).toBeHidden();
+          await page.locator('[data-view=dashboard]').click();
           await intro.getByRole('button',{name:c['dashboard.intro.create_product'],exact:true}).click();
           await expect(page.locator('#view-settings')).toBeVisible();
           assert.equal(await page.locator('#settings-products-panel').evaluate(e=>e.contains(document.activeElement)),true);
           const box=await page.locator('#settings-products-panel').boundingBox();assert.ok(box.y>=-1&&box.y<100,'Products section reached directly '+JSON.stringify(box));
         }
         if(scenario==='no-movements'){
+          // A product without movements is enough for the first manual movement.
+          await headerNew.click();await expect(page.locator('#edit-dialog')).toBeVisible();
+          await expect(page.locator('#edit-account')).not.toHaveValue('');
+          await page.keyboard.press('Escape');await expect(page.locator('#edit-dialog')).toBeHidden();await expect(headerNew).toBeFocused();
           await intro.locator('button').click();await expect(page.locator('#view-import')).toBeVisible();
         }
         await assertClean(page,v.observed);
@@ -644,6 +655,10 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
    await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
    await page.locator('[data-view=settings]').click();
    await create('Last goal product');
+   await page.locator('[data-view=dashboard]').click();
+   await expect(page.locator('#dashboard-new-movement')).toBeVisible();
+   await expect(page.locator('#view-dashboard .page-header [data-go=import]')).toBeVisible();
+   await page.locator('[data-view=settings]').click();
    const before=await snapshot(),id=products(before)[0].id;
    await remove();
    const consent=page.locator('dialog[open]').last();
@@ -659,15 +674,20 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
    await confirmation.locator('button.primary').click();
    await expect(page.locator('#settings-products-panel .product-card')).toHaveCount(0);
    assert.equal((await snapshot()).revision,before.revision+1);
+   await page.locator('[data-view=dashboard]').click();
+   await expect(page.locator('#dashboard-new-movement')).toBeHidden();
+   await expect(page.locator('#view-dashboard .page-header [data-go=import]')).toBeHidden();
    await page.reload();
    await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
    await page.locator('[data-view=dashboard]').click();
    await expect(page.locator('#dashboard-empty')).toBeVisible();
    await expect(page.locator('#dashboard-empty h2')).toHaveText(c['dashboard.intro.products_title']);
    await expect(page.locator('#view-dashboard .page-header [data-go=import]')).toBeHidden();
+   await expect(page.locator('#dashboard-new-movement')).toBeHidden();
    await page.screenshot({path:path.join(shots,language+'-empty-dashboard.png'),fullPage:true});
    for(const view of ['transactions','import','settings']){await page.locator('[data-view='+view+']').click();await expect(page.locator('#global-error')).toBeHidden();}
    await create('Replacement');const state=await snapshot(),replacement=products(state)[0].id;assert.notEqual(replacement,id);
+   await page.locator('[data-view=dashboard]').click();await expect(page.locator('#dashboard-new-movement')).toBeVisible();
    // Two actual movements sum to zero. A zero balance never makes the product unused.
    for(const amount of [100,-100]){
     const s=await snapshot(),result=await api(page,observed.credentials,'/api/transactions/save',{expected_revision:s.revision,transaction_id:null,product_id:replacement,kind:amount>0?'income':'expense',amount_minor:amount,date:'2026-11-25',description:'Synthetic zero net'});

@@ -71,7 +71,9 @@ meanwhile, Pecunia asks you to reload instead of overwriting.
 
 Open **Transactions** to see, filter and change your transactions.
 
-- **New transaction** records an **Expense**, an **Income** or an **Internal transfer** between two products.
+- **New transaction** records an **Expense**, an **Income** or an **Internal transfer** between two products. The
+  same button on the **Dashboard**, beside **Import transactions**, opens the same form. Both need at least one
+  product: without one, the Dashboard hides them and points to creating a product first.
 - Amounts are written in your interface language's format, for example `1.234,56` in Italian or `1,234.56` in
   English. A different format is refused rather than guessed.
 - A **tax deduction** can be noted on an expense. It is for your information and does not reduce the expense.

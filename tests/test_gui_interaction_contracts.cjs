@@ -623,3 +623,102 @@ test('One accessible dialog, semantic tables, Tab and Escape with reduced motion
   results.narrow_steps={one_accessible_dialog:true,tables:true,keyboard:true,reduced_motion:true,width:320};
  }finally{await page.close();}
 });
+
+const catalogue=language=>JSON.parse(require('node:fs').readFileSync('web/locales/'+language+'.json','utf8'));
+// Waits for the engine refresh caused by a Dashboard filter, so assertions read the new state.
+async function refreshed(page,action){
+ const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/state'&&r.request().method()==='GET');
+ await action();await response;
+ await page.waitForFunction(()=>!document.querySelector('[aria-busy="true"]'));
+}
+
+for(const [language,scheme] of [['it-IT','light'],['en-GB','dark']]){
+ test('Dashboard and Movements primary actions share one style, and the header stays inside the window '+language,async()=>{
+  const page=await open('plain',{lang:language,scheme}),c=catalogue(language);try{
+   const style=selector=>page.locator(selector).evaluate(e=>{const s=getComputedStyle(e),icon=e.querySelector('.ui-icon')?.getBoundingClientRect();
+    return {font:s.fontSize,weight:s.fontWeight,line:s.lineHeight,padding:s.padding,min:s.minHeight,radius:s.borderRadius,bg:s.backgroundColor,color:s.color,gap:s.gap,icon:icon&&[icon.width,icon.height]};});
+   const dashboardImport=page.locator('#view-dashboard .page-header [data-go=import]'),dashboardNew=page.locator('#dashboard-new-movement');
+   await expect(dashboardNew).toHaveText(c['transactions.editor.new_title']);
+   assert.deepEqual(await page.locator('#view-dashboard .header-actions > button').evaluateAll(b=>b.map(e=>e.id||e.dataset.go)),['import','dashboard-new-movement'],'Import first, then New movement');
+   const shared=await style('#dashboard-new-movement');
+   assert.deepEqual(await style('#view-dashboard .page-header [data-go=import]'),shared);
+   await view(page,'transactions');
+   assert.deepEqual(await style('#new-movement'),shared,'Same primary style on both pages');
+   await expect(page.locator('#view-transactions table thead th:visible').nth(1)).toHaveText(c['common.fields.description']);
+   await view(page,'dashboard');
+   const heights=[];
+   for(const width of [1600,1440,1280,1160,1150,1024,800,601,600,390,320]){
+    await page.setViewportSize({width,height:900});
+    const state=await page.evaluate(()=>{const header=document.querySelector('#view-dashboard>.page-header'),box=e=>e.getBoundingClientRect();
+     const buttons=[...header.querySelectorAll('.header-actions>button')].map(box);
+     return {overflow:document.documentElement.scrollWidth>innerWidth,inside:buttons.every(b=>b.left>=box(header).left-1&&b.right<=box(header).right+1),
+      clipped:[...header.querySelectorAll('.header-actions>button')].some(e=>e.scrollWidth>e.clientWidth+1),heights:buttons.map(b=>Math.round(b.height))};});
+    heights.push({width,...state});
+    assert.equal(state.overflow,false,'No horizontal overflow at '+width);assert.equal(state.inside,true,'Actions stay in the header at '+width);assert.equal(state.clipped,false);
+    assert.equal(new Set(state.heights).size,1,'Equal action heights at '+width);
+   }
+   results['primaryActions_'+language]={shared,heights};
+  }finally{await page.close();}
+ });
+
+ test('Forecast date is an information badge, and the fiscal deduction summary keeps its context on one line '+language,async()=>{
+  const page=await open('plain',{lang:language,scheme}),c=catalogue(language);try{
+   const summary=page.locator('#deduction-summary'),context=summary.locator('.deduction-summary-context');
+   // Distinct line boxes of the text, independent of the computed line height (which may be `normal`).
+   const contextLines=()=>context.evaluate(e=>{const range=document.createRange();range.selectNodeContents(e);return new Set([...range.getClientRects()].filter(r=>r.width).map(r=>Math.round(r.bottom))).size;});
+   await expect(summary).toBeVisible();
+   await expect(summary.locator('div > strong')).toHaveText(c['dashboard.deductions.title']);
+   for(const width of [1440,800,390,320]){
+    await page.setViewportSize({width,height:900});
+    assert.equal(await contextLines(),1,'Context on one line at '+width);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   }
+   await page.setViewportSize({width:1440,height:900});
+   const groups=await page.locator('#dashboard-group option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean));
+   await refreshed(page,()=>page.selectOption('#dashboard-group',groups[0]));
+   await expect(context).toHaveText(c['dashboard.deductions.scope']);
+   await expect(summary.locator('div > strong')).toHaveText(c['dashboard.deductions.title']);
+   await expect(summary.locator('button')).toBeHidden();
+   await refreshed(page,()=>page.selectOption('#dashboard-group',''));
+   await expect(summary.locator('button')).toBeVisible();
+   const note=page.locator('#forecast-note');
+   await expect(note).toBeHidden();
+   await refreshed(page,()=>page.locator('#include-planned').check());
+   await expect(note).toBeVisible();
+   await expect(note).toHaveClass(/\bstatus-badge\b/);await expect(note).toHaveAttribute('data-status','info');await expect(note).toHaveAttribute('aria-live','polite');
+   const badge=await note.evaluate(e=>{const s=getComputedStyle(e),rgb=v=>v.match(/[\d.]+/g).slice(0,3).map(Number),lum=v=>rgb(v).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+    const a=lum(s.color),b=lum(s.backgroundColor),reference=document.createElement('span');reference.className='status-badge';reference.dataset.status='info';e.parentElement.append(reference);
+    const r=getComputedStyle(reference),same=[r.color,r.backgroundColor,r.borderRadius,r.fontSize].join()===[s.color,s.backgroundColor,s.borderRadius,s.fontSize].join();reference.remove();
+    return {ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),same};});
+   assert.equal(badge.same,true,'Shared information badge style');assert.ok(badge.ratio>=4.5,'Badge text contrast '+badge.ratio);
+   await refreshed(page,()=>page.locator('#include-planned').uncheck());
+   await expect(note).toBeHidden();
+  }finally{await page.close();}
+ });
+
+ test('Movement source uses the shared chevron and the date field keeps its whole border '+language,async()=>{
+  const page=await open('plain',{lang:language,scheme}),c=catalogue(language);try{
+   await view(page,'transactions');
+   const row=page.locator('#transactions-body tr').filter({hasText:'Synthetic Expense'}).first();
+   await row.locator('[data-edit]').click();await expect(page.locator('#edit-dialog')).toBeVisible();
+   const details=page.locator('#edit-provenance'),summary=details.locator('summary');
+   await expect(summary).toHaveText(c['transactions.source.title']);
+   const marker=await summary.evaluate(e=>({marker:getComputedStyle(e,'::marker').content,icon:e.querySelector('.ui-icon use')?.getAttribute('href'),hidden:e.querySelector('.ui-icon')?.getAttribute('aria-hidden')}));
+   assert.deepEqual(marker,{marker:'""',icon:'/assets/arrow-right-s-line.svg',hidden:'true'});
+   const rotation=()=>summary.locator('.ui-icon').evaluate(e=>getComputedStyle(e).transform);
+   const closed=await rotation();
+   await summary.focus();await page.keyboard.press('Enter');
+   await expect(details).toHaveJSProperty('open',true);
+   assert.notEqual(await rotation(),closed,'Chevron turns when open');
+   await page.keyboard.press('Enter');await expect(details).toHaveJSProperty('open',false);
+   await page.keyboard.press('Escape');await expect(page.locator('#edit-dialog')).toBeHidden();
+   await page.locator('#new-movement').click();await expect(page.locator('#edit-dialog')).toBeVisible();
+   // The calendar button sits inside the field without painting over its bottom border.
+   const date=await page.locator('#open-edit-date').evaluate(e=>{const field=document.getElementById('edit-date'),f=field.getBoundingClientRect(),b=e.getBoundingClientRect(),border=parseFloat(getComputedStyle(field).borderBottomWidth);
+    return {background:getComputedStyle(e).backgroundColor,gap:f.bottom-border-b.bottom,top:b.top-f.top-border};});
+   assert.equal(date.background,'rgba(0, 0, 0, 0)','Transparent calendar button');
+   assert.ok(date.gap>=0,'Button above the bottom border: '+date.gap);assert.ok(date.top>=0);
+   await page.keyboard.press('Escape');
+  }finally{await page.close();}
+ });
+}

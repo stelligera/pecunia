@@ -896,6 +896,79 @@ test('Concurrent revisions, civil-day previews, duplicate submit, lost reply and
  }finally{await context.close();await instance.stop();}
 });
 
+test('Dashboard and Movements New movement open one actual editor, write once each and keep the context',{timeout:120000},async()=>{
+ const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ const dashboardNew=page.locator('#dashboard-new-movement'),movementsNew=page.locator('#new-movement'),editor=page.locator('#edit-dialog');
+ const editorState=()=>page.evaluate(()=>{const value=id=>document.getElementById(id).value;
+  return {title:document.getElementById('edit-title').textContent,id:value('edit-id'),kind:value('edit-kind'),date:value('edit-date'),amount:value('edit-amount'),
+   account:value('edit-account'),category:value('edit-category'),description:value('edit-description'),note:value('edit-note'),
+   deletable:!document.getElementById('delete-movement').hidden,provenance:!document.getElementById('edit-provenance').hidden,
+   deduction:document.getElementById('edit-deduction-enabled').checked};});
+ const writes=()=>observed.calls.filter(([method,path])=>method==='POST'&&path==='/api/transactions/save').length;
+ async function fill({kind,amount,description}){
+  await page.locator('#edit-kind').selectOption(kind);await page.locator('#edit-date').fill('2026-11-27');
+  await page.locator('#edit-account').selectOption({label:'Synthetic Account'});await page.locator('#edit-amount').fill(amount);
+  await page.locator('#edit-description').fill(description);await page.locator('#edit-category').selectOption({label:'Synthetic Category'});
+ }
+ try{
+  await visit(page,instance.url);
+  await open(page,'Synthetic-Accounting-Pass1!');
+  await ready(page,'Synthetic USD');
+  // A Movements filter chosen earlier must survive a save made from the Dashboard.
+  await transactions(page,'Entry point');
+  await page.locator('[data-view=dashboard]').click();
+  const initial=await oracle(instance),rows=Number(await page.locator('#nav-count').textContent());
+  // Escape, Cancel, the close button and repeated keyboard opens never write; focus returns to the invoker.
+  await dashboardNew.click();await expect(editor).toBeVisible();
+  const fromDashboard=await editorState();
+  await page.keyboard.press('Escape');await expect(editor).toBeHidden();await expect(dashboardNew).toBeFocused();
+  await dashboardNew.click();await page.locator('#edit-form [data-cancel-via]').click();await expect(editor).toBeHidden();await expect(dashboardNew).toBeFocused();
+  for(let open=0;open<3;open++){await dashboardNew.press('Enter');await expect(editor).toBeVisible();await page.locator('#close-edit').click();await expect(editor).toBeHidden();await expect(dashboardNew).toBeFocused();}
+  await page.locator('[data-view=transactions]').click();
+  await movementsNew.click();await expect(editor).toBeVisible();
+  assert.deepEqual(await editorState(),fromDashboard,'Both entry points open the same new-movement editor state');
+  await page.keyboard.press('Escape');await expect(editor).toBeHidden();await expect(movementsNew).toBeFocused();
+  assert.equal(fromDashboard.title,catalogIt['transactions.editor.new_title']);
+  assert.equal(fromDashboard.id,'');assert.equal(fromDashboard.deletable,false);assert.equal(fromDashboard.provenance,false);
+  assert.equal(writes(),0);assert.equal((await oracle(instance)).revision,initial.revision);
+  // One save from the Dashboard: one row, the Dashboard stays in view and is refreshed from the engine.
+  await page.locator('[data-view=dashboard]').click();
+  await dashboardNew.click();await fill({kind:'expense',amount:'12,34',description:'Entry point Dashboard'});
+  await saveMovement(page);
+  await expect(page.locator('#view-dashboard')).toBeVisible();await expect(dashboardNew).toBeFocused();
+  await expect(page.locator('#nav-count')).toHaveText(String(rows+1));
+  let db=await oracle(instance);
+  const account=db.products.find(product=>product.name==='Synthetic Account').id;
+  const added=db.transactions.filter(row=>!initial.transactions.some(old=>old.id===row.id));
+  assert.equal(db.revision,initial.revision+1);assert.equal(added.length,1);assert.equal(writes(),1);
+  assert.deepEqual([added[0].product_id,added[0].kind,added[0].amount_minor,added[0].date,added[0].description],[account,'expense',-1234,'2026-11-27','Entry point Dashboard']);
+  await page.locator('[data-view=transactions]').click();
+  await expect(page.locator('#filter-search')).toHaveValue('Entry point');
+  await expect(page.locator('#transactions-body tr')).toHaveCount(1);await expect(page.locator('#transactions-body')).toContainText('Entry point Dashboard');
+  // One save from Movements through the same editor.
+  await movementsNew.click();await fill({kind:'income',amount:'5,00',description:'Entry point Movements'});
+  await saveMovement(page);await expect(movementsNew).toBeFocused();
+  await expect(page.locator('#transactions-body tr')).toHaveCount(2);
+  const previous=db;db=await oracle(instance);
+  const second=db.transactions.filter(row=>!previous.transactions.some(old=>old.id===row.id));
+  assert.equal(db.revision,initial.revision+2);assert.equal(second.length,1);assert.equal(writes(),2);
+  assert.deepEqual([second[0].product_id,second[0].kind,second[0].amount_minor,second[0].date,second[0].description],[account,'income',500,'2026-11-27','Entry point Movements']);
+  assert.equal(db.planned.length,initial.planned.length,'No planned movement is created');
+  // A draft opened from the Dashboard is refused, not overwritten, after a competing write.
+  await page.locator('[data-view=dashboard]').click();
+  await dashboardNew.click();await fill({kind:'expense',amount:'1,00',description:'Entry point stale draft'});
+  const competing=await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:null,product_id:account,kind:'income',amount_minor:1,date:'2026-11-27',description:'Entry point competitor'});
+  assert.equal(competing.status,200);
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-error')).toBeVisible();await expect(editor).toBeVisible();
+  await expect(page.locator('#edit-description')).toHaveValue('Entry point stale draft');
+  db=await oracle(instance);
+  assert.equal(db.transactions.some(row=>row.description==='Entry point stale draft'),false);
+  await page.keyboard.press('Escape');await expect(editor).toBeHidden();
+  assert.deepEqual(observed.errors,[]);await secretsAbsent(page);
+ }finally{await context.close();await instance.stop();}
+});
+
 test('Two real simultaneous tabs open a sole plain profile once without invalidating each other',{timeout:60000},async()=>{
  const instance=await fixture(true),context=await italianContext(),first=await context.newPage(),second=await context.newPage(),a=watch(first),b=watch(second),responses=[];
  for(const page of [first,second])page.on('response',response=>{if(new URL(response.url()).pathname==='/api/public/open')responses.push(response.json());});

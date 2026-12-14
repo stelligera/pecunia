@@ -416,3 +416,68 @@ test('Product type badges return to intrinsic width',async()=>{
  results.finalBadges=samples;
  for(const s of samples)for(const badge of s.badges){assert.equal(badge.clipped,false);assert.equal(badge.fits,true);if(s.width<=600)assert.ok(badge.w<badge.parentW-2,'Badge must not stretch to full header width');}
 });
+
+test('Planned movement editor keeps a full-width Cancel when narrow, also below 320px, and Cancel never writes',async()=>{
+ const samples=[];
+ for(const lang of ['it-IT','en-GB']){
+  const p=await open('plain',{lang});try{
+   const oracle=await p.runtime.control('ORACLE','oracle');
+   for(const width of [1440,601,600,320,300,280]){
+    await p.setViewportSize({width,height:900});
+    const invoker=p.locator('#new-plan');
+    await invoker.click();await settled(p);
+    const footer=await p.locator('#planned-form > .dialog-footer').evaluate(f=>{
+     const box=e=>e.getBoundingClientRect(),cancel=f.querySelector('[data-cancel-via]'),save=f.querySelector('[type=submit]');
+     return {footer:box(f).width,cancel:box(cancel).width,save:box(save).width,cancelTop:box(cancel).top,saveTop:box(save).top,
+      first:f.firstElementChild===cancel,clipped:[cancel,save].some(e=>e.scrollWidth>e.clientWidth+1)};
+    });
+    samples.push({lang,width,footer});
+    const cancel=p.locator('#planned-form [data-cancel-via]');
+    await cancel.focus();await expect(cancel).toBeInViewport();
+    await p.keyboard.press('Enter');await settled(p);
+    await expect(p.locator('#planned-dialog')).toBeHidden();await expect(invoker).toBeFocused();
+   }
+   assert.deepEqual(await p.runtime.control('ORACLE','oracle'),oracle,'Cancel writes nothing');
+  }finally{await p.close();}
+ }
+ results.plannedFooter=samples;
+ for(const {width,footer} of samples){
+  assert.equal(footer.first,true,'Cancel keeps its place before Save');assert.equal(footer.clipped,false);
+  if(width<=600){
+   assert.ok(Math.abs(footer.cancel-footer.footer)<1,'Cancel fills the narrow footer at '+width);
+   assert.ok(Math.abs(footer.save-footer.footer)<1,'Save fills the narrow footer at '+width);
+   assert.ok(footer.cancelTop<footer.saveTop,'Stacked actions at '+width);
+  }else{
+   assert.ok(Math.abs(footer.cancelTop-footer.saveTop)<1,'Wide footer keeps one row at '+width);
+   assert.ok(footer.cancel<footer.footer/2,'Wide Cancel keeps its own width at '+width);
+  }
+ }
+});
+
+test('Copy movement amount is a compact secondary action and copies the exact amount',async()=>{
+ const samples=[];
+ for(const [lang,scheme] of [['it-IT','light'],['en-GB','dark']]){
+  const p=await open('plain',{lang,scheme});try{
+   await view(p,'transactions');
+   const size=selector=>p.locator(selector).evaluate(e=>{const s=getComputedStyle(e);return {font:s.fontSize,weight:s.fontWeight,padding:s.padding,min:s.minHeight,border:s.borderTopWidth,radius:s.borderRadius,bg:s.backgroundColor,color:s.color};});
+   const reference=await size('#previous-page');
+   await p.locator('#new-movement').click();await settled(p);
+   const copy=p.locator('#copy-deduction-amount');
+   assert.match(await copy.getAttribute('class'),/\bsecondary\b.*\bsmall\b/);
+   await expect(copy).toBeDisabled();
+   const amount=await p.evaluate(async()=>(await import('/ui.js')).formatAmountInput(123456));
+   await p.locator('#edit-amount').fill(amount);
+   await expect(copy).toBeDisabled();
+   await p.locator('#edit-deduction-enabled').check();await expect(copy).toBeEnabled();
+   await copy.click();
+   assert.equal(await p.locator('#edit-deduction-amount').inputValue(),amount);
+   const box=await copy.boundingBox(),own=await size('#copy-deduction-amount');
+   samples.push({lang,scheme,reference,own,height:box.height});
+   assert.deepEqual(own,reference,'Same shared secondary small style as other compact actions');
+   assert.ok(box.height>=24&&box.height<40,'Compact, still a sufficient target: '+box.height);
+   await p.locator('#edit-deduction-enabled').uncheck();await expect(copy).toBeDisabled();
+   await p.keyboard.press('Escape');await settled(p);
+  }finally{await p.close();}
+ }
+ results.copyDeduction=samples;
+});
