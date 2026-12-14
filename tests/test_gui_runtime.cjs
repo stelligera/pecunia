@@ -419,6 +419,108 @@ async function consent(page){
 }
 async function transactions(page,search=''){await page.locator('[data-view=transactions]').click();await page.locator('#filter-search').fill(search);await page.locator('#filter-search').press('Tab');}
 
+test('Transfer categories are not applicable; ordinary badges and unclassified filters keep native values',{timeout:120000},async()=>{
+ const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await open(page,'Synthetic-Accounting-Pass1!');await ready(page,'Synthetic USD');
+  await newMovement(page,{kind:'income',amount:'2,34',description:'Category <income> & classified'});await saveMovement(page);
+  await newMovement(page,{amount:'1,23',description:'Category <expense> & unclassified',category:catalogIt['categories.uncategorised']});await saveMovement(page);
+  const before=await oracle(instance),writes=()=>observed.calls.filter(([method,path])=>method==='POST'&&!['/api/public/preferences','/api/session/activity','/api/presence'].includes(path));
+  const initialWrites=writes().length;
+  const native=(await api(page,observed.credentials,'/api/state?year=2026&month=11')).body.state;
+  const sorted=rows=>[...rows].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  const ids=rows=>sorted(rows).map(row=>row.id);
+  const row=entry=>page.locator('#transactions-body tr').filter({has:page.locator('[data-edit="'+entry.id+'"]')});
+  const category=entry=>row(entry).locator('td').nth(3);
+  const transfer=before.transactions.filter(entry=>entry.description==='Synthetic Transfer');
+  assert.equal(transfer.length,2);assert.deepEqual(transfer.map(entry=>entry.transfer_leg).sort(),['in','out']);
+  assert.equal(transfer[0].transfer_id,transfer[1].transfer_id);assert.equal(transfer[0].amount_minor,-transfer[1].amount_minor);
+  async function selected(expected,catalog,allPages=false){
+   const wanted=ids(expected),seen=[];
+   do{
+    await expect(page.locator('#transactions-body [data-edit]')).toHaveCount(Math.min(50,wanted.length-seen.length));
+    seen.push(...await page.locator('#transactions-body [data-edit]').evaluateAll(nodes=>nodes.map(node=>node.dataset.edit)));
+    if(!allPages||await page.locator('#next-page').isDisabled())break;
+    await page.locator('#next-page').click();
+   }while(true);
+   assert.deepEqual(seen,allPages?wanted:wanted.slice(0,50));
+   // Movements totals intentionally include each selected transfer side; preserve that existing view contract.
+   const total=expected.reduce((sum,entry)=>{sum[entry.amount_minor>0?'income':'expenses']+=Math.abs(entry.amount_minor);sum.deductions+=entry.deduction_minor||0;return sum;},{income:0,expenses:0,deductions:0});
+   const amount=value=>new Intl.NumberFormat(language,{style:'currency',currency:'USD',useGrouping:'always'}).format(value/100);
+   const summary=catalog['transactions.list.totals'][new Intl.PluralRules(language).select(expected.length)].replace('{count}',new Intl.NumberFormat(language).format(expected.length)).replace('{income}',amount(total.income)).replace('{expenses}',amount(total.expenses)).replace('{deductions}',amount(total.deductions));
+   await expect(page.locator('#filtered-summary')).toHaveText(summary);
+  }
+  let language='it-IT';
+  for(language of ['it-IT','en-GB']){
+   const catalog=JSON.parse(readFileSync('web/locales/'+language+'.json','utf8'));
+   await settings(page);await page.selectOption('#settings-language',language);await expect(page.locator('html')).toHaveAttribute('lang',language);
+   for(const theme of ['light','dark']){
+    await settings(page);await page.selectOption('#settings-theme',theme);await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    await transactions(page,'Synthetic');
+    await selected(before.transactions.filter(entry=>entry.description.includes('Synthetic')),catalog);
+    // Verify the existing predicate before checking the presentation defect, including both ordinary kinds.
+    await page.locator('#reset-filters').click();await page.locator('#filter-unclassified').check();
+    const unclassified=before.transactions.filter(entry=>entry.category_id===null&&entry.kind!=='transfer');
+    assert.ok(unclassified.some(entry=>entry.kind==='income'));assert.ok(unclassified.some(entry=>entry.kind==='expense'));
+    await selected(unclassified,catalog,true);
+    await page.selectOption('#filter-kind','expense');await page.selectOption('#filter-account',{label:'Synthetic Account'});
+    await page.locator('#filter-search').fill('Category <expense>');await page.locator('#filter-search').press('Tab');
+    await selected(unclassified.filter(entry=>entry.description==='Category <expense> & unclassified'),catalog);
+    await page.selectOption('#filter-kind','transfer');await expect(page.locator('#transactions-body [data-edit]')).toHaveCount(0);
+    await page.locator('#reset-filters').click();await selected(before.transactions,catalog,true);
+    await transactions(page,'Synthetic');
+    console.log('Existing unclassified predicate PASS: '+language+'/'+theme);
+    for(const entry of transfer){
+     await expect(category(entry).locator('.category-pill,.unclassified')).toHaveCount(0);
+     await expect(category(entry).locator('[aria-hidden="true"]')).toHaveText('-');
+     await expect(category(entry).locator('.sr-only')).toHaveText(language==='it-IT'?'Categoria non applicabile':'Category not applicable');
+     const accessible=await category(entry).ariaSnapshot();
+     assert.ok(accessible.includes(language==='it-IT'?'Categoria non applicabile':'Category not applicable'));
+     assert.equal(await category(entry).locator('[aria-hidden="true"]').ariaSnapshot(),'');
+     assert.equal(await category(entry).getAttribute('role'),null);
+     assert.equal(await category(entry).locator('a,button,input,select,[tabindex]').count(),0);
+     const product=before.products.find(product=>product.id===entry.product_id);
+     await expect(row(entry).locator('td').nth(4)).toHaveText(product.name);
+     await expect(row(entry).locator('td').nth(5)).toHaveText(catalog['transactions.kinds.transfer']);
+     await expect(row(entry).locator('td.number')).toHaveText(new Intl.NumberFormat(language,{style:'currency',currency:'USD'}).format(entry.amount_minor/100));
+    }
+    for(const entry of before.transactions.filter(entry=>entry.description==='Synthetic Income'||entry.description==='Synthetic Expense')){
+     await expect(category(entry).locator('.category-pill')).toHaveText(entry.category_id?'Synthetic Category':catalog['categories.uncategorised']);
+     await expect(category(entry).locator('.unclassified')).toHaveCount(entry.category_id?0:1);
+    }
+    await transactions(page,'Category <');
+    for(const entry of before.transactions.filter(entry=>entry.description.startsWith('Category <'))){
+     await expect(row(entry).locator('.description-text')).toHaveText(entry.description);
+     await expect(category(entry).locator('.category-pill')).toHaveText(entry.category_id?'Synthetic Category':catalog['categories.uncategorised']);
+     await expect(category(entry).locator('.unclassified')).toHaveCount(entry.category_id?0:1);
+    }
+    await transactions(page,'Synthetic');
+    for(const width of [1440,320]){
+     await page.setViewportSize({width,height:900});await page.evaluate(()=>document.fonts.ready);await overflow(page);
+     const geometry=await category(transfer[0]).evaluate(cell=>{
+      const table=cell.closest('table'),heading=table.tHead.rows[0].cells[cell.cellIndex];
+      return {cell:cell.getBoundingClientRect().width,heading:heading.getBoundingClientRect().width,display:getComputedStyle(cell).display};
+     });
+     assert.equal(geometry.display,'table-cell');assert.equal(geometry.cell,geometry.heading);assert.ok(geometry.cell>0);
+     await category(transfer[0]).locator('[aria-hidden="true"]').scrollIntoViewIfNeeded();
+     await shot(page,'transfer-category-'+language+'-'+theme+'-'+width);
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await page.locator('#toggle-bulk').click();await page.locator('[data-bulk-id="'+transfer[0].id+'"]').check();
+    await expect(page.locator('#bulk-preview')).toBeEnabled();await page.locator('#toggle-bulk').click();
+    await page.locator('[data-edit="'+transfer[0].id+'"]').click();
+    await expect(page.locator('#edit-kind')).toHaveValue('transfer');await expect(page.locator('#edit-category').locator('..')).toBeHidden();
+    await page.locator('#close-edit').click();await expect(page.locator('[data-edit="'+transfer[0].id+'"]')).toBeFocused();
+   }
+  }
+  assert.deepEqual(await oracle(instance),before,'Rendering, filters, pagination and cancelled editors never change any native row or revision');
+  const after=(await api(page,observed.credentials,'/api/state?year=2026&month=11')).body.state;
+  assert.deepEqual(after,native,'Authoritative financial snapshot stays unchanged');assert.equal(writes().length,initialWrites);
+  writeFileSync(join(evidence,'transfer-category-oracle.json'),JSON.stringify({before,after:await oracle(instance)},null,2));
+  assert.deepEqual(observed.errors,[]);await secretsAbsent(page);
+ }finally{await context.close();await instance.stop();}
+});
+
 test('Movements, whole-filter totals, transfer variants and native deletion effects',{timeout:120000},async()=>{
  const instance=await accountingFixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
  try{

@@ -1037,6 +1037,7 @@
   "transactions.kinds.transfer": "Internal transfer",
   "transactions.link.confirm": "Simulate linking",
   "transactions.link.title": "Link as transfer",
+  "transactions.list.category_not_applicable": "Category not applicable",
   "transactions.list.change_filters": "Try changing the filters.",
   "transactions.list.deductions_title": "Tax deductions · {amount}",
   "transactions.list.delete_dated": "Delete transaction dated {date}",

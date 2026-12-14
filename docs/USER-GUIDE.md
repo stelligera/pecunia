@@ -88,7 +88,8 @@ Open **Transactions** to see, filter and change your transactions.
     and asks for confirmation.
 
 Transfers move money between your products: they change the product balances but are never counted as income or
-expense.
+expense. In **Transactions**, their Category cell shows a dash meaning "Category not applicable".
+**Uncategorised only** includes income and expenses without a category and excludes both sides of transfers.
 
 ## Planned transactions
 

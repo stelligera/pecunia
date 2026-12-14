@@ -1037,6 +1037,7 @@
   "transactions.kinds.transfer": "Trasferimento interno",
   "transactions.link.confirm": "Simula collegamento",
   "transactions.link.title": "Collega come trasferimento",
+  "transactions.list.category_not_applicable": "Categoria non applicabile",
   "transactions.list.change_filters": "Prova a cambiare i filtri.",
   "transactions.list.deductions_title": "Detrazioni fiscali · {amount}",
   "transactions.list.delete_dated": "Elimina movimento del {date}",
