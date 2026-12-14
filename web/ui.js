@@ -1326,6 +1326,9 @@ function clearSharedView() {
   for (const id of ['import-account','planned-product','planned-destination','edit-destination','filter-account','filter-category','edit-account','edit-category','annual-account','dashboard-group','product-group','planned-category']) $(id)?.replaceChildren();
   document.querySelectorAll('.annual-width-reference').forEach(element => element.remove());
   $('profile-heading').textContent = '';
+  $('dashboard-year').replaceChildren();
+  $('dashboard-month').replaceChildren();
+  $('include-planned').checked=false;
   $('dashboard-greeting').textContent = '';
 }
 const fileError = code => Object.assign(new Error(['view.superseded','action.cancelled'].includes(code) ? '' : errorText(code)), {

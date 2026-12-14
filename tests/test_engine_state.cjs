@@ -12,6 +12,25 @@ function fixture(){
   year:2026,month:null,as_of_date:'2026-11-28',include_planned:false,annual_report:{months,year_actual:flows,year_scenario:flows},savings_reports:[{product_id:'p',goal:{mode:'percentage',fixed_minor:0,bps:1},months:months.map(m=>({...m,actual:goal,scenario:goal})),year_actual:goal,year_scenario:goal}],
   movements:[],plans:[],balances:{as_of_date:'2026-11-28',product_balances:[{product_id:'p',balance_minor:null}]},projected_balances:null};
 }
+test('Dashboard year membership uses whole-profile actual dates and only eligible native plans',()=>{
+ const s=fixture();
+ s.settings.product_layout.ungrouped_products[0].opening_date='1998-01-01';
+ assert.deepEqual(presentation.dashboardYears(s),['2026']);
+ s.movements=[{date:'1900-01-01',kind:'expense'},{date:'2199-12-31',kind:'income'},
+  {date:'2041-01-01',kind:'transfer'},{date:'2041-01-01',kind:'transfer'}];
+ s.plans=[{date:'2090-01-01',status:'matched'},{date:'1999-01-01',status:'expired'},
+  {date:'2020-01-01',status:'pending'},{date:s.as_of_date,status:'pending'},
+  {date:'2042-01-01',kind:'transfer',status:'pending'},{date:'2043-01-01',kind:'transfer',status:'pending'}];
+ assert.deepEqual(presentation.dashboardYears(s),['2199','2041','2026','1900']);
+ s.include_planned=true;
+ assert.deepEqual(presentation.dashboardYears(s),['2199','2043','2042','2041','2026','1900']);
+});
+test('Dashboard period defaults are explicit and a past horizon uses actual mode',()=>{
+ assert.deepEqual(presentation.dashboardPeriod(2001,'2026-11','2026-11-28',true),{year:2001,month:null,include_planned:false,horizon_date:null});
+ assert.deepEqual(presentation.dashboardPeriod(2026,'2001-02','2026-11-28',false),{year:2026,month:11,include_planned:false,horizon_date:null});
+ assert.deepEqual(presentation.dashboardPeriod(2028,'2028-02','2026-11-28',true),{year:2028,month:2,include_planned:true,horizon_date:'2028-02-29'});
+ assert.deepEqual(presentation.dashboardPeriod(2026,'all','2026-11-28',false),{year:2026,month:null,include_planned:false,horizon_date:null});
+});
 test('Native zero, null, canonical rates and independently supplied totals survive mapping',()=>{
  const s=fixture(),mapped=presentation.mapState(s,[],k=>k);
  assert.equal(mapped.balances[0].balance_minor,null);

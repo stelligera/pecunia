@@ -17,6 +17,25 @@ let onRefresh=()=>{
 },onLost=()=>{
 },onNotice=()=>{
 },queryState=()=>'';
+function dashboardYears(snapshot){
+  const years=new Set([snapshot.as_of_date.slice(0,4),...snapshot.movements.map(row=>row.date.slice(0,4))]);
+  if(snapshot.include_planned){
+    for(const plan of snapshot.plans){
+      if(plan.status==='pending'&&plan.date>=snapshot.as_of_date)years.add(plan.date.slice(0,4));
+    }
+  }
+  return [...years].sort().reverse();
+}
+function dashboardPeriod(year,period,asOf,includePlanned){
+  let month=null;
+  if(period!=='all'){
+    if(period?.startsWith(year+'-'))month=Number(period.slice(5));
+    else if(String(year)===asOf.slice(0,4))month=Number(asOf.slice(5,7));
+  }
+  const end=`${year}-${String(month||12).padStart(2,'0')}-${new Date(Date.UTC(year,month||12,0)).getUTCDate()}`;
+  return {year,month,include_planned:includePlanned&&end>=asOf,
+    horizon_date:includePlanned&&end>=asOf?end:null};
+}
 async function readState(expectedProfile=null){
   const version=++readSequence,context=generation,sid=sessionId;
   annualSequence++;
@@ -42,6 +61,23 @@ async function readState(expectedProfile=null){
     if(context!==generation||sid!==sessionId||version!==readSequence)throw fail('view.superseded');
     // A cached credential is not proof of profile ownership. Check before publishing any snapshot.
     if(expectedProfile!==null&&result.state.profile.id!==expectedProfile)throw fail('session.stale');
+    // Reconcile once, before publishing any report. A requested year is not evidence that the year has data.
+    const snapshot=result.state,currentYear=Number(snapshot.as_of_date.slice(0,4));
+    let year=snapshot.year;
+    if(native===null||!dashboardYears(snapshot).includes(String(year)))year=currentYear;
+    const period=native===null?'':snapshot.month===null?'all':`${snapshot.year}-${String(snapshot.month).padStart(2,'0')}`;
+    const effective=dashboardPeriod(year,period,snapshot.as_of_date,snapshot.include_planned);
+    if(snapshot.year!==effective.year||snapshot.month!==effective.month||snapshot.include_planned!==effective.include_planned){
+      parameters.set('year',effective.year);
+      parameters.set('include_planned',effective.include_planned);
+      if(effective.month===null)parameters.delete('month');else parameters.set('month',effective.month);
+      if(effective.horizon_date===null)parameters.delete('horizon_date');else parameters.set('horizon_date',effective.horizon_date);
+      result=await rpc('/api/state?'+parameters,undefined,{sid});
+      if(context!==generation||sid!==sessionId||version!==readSequence)throw fail('view.superseded');
+      if(result.state.profile.id!==snapshot.profile.id)throw fail('session.stale');
+      if(!dashboardYears(result.state).includes(String(result.state.year))||result.state.year!==effective.year||
+        result.state.month!==effective.month||result.state.include_planned!==effective.include_planned)throw fail('data.conflict');
+    }
     const mapped=mapState(result.state,boot.profiles,t);
     native=result.state;
     setActiveProfile(native.profile.id);
@@ -381,6 +417,7 @@ function compareNames(a, b) {
   return new Intl.Collator(I18n.locale).compare(a, b);
 }
 export {
+  dashboardYears, dashboardPeriod,
   UNGROUPED_SCOPE,
   accountReport, activeProfile, annual, assertCurrent, capture, categories, category, clearState, compareNames, currentViewOwner, failure, flows, hasLinkedPlan, initializeState, mapState, minor, mutate, native, ordinaryPayload, period, present, product, products, read, refresh, revision, rows, setActiveProfile, state, summary, write
 };

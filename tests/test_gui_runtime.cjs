@@ -419,6 +419,113 @@ async function consent(page){
 }
 async function transactions(page,search=''){await page.locator('[data-view=transactions]').click();await page.locator('#filter-search').fill(search);await page.locator('#filter-search').press('Tab');}
 
+test('Dashboard years follow native data, eligible plans and coherent period fallback',{timeout:120000},async()=>{
+ const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await open(page,'Synthetic-Accounting-Pass1!');await ready(page,'Synthetic USD');
+  const options=()=>page.locator('#dashboard-year option').evaluateAll(nodes=>nodes.map(node=>node.value));
+  assert.deepEqual(await options(),['2026'],'No artificial future years');
+  const before=await oracle(instance),product=before.products[0].id;
+  async function save(path,body){const db=await oracle(instance);const response=await api(page,observed.credentials,path,{expected_revision:db.revision,...body});assert.equal(response.status,200);await page.evaluate(async()=>{await (await import('/state.js')).refresh();});return response;}
+  await save('/api/transactions/save',{transaction_id:null,product_id:product,kind:'income',amount_minor:12345,date:'2001-02-03',description:'Sparse historical income'});
+  await save('/api/transactions/save',{transaction_id:null,product_id:product,kind:'expense',amount_minor:-234,date:'2199-03-04',description:'Sparse future expense'});
+  await save('/api/plans/save',{operation:'create',product_id:product,kind:'expense',amount_minor:-345,date:'2040-04-05',description:'Future eligible plan'});
+  await save('/api/plans/save',{operation:'create',product_id:product,kind:'expense',amount_minor:-456,date:'1999-04-05',description:'Expired plan'});
+  assert.deepEqual(await options(),['2199','2026','2001']);
+  await save('/api/plans/save',{operation:'create',product_id:product,kind:'income',amount_minor:100001,date:'2090-01-01',description:'Matched future plan'});
+  await save('/api/transactions/save',{transaction_id:null,product_id:product,kind:'income',amount_minor:100001,date:'2026-01-01',description:'Future plan match target'});
+  let matched=await oracle(instance);
+  await save('/api/plans/match',{planned_id:matched.planned.find(row=>row.description==='Matched future plan').id,transaction_id:matched.transactions.find(row=>row.description==='Future plan match target').id,accept_differences:true});
+  const readings=[];page.on('response',async response=>{if(new URL(response.url()).pathname==='/api/state'&&response.status()===200){const body=await response.json();readings.push({query:new URL(response.url()).search,state:body.state});}});
+  await page.selectOption('#dashboard-year','2001');await expect(page.locator('#dashboard-month')).toHaveValue('all');
+  await page.selectOption('#dashboard-month','2001-02');
+  await expect(page.locator('#metrics')).toContainText('123,45');
+  await page.locator('#include-planned').check();await expect(page.locator('#include-planned')).not.toBeChecked();
+  await expect(page.locator('#dashboard-year')).toHaveValue('2001');await expect(page.locator('#dashboard-month')).toHaveValue('2001-02');
+  await page.selectOption('#dashboard-year','2026');await expect(page.locator('#dashboard-month')).toHaveValue('2026-11');
+  await page.locator('#include-planned').check();await expect.poll(options).toEqual(['2199','2040','2026','2001']);
+  await page.selectOption('#dashboard-year','2040');await expect(page.locator('#dashboard-month')).toHaveValue('all');
+  await expect(page.locator('#include-planned')).toBeChecked();
+  await page.locator('#include-planned').uncheck();await expect(page.locator('#dashboard-year')).toHaveValue('2026');await expect(page.locator('#dashboard-month')).toHaveValue('all');
+  assert.deepEqual(await options(),['2199','2026','2001']);
+  await page.selectOption('#dashboard-year','2199');
+  const db=await oracle(instance),future=db.transactions.find(row=>row.description==='Sparse future expense');
+  await save('/api/transactions/save',{transaction_id:future.id,product_id:product,kind:'expense',amount_minor:-234,date:'2001-03-04',description:future.description});
+  await expect(page.locator('#dashboard-year')).toHaveValue('2026');assert.deepEqual(await options(),['2026','2001']);
+  await page.selectOption('#dashboard-year','2001');
+  const historical=(await oracle(instance)).transactions.filter(row=>row.date.startsWith('2001')).map(row=>row.id);
+  const preview=await api(page,observed.credentials,'/api/transactions/delete/preview',{ids:historical});assert.equal(preview.status,200);
+  await save('/api/transactions/delete/confirm',{ids:historical,as_of_date:'2026-11-28'});
+  await expect(page.locator('#dashboard-year')).toHaveValue('2026');assert.deepEqual(await options(),['2026']);
+  const stable=await oracle(instance);
+  await instance.control('DAY 2027-01-01','day');await page.evaluate(async()=>{await (await import('/state.js')).refresh();});
+  assert.deepEqual(await options(),['2027','2026']);await expect(page.locator('#dashboard-year')).toHaveValue('2026');
+  assert.deepEqual(await oracle(instance),stable,'Period changes and native date rollover never write');
+  const accepted=await page.evaluate(async()=>{const {native}=await import('/state.js');return {year:native.year,month:native.month,planned:native.include_planned};});
+  assert.deepEqual(accepted,{year:2026,month:null,planned:false});
+  assert.ok(readings.every(({query,state})=>{const p=new URLSearchParams(query);return Number(p.get('year'))===state.year&&Number(p.get('month')||0)===(state.month||0)&&p.get('include_planned')===String(state.include_planned);}));
+  await shot(page,'dynamic-years');
+  await settings(page);await page.selectOption('#settings-language','en-GB');await expect(page.locator('html')).toHaveAttribute('lang','en-GB');
+  await page.selectOption('#settings-theme','dark');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.locator('[data-view=dashboard]').click();await page.setViewportSize({width:320,height:900});await overflow(page);
+  await page.getByRole('combobox',{name:'Year',exact:true}).focus();await page.keyboard.press('ArrowUp');await page.keyboard.press('Escape');
+  await expect(page.locator('#dashboard-year')).toHaveValue('2027');await expect(page.locator('#dashboard-year')).toBeFocused();
+  await shot(page,'dynamic-years-en-dark-320');assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Dashboard years clear at profile boundaries and superseded corrective reads cannot restore an old period',{timeout:120000},async()=>{
+ const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await open(page,'Synthetic-Accounting-Pass1!');await ready(page,'Synthetic USD');
+  let db=await oracle(instance);const product=db.products[0].id;
+  const saved=await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:null,product_id:product,kind:'income',amount_minor:789,date:'2002-01-01',description:'Last year support'});assert.equal(saved.status,200);
+  await page.evaluate(async()=>{await (await import('/state.js')).refresh();});await page.selectOption('#dashboard-year','2002');
+  await expect(page.locator('#dashboard-month')).toHaveValue('all');
+  db=await oracle(instance);const entry=db.transactions.find(row=>row.description==='Last year support');
+  assert.equal((await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:entry.id,product_id:product,kind:'income',amount_minor:789,date:'2026-01-01',description:entry.description})).status,200);
+  let release,held;const barrier=new Promise(ok=>held=ok),continueRead=new Promise(ok=>release=ok);
+  await page.route('**/api/state?**',async route=>{
+   const url=new URL(route.request().url());
+   if(url.searchParams.get('year')!=='2026'){await route.continue();return;}
+   const response=await route.fetch();held();await continueRead;await route.fulfill({response});
+  });
+  const pending=page.evaluate(async()=>{try{await (await import('/state.js')).refresh();return 'completed';}catch(error){return error.code;}});
+  await barrier;
+  await page.route('**/api/state?**',async route=>route.continue());
+  await page.selectOption('#dashboard-year','2026');await expect(page.locator('#dashboard-month')).toHaveValue('all');
+  await expect.poll(()=>page.evaluate(async()=>(await import('/state.js')).native.year)).toBe(2026);
+  release();assert.equal(await pending,'view.superseded');await page.unroute('**/api/state?**');
+  // Repeat the disappeared-year read across a profile boundary, retaining a genuine old-profile response.
+  db=await oracle(instance);
+  assert.equal((await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:entry.id,product_id:product,kind:'income',amount_minor:789,date:'2002-01-01',description:entry.description})).status,200);
+  await page.evaluate(async()=>{await (await import('/state.js')).refresh();});await page.selectOption('#dashboard-year','2002');
+  db=await oracle(instance);
+  assert.equal((await api(page,observed.credentials,'/api/transactions/save',{expected_revision:db.revision,transaction_id:entry.id,product_id:product,kind:'income',amount_minor:789,date:'2026-01-01',description:entry.description})).status,200);
+  const secondBarrier=new Promise(ok=>held=ok),secondContinue=new Promise(ok=>release=ok);
+  await page.route('**/api/state?**',async route=>{
+   if(new URL(route.request().url()).searchParams.get('year')!=='2026'){await route.continue();return;}
+   const response=await route.fetch();held();await secondContinue;await route.fulfill({response});
+  });
+  const secondPending=page.evaluate(async()=>{try{await (await import('/state.js')).refresh();return 'completed';}catch(error){return error.code;}});
+  await secondBarrier;
+  await settings(page);await profileAction(page,'Nuovo profilo').click();
+  await page.locator('dialog[open] input[name=name]').fill('Empty isolated profile');await page.locator('dialog[open] select[name=currency]').selectOption('EUR');
+  // Release only after teardown has cleared the previous profile's native state and controls.
+  await page.route('**/api/state?**',async route=>route.continue());
+  await page.locator('dialog[open] button.primary').click();await ready(page,'Empty isolated profile');
+  release();assert.equal(await secondPending,'view.superseded');await page.unroute('**/api/state?**');
+  await expect(page.locator('#dashboard-year option')).toHaveText(['2026']);await expect(page.locator('#dashboard-month')).toHaveValue('2026-11');
+  const empty=await oracle(instance);await instance.control('DAY 2027-01-01','day');
+  await page.evaluate(async()=>{await (await import('/state.js')).refresh();});
+  await expect(page.locator('#dashboard-year option')).toHaveText(['2027']);await expect(page.locator('#dashboard-month')).toHaveValue('2027-01');
+  assert.deepEqual(await oracle(instance),empty,'An empty profile rollover changes no stored data');
+  await page.evaluate(async()=>{await (await import('/profiles.js')).sessionLost();});
+  await expect(page.locator('.definitive-access')).toBeVisible();await expect(page.locator('#dashboard-year option')).toHaveCount(0);await expect(page.locator('#dashboard-month option')).toHaveCount(0);
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
 test('Transfer categories are not applicable; ordinary badges and unclassified filters keep native values',{timeout:120000},async()=>{
  const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
  try{

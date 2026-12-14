@@ -7,7 +7,7 @@ import {
 }
 from './i18n.js';
 import {
-  UNGROUPED_SCOPE, activeProfile, initializeState, state
+  UNGROUPED_SCOPE, activeProfile, dashboardYears, initializeState, state
 }
 from './state.js';
 import {
@@ -82,20 +82,18 @@ function renderState(next){
     (hasUngrouped?I18n.optionHTML("products.groups.ungrouped",UNGROUPED_SCOPE):""));
   $("dashboard-group").value=groupChoice;
   renderAnnualChoices(annualChoice);
-  const today=new Date(), currentYear=String(today.getFullYear());
-  const years=[...new Set([currentYear,String(state.report.year),...state.rows.map(r=>r.date.slice(0,4)),...(state.planned||[]).map(r=>r.date.slice(0,4)),...Array.from({
-    length:5
-  },(_,i)=>String(today.getFullYear()+i+1))])].sort().reverse();
+  const years=dashboardYears(next.native);
   I18n.applyHTML($("dashboard-year"),years.map(y=>`<option value="${y}">${y}</option>`).join(""));
   $("dashboard-year").value=String(state.report.year);
-  const old=$("dashboard-month").value, year=$("dashboard-year").value;
+  $("include-planned").checked=next.native.include_planned;
+  const year=$("dashboard-year").value;
   const months=monthNames.map((name,i)=>({
     key:`${year}-${String(i+1).padStart(2,"0")}`,name
   }));
   $("dashboard-month").replaceChildren(I18n.option('dashboard.filters.full_year','all'),...months.map(month=>{
     const option=new Option(month.name.text,month.key);option.lang=month.name.language;return option;
   }));
-  $("dashboard-month").value=old&&[...$("dashboard-month").options].some(o=>o.value===old)?old:(year===currentYear?`${year}-${String(today.getMonth()+1).padStart(2,"0")}`:"all");
+  $("dashboard-month").value=next.native.month===null?'all':`${year}-${String(next.native.month).padStart(2,'0')}`;
   renderDashboard();
   renderTransactions();
   renderBalances();

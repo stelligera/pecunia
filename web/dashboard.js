@@ -7,7 +7,7 @@ import {
 }
 from './i18n.js';
 import {
-  UNGROUPED_SCOPE, accountReport, activeProfile, annual, categories, refresh, state, summary
+  UNGROUPED_SCOPE, accountReport, activeProfile, annual, categories, dashboardPeriod, native, refresh, state, summary
 }
 from './state.js';
 import {
@@ -21,15 +21,11 @@ from './plans.js';
 let categoriesExpanded=false,categoryCount=0;
 function query(overrides={
 }){
-  const year=Number($('dashboard-year')?.value)||new Date().getFullYear(),period=$('dashboard-month')?.value||'all';
-  const values={
-    year,include_planned:Boolean($('include-planned')?.checked)
-  };
-  if(period!=='all'&&period)values.month=Number(period.slice(5));
+  const today=new Date(),asOf=native?.as_of_date||`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  const year=Number($('dashboard-year')?.value)||Number(asOf.slice(0,4)),period=$('dashboard-month')?.value||'';
+  const values=dashboardPeriod(year,period,asOf,Boolean($('include-planned')?.checked));
   const group=$('dashboard-group')?.value;
   if(group)values.group_id=group;
-  const month=values.month||12;
-  if(values.include_planned)values.horizon_date=`${year}-${String(month).padStart(2,'0')}-${new Date(year,month,0).getDate()}`;
   Object.assign(values,overrides);
   for(const k of Object.keys(values))if(values[k]===null||values[k]==='')delete values[k];
   return new URLSearchParams(Object.entries(values).map(([k,v])=>[k,String(v)])).toString();

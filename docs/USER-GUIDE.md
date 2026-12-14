@@ -163,6 +163,15 @@ The **Dashboard** shows, for the selected year:
 - **How you spend**: income and expenses by category, with uncategorised transactions shown apart;
 - savings goals: for each product with a goal, the target, the remaining budget and the savings rate.
 
+The year selector lists the current year and years with actual transactions anywhere in the profile. With planned
+transactions enabled, it also lists years with pending plans eligible for the projection. Opening balances alone
+do not add years. Group and month filters do not change the available years.
+
+If the selected year's last qualifying data disappears, the dashboard returns to the current year. Full year stays
+selected where possible; otherwise the current year defaults to the current month and another year to full year.
+Historical periods ending before today use actual transactions, with planned transactions unchecked. The displayed
+period and figures always come from the same accepted engine snapshot.
+
 Reports can be limited to a group, a product or a product type.
 
 ## Exporting to Excel

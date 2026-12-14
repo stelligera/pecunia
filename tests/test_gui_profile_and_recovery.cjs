@@ -16,8 +16,8 @@ test('Page titles follow rendered year, route, language and session context with
     const c=catalog('it-IT');
     const year=await page.locator('#dashboard-year').inputValue();
     await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}',year));
-    await page.locator('#dashboard-year').selectOption('2030');
-    await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2030'));
+    await page.locator('#dashboard-year').selectOption('2026');
+    await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2026'));
     for(const route of ['transactions','import','settings']){
       await page.locator('[data-view='+route+']').click();
       await expect(page).toHaveTitle('Pecunia - '+await page.locator('#view-'+route+' h1').textContent());
@@ -221,14 +221,20 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']]){
       await page.screenshot({path:path.join(shots,language+'-access-error.png'),fullPage:true});
       await page.locator('[name=unlock]').fill(PASSWORD);await page.locator('.definitive-access button.primary').click();
       await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
-      await page.locator('#dashboard-year').selectOption('2030');
-      await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2030'));
+      const snapshot=(await api(page,v.observed.credentials,'/api/state?year=2026')).body.state;
+      const cash=snapshot.settings.product_layout.ungrouped_products[0];
+      assert.equal((await api(page,v.observed.credentials,'/api/transactions/save',{expected_revision:snapshot.revision,transaction_id:null,product_id:cash.id,kind:'income',amount_minor:1,date:'2001-01-01',description:'Selectable sparse year'})).status,200);
+      await page.evaluate(async()=>{await (await import('/state.js')).refresh();});
+      await page.locator('#dashboard-group').selectOption({label:'Synthetic Group A'});
+      await page.locator('#dashboard-year').selectOption('2001');
+      await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2001'));
       await expect(page.locator('#month-chart .chart-empty')).toHaveText(c['dashboard.chart.year_empty']);
       await expect(page.locator('#annual-account').locator('..')).toBeVisible();
       await expect(page.locator('#planned-summary')).toBeVisible();
       await page.screenshot({path:path.join(shots,language+'-dashboard.png'),fullPage:true});
       await page.locator('[data-view=transactions]').click();await page.locator('[data-view=dashboard]').click();
-      await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2030'));
+      await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2001'));
+      await page.locator('#dashboard-group').selectOption('');
       await page.locator('#dashboard-year').selectOption('2026');
       await expect(page.locator('#month-chart .month-column')).toHaveCount(12);
       await assertClean(page,v.observed);
@@ -425,8 +431,10 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
             await expect(intro.locator('button')).toHaveAttribute('data-go','import');
           }else await expect(intro).toBeHidden();
         }
-        await page.locator('#dashboard-year').selectOption('2030');
-        await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2030'));
+        if(scenario==='plain')await page.locator('#dashboard-group').selectOption({label:'Synthetic Group B'});
+        await page.locator('#dashboard-year').selectOption('2026');
+        await expect(page.locator('#dashboard-year option')).toHaveText(['2026']);
+        await expect(page).toHaveTitle('Pecunia - '+c['app.titles.balance'].replace('{year}','2026'));
         await expect(page.locator('#month-chart .chart-empty')).toBeVisible();
         if(scenario==='plain')await expect(intro).toBeHidden();else await expect(intro).toBeVisible();
         const positions=await page.locator('#dashboard-charts > article').evaluateAll(panels=>panels.map(panel=>{
@@ -446,7 +454,9 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
           await intro.getByRole('button',{name:c['dashboard.intro.create_product'],exact:true}).click();
           await expect(page.locator('#view-settings')).toBeVisible();
           assert.equal(await page.locator('#settings-products-panel').evaluate(e=>e.contains(document.activeElement)),true);
-          const box=await page.locator('#settings-products-panel').boundingBox();assert.ok(box.y>=-1&&box.y<100,'Products section reached directly '+JSON.stringify(box));
+          // Native scrolling clamps at the document end when there is too little content below the section.
+          const scroll=await page.locator('#settings-products-panel').evaluate(e=>({top:e.getBoundingClientRect().top+scrollY,maximum:document.documentElement.scrollHeight-innerHeight,actual:scrollY}));
+          assert.ok(Math.abs(scroll.actual-Math.min(scroll.top,scroll.maximum))<1,'Products section reaches its exact attainable scroll position '+JSON.stringify(scroll));
         }
         if(scenario==='no-movements'){
           // A product without movements is enough for the first manual movement.
