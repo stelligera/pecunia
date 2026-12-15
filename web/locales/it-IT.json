@@ -1102,6 +1102,7 @@
   "validation.amount_positive": "Inserisci un importo positivo maggiore di zero, senza il segno meno.",
   "validation.amount_precision_range": "Importi fuori dall’intervallo di precisione supportato.",
   "validation.amount_too_large": "Importo troppo grande.",
+  "validation.date_invalid": "Inserisci una data completa ed esistente, dal {first} al {last}.",
   "validation.field_invalid": "Controlla il valore inserito.",
   "validation.field_required": "Compila questo campo.",
   "validation.name_length": "Inserisci un nome da 1 a 80 caratteri.",

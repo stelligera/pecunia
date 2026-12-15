@@ -83,6 +83,10 @@ Open **Transactions** to see, filter and change your transactions.
   product: without one, the Dashboard hides them and points to creating a product first.
 - Amounts are written in your interface language's format, for example `1.234,56` in Italian or `1,234.56` in
   English. A different format is refused rather than guessed.
+- **Dates** can be typed or chosen from the calendar button beside each date field. The order of day, month and
+  year in the field comes from your browser or system language, not from Pecunia's. An incomplete day, a day that
+  does not exist (such as 29 February 2025) or one outside the allowed period is not saved; Pecunia says why.
+  While a date filter holds such a day, the list ignores it and **Export to Excel** asks you to correct it first.
 - A **tax deduction** can be noted on an expense. It is for your information and does not reduce the expense.
 - **Filters** select by period, product or product group, type, category and text; **Reset filters** clears them.
   The product selector also offers all products and ungrouped products. Groups use their current membership.

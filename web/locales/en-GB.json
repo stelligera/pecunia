@@ -1102,6 +1102,7 @@
   "validation.amount_positive": "Enter an amount greater than zero, without a minus sign.",
   "validation.amount_precision_range": "Amounts exceed the supported precision range.",
   "validation.amount_too_large": "The amount is too large.",
+  "validation.date_invalid": "Enter a complete date that exists, from {first} to {last}.",
   "validation.field_invalid": "Check the value entered.",
   "validation.field_required": "Please fill in this field.",
   "validation.name_length": "Enter a name of 1 to 80 characters.",

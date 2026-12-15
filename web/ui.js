@@ -949,6 +949,29 @@ function confirmDeletion(message,options={
   $("cancel-delete-confirm").focus();
   return result;
 }
+// A date field that is incomplete, impossible (badInput) or outside its min/max states its own range, so the
+// reason is the same in every date field while each keeps its bounds (the plan confirmation ends today).
+function fieldValidationMessage(field){
+  const validity=field.validity;
+  if(field.type==="date"&&(validity.badInput||validity.rangeUnderflow||validity.rangeOverflow)){
+    return I18n.present("validation.date_invalid",{first:fmtDate(field.min),last:fmtDate(field.max)});
+  }
+  return I18n.present(validity.valueMissing?"validation.field_required":"validation.field_invalid");
+}
+// Shows the localised reason beside a field that failed native validation, without moving focus: the invalid
+// event handler adds focus for a refused submission; a filter calls this when focus leaves it.
+function showFieldValidation(field){
+  let error=fieldValidation.get(field);
+  if(!error){
+    const message=document.createElement("span");message.className="field-validation";message.id="field-validation-"+(++fieldValidationSequence);message.setAttribute("role","alert");
+    error={
+      message,description:field.getAttribute("aria-describedby"),invalid:field.getAttribute("aria-invalid")
+    };fieldValidation.set(field,error);
+    (field.closest("label,.date-field")||field.parentElement).append(message);
+    field.setAttribute("aria-describedby",[error.description,message.id].filter(Boolean).join(" "));field.setAttribute("aria-invalid","true");
+  }
+  I18n.applyResolvedText(error.message,fieldValidationMessage(field));
+}
 function clearFieldValidation(field){
   const error=fieldValidation.get(field);
   if(!error)return;
@@ -1212,23 +1235,14 @@ function bindUiEvents(){
   document.addEventListener("invalid",event=>{
     const field=event.target;if(!field?.validity)return;event.preventDefault();
   const first=field.form?.querySelector(":invalid");if(first&&field!==first)return;
-  let error=fieldValidation.get(field);
-  if(!error){
-      const message=document.createElement("span");message.className="field-validation";message.id="field-validation-"+(++fieldValidationSequence);message.setAttribute("role","alert");
-    error={
-        message,description:field.getAttribute("aria-describedby"),invalid:field.getAttribute("aria-invalid")
-      };fieldValidation.set(field,error);
-    (field.closest("label,.date-field")||field.parentElement).append(message);
-    field.setAttribute("aria-describedby",[error.description,message.id].filter(Boolean).join(" "));field.setAttribute("aria-invalid","true");
-    }
-    I18n.applyResolvedText(error.message,I18n.present(field.validity.valueMissing?"validation.field_required":"validation.field_invalid"));
+  showFieldValidation(field);
   field.focus();field.scrollIntoView({
       block:"nearest",inline:"nearest"
     });
   },true);
   for(const type of ["input","change"])document.addEventListener(type,event=>{
     const field=event.target,error=fieldValidation.get(field);if(!error)return;
-  if(field.validity.valid)clearFieldValidation(field);else I18n.applyResolvedText(error.message,I18n.present(field.validity.valueMissing?"validation.field_required":"validation.field_invalid"));
+  if(field.validity.valid)clearFieldValidation(field);else I18n.applyResolvedText(error.message,fieldValidationMessage(field));
   });
   for(const type of ["close","submit"])document.addEventListener(type,event=>{
     for(const field of fieldValidation.keys())if(event.target.contains(field))clearFieldValidation(field);
@@ -1371,5 +1385,7 @@ export {
   saveDownload,
   setDialogFocusReturn,
   closeDialogsImmediately,
+  clearFieldValidation,
+  showFieldValidation,
   summaryTable, passwordControl, concealPassword, updateStickyFooter, clearToast, displayText, notifyError, nativeTrim, nativeLength, validateEditorText, $, accountingModal, action, actionMarkup, alertAt, ask, badgeSortKey, bindUiEvents, check, clearError, clearSharedView, confirmContextLoss, confirmDeletion, consentForm, currencyLabel, currentView, download, effectRows, errorMessage, esc, field, fileDialog, fileError, localError, fillProductSelect, fillSelect, fmtDate, footer, form, formatAmountInput, formatMinor, groupOptions, guarded, handleDialogCancel, hasFiscalDeduction, heading, initializeUI, input, list, modal, monetary, money, monthNames, movementLabel, openNativeDate, operation, options, parseAmount, pending, positiveAmount, productFor, productGroupLabel, productIcon, productSupports, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setMonetaryContext, setView, showProductSettings, updatePageTitle, showNotice, showError, showProblem, text, toast, typeDefinition
 };

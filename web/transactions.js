@@ -1,6 +1,6 @@
 import {updateStickyFooter,displayText,localError,
   notifyError,
-  validateEditorText, $, accountingModal, actionMarkup, ask, clearError, consentForm, effectRows, esc, fmtDate, formatAmountInput, formatMinor, guarded, hasFiscalDeduction, list, money, movementLabel, options, parseAmount, positiveAmount, productSupports, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setView, showError, text, toast
+  validateEditorText, $, accountingModal, actionMarkup, ask, clearError, clearFieldValidation, showFieldValidation, consentForm, effectRows, esc, fmtDate, formatAmountInput, formatMinor, guarded, hasFiscalDeduction, list, money, movementLabel, options, parseAmount, positiveAmount, productSupports, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setView, showError, text, toast
 }
 from './ui.js';
 import {I18n,
@@ -168,10 +168,16 @@ function matchesProductScope(row){
   if(scope.startsWith('group:'))return product.group_id===scope.slice(6);
   return scope==='product:'+product.id;
 }
+// A date filter applies only a valid day. Incomplete or impossible text already reads as "" (no bound), and a day
+// outside the field's bounds is not applied either; the field shows why when focus leaves it.
+function filterDate(id){
+  const field=$(id);
+  return field.validity.valid?field.value:"";
+}
 function getFiltered(){
   // Search folds case with the default Unicode mapping: the same results in every UI language.
-  const search=$("filter-search").value.toLowerCase();
-  return state.rows.filter(r=>(!search||[r.description,r.note,r.raw_description].some(t=>t.toLowerCase().includes(search)))&&matchesProductScope(r)&&(!$("filter-category").value||r.category_id===$("filter-category").value)&&(!$("filter-kind").value||r.kind===$("filter-kind").value)&&(!$("filter-from").value||r.date>=$("filter-from").value)&&(!$("filter-to").value||r.date<=$("filter-to").value)&&(!$("filter-deduction").checked||hasFiscalDeduction(r))&&(!$("filter-unclassified").checked||(!r.category&&r.kind!=="transfer")));
+  const search=$("filter-search").value.toLowerCase(),from=filterDate("filter-from"),to=filterDate("filter-to");
+  return state.rows.filter(r=>(!search||[r.description,r.note,r.raw_description].some(t=>t.toLowerCase().includes(search)))&&matchesProductScope(r)&&(!$("filter-category").value||r.category_id===$("filter-category").value)&&(!$("filter-kind").value||r.kind===$("filter-kind").value)&&(!from||r.date>=from)&&(!to||r.date<=to)&&(!$("filter-deduction").checked||hasFiscalDeduction(r))&&(!$("filter-unclassified").checked||(!r.category&&r.kind!=="transfer")));
 }
 function transactionViewKey(){
   return JSON.stringify(["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"].map(id=>$(id).value).concat($("filter-unclassified").checked,$("filter-deduction").checked));
@@ -355,6 +361,7 @@ function resetMovementFilters(){
   clearTimeout(searchTimer);
   searchTimer=null;
   for(const id of ["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"])$(id).value="";
+  for(const id of ["filter-from","filter-to"])clearFieldValidation($(id));
   $("filter-unclassified").checked=false;
   $("filter-deduction").checked=false;
   clearBulkSelection(false);
@@ -543,6 +550,11 @@ function bindTransactionsEvents(){
   for(const id of ["filter-unclassified","filter-deduction"]){
     $(id).addEventListener("change",updateTransactionFilters);
   }
+  // Typing into an empty date field fires no event until the day is complete, so the reason for an incomplete or
+  // impossible day is given when focus leaves the field; the shared input listener removes it once the day is valid.
+  for(const id of ["filter-from","filter-to"])$(id).addEventListener("focusout",()=>{
+    if(!$(id).validity.valid)showFieldValidation($(id));
+  });
   $("reset-filters").addEventListener("click",()=>{
     resetMovementFilters();
     renderTransactions();

@@ -16,6 +16,14 @@ import {
 from './transactions.js';
 const XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 function openExport(){
+  // An incomplete, impossible or out-of-range date filter is not applied to the list, so "filtered" would export
+  // more movements than the filters show. Nothing opens until both date filters are valid or empty; reportValidity
+  // gives the shared field reason and focus through the global invalid handler.
+  const invalidDate=['filter-from','filter-to'].map(id=>$(id)).find(control=>!control.validity.valid);
+  if(invalidDate){
+    invalidDate.reportValidity();
+    return;
+  }
   const owner=capture(),snapshot=native,all=rows().map(row=>row.id),filtered=getFiltered().map(row=>row.id);
   fileDialog('exports.title','exports.description',(parent,dialog)=>{
     const select=document.createElement('select');select.name='export_scope';select.add(I18n.option('exports.scope.all','all',{

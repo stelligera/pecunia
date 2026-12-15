@@ -118,7 +118,7 @@ function openPlanConfirm(id){
     heading(parent,'plans.confirm.planned_values');list(parent,[rowLine(present(plan)),...(peer?[rowLine(present(peer))]:[])]);
         const split=peer&&peer.date!==plan.date,date=input('date','actual_date',false),amount=input('text','actual_amount',false);
         date.value=split?'':plan.date;
-        date.min='0001-01-01';
+        date.min='1900-01-01';
         date.max=snapshot.as_of_date;
         amount.inputMode='decimal';
         amount.value=formatAmountInput(plan.amount_minor<0?-plan.amount_minor:plan.amount_minor);

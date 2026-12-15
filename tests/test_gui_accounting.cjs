@@ -36,12 +36,12 @@ test('Native transfer plans keep per-side dates, require one actual date and rej
       await amount.fill(language==='it-IT'?'6,00':'6.00');await expect(consent).not.toBeChecked();
       await consent.check();await date.fill('2026-11-29');await expect(consent).not.toBeChecked();await expect(save).toBeDisabled();
       assert.deepEqual(await oracle(),prepared,'Future actual date cannot change any table');
-      // The native schema range is authoritative even if browser date input
-      // supports earlier years. This is a real refused HTTP write, not a mock.
-      await date.fill('1899-12-31');await consent.check();observed.expectHttpFailure('/api/plans/confirm',400);
-      const refused=page.waitForResponse(response=>response.url().endsWith('/api/plans/confirm'));
-      await save.click();assert.equal((await refused).status(),400);
-      await expect(dialog.locator('[role=alert]')).not.toBeEmpty();assert.deepEqual(await oracle(),prepared);
+      // The field carries the engine's first day as its minimum, so an earlier day is refused before any request.
+      // The engine's own refusal of the same day is covered in tests/test_plans_confirm.py.
+      await date.fill('1899-12-31');await consent.check();
+      await save.click();await expect(date).toHaveAttribute('aria-invalid','true');await expect(date).toBeFocused();
+      assert.equal(observed.calls.filter(call=>call.path==='/api/plans/confirm').length,writesBefore,'No request for a day before the range');
+      await expect(dialog.locator('.field-validation[role=alert]')).not.toBeEmpty();assert.deepEqual(await oracle(),prepared);
       await date.fill('2026-11-28');await consent.check();await save.click();await expect(dialog).not.toBeVisible();
       const result=await oracle(),ids=prepared.planned.filter(row=>row.transfer_id===planned.transfer_id).map(row=>row.id);
       const matched=result.matches.filter(row=>ids.includes(row.planned_id));assert.equal(matched.length,2);

@@ -267,7 +267,7 @@ test('Synthetic one-profile dark dashboard and 200% CSS reflow',async()=>{
     for(const route of ['dashboard','transactions','import','settings']){await view(page,route);await noOverflow(page);}
   }finally{await page.close();}
 });
-test("Date inputs expose the Remix calendar and open the native picker",async()=>{
+test("Date inputs expose the Remix calendar button, which alone opens the native picker; a field click keeps typing",async()=>{
   await run({locale:"it-IT",viewport:{width:390,height:844},colorScheme:"dark"},"multiple",async page=>{
     await page.evaluate(()=>{
       window.datePickerCalls=[];
@@ -283,13 +283,16 @@ test("Date inputs expose the Remix calendar and open the native picker",async()=
       const button=field.locator("..").getByRole("button",{name:"Apri calendario"});
       assert.equal(await button.locator("use").getAttribute("href"),"/assets/calendar-2-line.svg");
       assert.equal(await button.isVisible(),true);
+      // A click in the field leaves the keyboard to the field: no picker, and typed digits reach the segments.
       const previous=await page.evaluate(()=>window.datePickerCalls.length);
       await field.click({position:{x:8,y:12}});
+      assert.deepEqual(await page.evaluate(n=>window.datePickerCalls.slice(n),previous),[]);
+      await expect(field).toBeFocused();
+      await page.keyboard.type("11052026");
+      assert.match(await field.inputValue(),/^2026-(05-11|11-05)$/,"The browser's own field order decides day or month first");
+      await button.press("Enter");
       assert.deepEqual(await page.evaluate(n=>window.datePickerCalls.slice(n),previous),[key]);
       if(!previous)await page.keyboard.press("Escape");
-      const count=await page.evaluate(()=>window.datePickerCalls.length);
-      await button.press("Enter");
-      assert.deepEqual(await page.evaluate(n=>window.datePickerCalls.slice(n),count),[key]);
     };
     await page.locator("[data-view=transactions]").click();
     await check(page.locator("#filter-from"),"filter-from");

@@ -300,7 +300,7 @@
         <div class="date-field">
           <label for="filter-from"><span data-i18n="common.period.from">Dal</span></label>
           <span class="date-input-wrap">
-            <input type="date" id="filter-from">
+            <input type="date" id="filter-from" min="1900-01-01" max="2199-12-31">
             <button
                 type="button"
                 class="date-picker-button"
@@ -318,7 +318,7 @@
         <div class="date-field">
           <label for="filter-to"><span data-i18n="common.period.to">Al</span></label>
           <span class="date-input-wrap">
-            <input type="date" id="filter-to">
+            <input type="date" id="filter-to" min="1900-01-01" max="2199-12-31">
             <button
                 type="button"
                 class="date-picker-button"
@@ -994,7 +994,7 @@
         <div class="date-field">
           <label for="planned-date"><span data-i18n="plans.fields.planned_date">Data prevista</span></label>
           <span class="date-input-wrap">
-            <input id="planned-date" type="date" min="1900-01-01" max="2200-12-31" required="">
+            <input id="planned-date" type="date" min="1900-01-01" max="2199-12-31" required="">
             <button type="button" id="open-planned-date" class="date-picker-button" aria-label="Apri calendario" data-i18n-aria-label="common.open_calendar">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <use href="/assets/calendar-2-line.svg"></use>
@@ -1143,7 +1143,7 @@
         <div class="date-field">
           <label for="edit-date"><span data-i18n="common.fields.date">Data</span></label>
           <span class="date-input-wrap">
-            <input id="edit-date" type="date" required="">
+            <input id="edit-date" type="date" min="1900-01-01" max="2199-12-31" required="">
             <button type="button" id="open-edit-date" class="date-picker-button" aria-label="Apri calendario" data-i18n-aria-label="common.open_calendar">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <use href="/assets/calendar-2-line.svg"></use>

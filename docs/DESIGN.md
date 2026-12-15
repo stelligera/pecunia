@@ -177,7 +177,11 @@ One floating notification area shows feedback:
 ### Forms and tables
 
 - Every control has a visible label. Invalid fields get `aria-invalid` and a described error.
-- Dates use native date inputs bounded to the engine's range.
+- Dates use native date inputs bounded to the engine's range (1900-01-01 to 2199-12-31; a plan confirmation ends
+  today). A click in the field leaves the keyboard to it; only the calendar button (or the browser's own shortcut)
+  opens the picker. The field order follows the browser or system language. An incomplete, impossible or
+  out-of-range day gets `validation.date_invalid` with the field's own range; a date filter shows it when focus
+  leaves the field and is not applied meanwhile. Export does not open until both date filters are valid or empty.
 - Large tables scroll inside their own region; import previews have resizable columns (drag, arrow keys, or a
   numeric width dialog).
 
