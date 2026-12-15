@@ -118,6 +118,9 @@ flowchart TB
 - Import reads CSV and XLSX only, up to 15 MiB, 50,000 rows, 200 columns and 1,000 characters per cell. Formulas
   are not evaluated: only the values saved in the workbook are read.
 - CSV files must be UTF-8; other files are read as Windows-1252 with a warning.
+- Text dates are read only in numeric form or with Italian or English month names in the forms listed in
+  [FINANCIAL-ENGINE.md](FINANCIAL-ENGINE.md#models). Other languages, weekday names, two-digit years and dates with
+  a time are not read.
 - Duplicate detection compares product, date, amount and description. Two different bank transactions with the same
   values are shown as possible duplicates and need your decision.
 - An export is refused as a whole if a text cannot be written exactly in Excel. Excel desktop 16.0 has been checked

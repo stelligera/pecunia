@@ -282,6 +282,27 @@ models per profile. Models are exchanged as JSON (`"format": "pecunia-import-tem
 a list of `templates`); the file contains no financial data. A name conflict on import is reported, never renamed
 automatically.
 
+Dates are read by the engine only, with the same rules in the model test, the preview and the import:
+
+- Native XLSX dates (either workbook epoch) at midnight. A time of day is refused; a 1900-system
+  1900-02-28 is refused as ambiguous, because it may be the non-existent 1900-02-29.
+- Numeric text `DD/MM/YYYY`, `MM/DD/YYYY` or `YYYY-MM-DD` with one separator among `/`, `-` and `.`.
+  `date_format` gives the order of these dates; with `auto` only one order may read every numeric text date of the
+  file (when every day equals its month both orders agree and `dmy` is used).
+- Text with the month in letters, in Italian or English, in every `date_format`: full names and three-letter
+  abbreviations (also English `Sept`), in any case, an abbreviation optionally followed by a dot.
+  Day, month, year in both languages (`12 dicembre 2026`, `12 dic. 2026`, `12 Dec 2026`). English also accepts
+  month, day, year with an optional comma before the year (`December 12, 2026`) and a correct ordinal suffix on the
+  day (`12th`, `1st`, `22nd`, `23rd`). Parts are separated by spaces, tabs or no-break spaces.
+  The vocabulary is fixed: neither the system locale nor the interface language takes part. These dates name the
+  month, so they neither need nor decide the order of numeric dates: in `auto` they leave the order to the numeric
+  text, and a file with only such dates and native dates reports no order (`date_format` null in the result).
+
+Years have four digits and every date is a real day from 1900-01-01 to 2199-12-31, normalised to `YYYY-MM-DD`.
+Any other text, including a two-digit year, a wrong ordinal, an unknown word, a time or trailing text, is a
+`date.invalid` row problem with an explicit order. With `auto` no order reads it, so the whole model is refused
+(`data.invalid` on `model.date_format`) rather than the row being dropped.
+
 ### Row problems and warnings
 
 Every data row gives one candidate movement or at least one row problem, identified by a stable code:

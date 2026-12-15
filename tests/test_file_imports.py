@@ -12,9 +12,10 @@ from unittest.mock import patch
 
 import sqlcipher3
 
-from pecunia import file_imports, import_commit, ledger, storage
+from pecunia import file_imports, import_commit, ledger, settings, storage
 from pecunia.file_imports import ImportWorkspace, export_models, import_models, model_from_object, validate_models
 from pecunia.import_commit import ImportRowChoice
+from pecunia.import_preview import EXISTING, NEW, POSSIBLE
 from pecunia.storage import StorageError
 from tests.test_import_inspect import workbook_bytes
 from tests.test_import_preview import PreviewTestCase, model, statement
@@ -169,6 +170,60 @@ class WorkspaceTests(PreviewTestCase):
                           preview.rows[0].candidate.amount_minor), ("Bank", 3, 123))
         self.refused("data.invalid", self.confirm, preview_id, rows=[selected(3)], currency=True)
         self.assertEqual(self.confirm(preview_id, rows=[selected(3)], currency=False).created_count, 1)
+
+    def test_month_name_dates_flow_from_model_test_to_preview_and_commit(self) -> None:
+        # A saved "auto" model keeps its stored definition; the same backend rules serve test, preview and commit.
+        settings.save_settings(self.db, self.revision, import_models=[model(date_format="auto")])
+        definition_before = self.db.execute("SELECT definition FROM import_models").fetchone()[0]
+        saved = settings.read_settings(self.db).import_models[0]
+        data = statement("12 dicembre 2026;Italian synthetic row;-1,50", "December 13th, 2026;English row;2,01",
+                         "14 Dec. 2026;Abbreviated row;-3", "31 aprile 2026;Impossible day;-4",
+                         "15/12/2026;Numeric row;-5")
+        file_id = self.workspace.upload(data, "named.csv")
+        # "auto" refuses the invalid month-name date as it refuses any malformed text: nothing is written.
+        self.refused("data.invalid", self.workspace.test, self.db, file_id, saved)
+        self.refused("data.invalid", self.workspace.preview, self.db, file_id, saved, self.checking)
+        explicit = model(date_format="dmy")
+        tested = self.workspace.test(self.db, file_id, explicit)
+        preview_id, preview = self.workspace.preview(self.db, file_id, explicit, self.checking)
+        expected = [(2, "2026-12-12", "expense", 150), (3, "2026-12-13", "income", 201),
+                    (4, "2026-12-14", "expense", 300), (6, "2026-12-15", "expense", 500)]
+        for result in (tested, preview.application):
+            self.assertEqual([(c.source_row, c.date, c.kind, c.amount_minor) for c in result.candidates], expected)
+            self.assertEqual([(i.source_row, i.field, i.problem) for i in result.row_issues],
+                             [(5, "date", "date.invalid")])
+        self.assertEqual([(row.source_row, row.classification) for row in preview.rows],
+                         [(2, NEW), (3, NEW), (4, NEW), (6, NEW)])
+        self.refused("data.invalid", self.confirm, preview_id, rows=[selected(5)])  # an invalid row is no candidate
+        preview_id, preview = self.workspace.preview(self.db, file_id, explicit, self.checking)
+        result = self.confirm(preview_id, rows=[selected(2), selected(3), selected(4), selected(6)],
+                              revision=preview.revision)
+        self.assertEqual(result.created_count, 4)
+        self.assertEqual(self.db.execute(
+            "SELECT source_row,date,amount_minor,product_id FROM transactions WHERE import_batch_id=?"
+            " ORDER BY source_row", (result.batch_id,)).fetchall(),
+            [(2, "2026-12-12", -150, self.checking), (3, "2026-12-13", 201, self.checking),
+             (4, "2026-12-14", -300, self.checking), (6, "2026-12-15", -500, self.checking)])
+        self.assertEqual(self.db.execute("SELECT file_name,file_sha256,created_count FROM import_batches WHERE id=?",
+                                         (result.batch_id,)).fetchone(),
+                         ("named.csv", hashlib.sha256(data).hexdigest(), 4))
+        # The same file again: already imported. A numeric file with the same day: a possible duplicate, because the
+        # day is the same ISO date whatever the language of the month.
+        file_id = self.workspace.upload(data, "named.csv")
+        _, again = self.workspace.preview(self.db, file_id, explicit, self.checking)
+        self.assertEqual({row.classification for row in again.rows}, {EXISTING})
+        numeric = self.workspace.upload(statement("12/12/2026;Italian synthetic row;-1,50"), "numeric.csv")
+        _, numeric_preview = self.workspace.preview(self.db, numeric, explicit, self.checking)
+        self.assertEqual([row.classification for row in numeric_preview.rows], [POSSIBLE])
+        # An unresolved numeric ambiguity next to valid month-name dates still refuses "auto" without writing.
+        ambiguous = self.workspace.upload(statement("12 dicembre 2026;A;-1", "01/11/2026;B;-1", "02/03/2026;C;-1"),
+                                          "ambiguous.csv")
+        self.refused("data.invalid", self.workspace.preview, self.db, ambiguous, saved, self.checking)
+        valid_auto = self.workspace.upload(statement("12 dicembre 2026;A;-1", "December 1st, 2026;B;-1"), "auto.csv")
+        self.assertEqual([c.date for c in self.workspace.test(self.db, valid_auto, saved).candidates],
+                         ["2026-12-12", "2026-12-01"])
+        self.assertEqual(self.db.execute("SELECT definition FROM import_models").fetchone()[0], definition_before)
+        self.assertEqual(settings.read_settings(self.db).import_models, (saved,))
 
     def test_clear_invalidates_both_file_and_preview(self) -> None:
         preview_id, _ = self.make_preview()

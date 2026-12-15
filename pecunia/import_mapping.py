@@ -16,7 +16,9 @@ Rules, chosen to never guess (the interface's model test, `import/model/test`, u
   otherwise the only worksheet allowed by `sheet_names` (or the only worksheet). Never the first by default.
 - CSV separator: the model's one; with "auto" only if `import_inspect` recognises exactly one.
 - Dates: text DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD with one separator among "/", "-", "."; four-digit years only;
-  real days from 1900-01-01 to 2199-12-31; "auto" only if a single order reads every text date of the column.
+  real days from 1900-01-01 to 2199-12-31; "auto" only if a single order reads every numeric text date of the
+  column. Text with the month in letters follows a fixed Italian and English grammar (`_month_name_date_parts`)
+  in every order setting: it names the month, so it neither needs nor decides the numeric order.
   XLSX date cells come already converted by openpyxl with the workbook epoch. In the 1900 system openpyxl gives
   1900-02-28 both for serial 59 (that day) and for serial 60 (Excel's non-existent 1900-02-29), so a native
   1900-02-28 is refused as ambiguous (ISO `t="d"` cells come back the same way and are refused
@@ -72,6 +74,26 @@ _AMOUNT = {
 }
 _LOOKS_LIKE_GROUPED = re.compile(r"[+-]?[0-9]{1,3}[.,][0-9]{3}")  # "1.234" or "1,234": thousands or 3 decimals?
 _CURRENCY_CODE = re.compile(r"[A-Z]{3}")
+
+# Dates with the month in letters: a fixed Italian and English vocabulary, never the system locale or the interface
+# language. The patterns take ASCII letters and digits only and match case-sensitively, so a look-alike character
+# (such as the Kelvin sign) never becomes a month letter; the month token is lowered afterwards.
+_ITALIAN_MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
+                   "ottobre", "novembre", "dicembre")
+_ITALIAN_ABBREVIATIONS = ("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
+_ENGLISH_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+                   "november", "december")
+_ENGLISH_ABBREVIATIONS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH_NUMBERS = {name: number for names in (_ITALIAN_MONTHS, _ITALIAN_ABBREVIATIONS, _ENGLISH_MONTHS,
+                                             _ENGLISH_ABBREVIATIONS) for number, name in enumerate(names, start=1)}
+_MONTH_NUMBERS["sept"] = 9
+_ABBREVIATIONS = frozenset(_ITALIAN_ABBREVIATIONS + _ENGLISH_ABBREVIATIONS + ("sept",))  # may end with a dot
+_ENGLISH_MONTH_NAMES = frozenset(_ENGLISH_MONTHS + _ENGLISH_ABBREVIATIONS + ("sept",))  # may take ordinals, month first
+_GAP = r"[ \t\u00a0]+"  # spaces, tabs and no-break spaces between the parts
+# "12 dicembre 2026", "12th Dec. 2026": day, optional ordinal suffix, month, optional dot, four-digit year.
+_DAY_MONTH_YEAR = re.compile(rf"([0-9]{{1,2}})([A-Za-z]{{2}})?{_GAP}([A-Za-z]+)(\.?){_GAP}([0-9]{{4}})")
+# "December 12, 2026", "Dec. 12th 2026": month, optional dot, day, optional ordinal suffix, optional comma, year.
+_MONTH_DAY_YEAR = re.compile(rf"([A-Za-z]+)(\.?){_GAP}([0-9]{{1,2}})([A-Za-z]{{2}})?,?{_GAP}([0-9]{{4}})")
 
 
 @dataclass(frozen=True)
@@ -406,11 +428,47 @@ def _as_text(value) -> str | None:
 
 
 def _looks_like_date(text: str) -> bool:
+    """True for the shape of any text date the import reads, valid day or not (the currency-column guard)."""
     text = text.strip()
-    return bool(_DMY_OR_MDY.fullmatch(text) or _YMD.fullmatch(text))
+    return bool(_DMY_OR_MDY.fullmatch(text) or _YMD.fullmatch(text)) or _month_name_date_parts(text) is not None
 
 
 # Dates
+
+
+def _ordinal_suffix(day: int) -> str:
+    """The English ordinal suffix of a day: 1st, 2nd, 3rd, 4th, but 11th, 12th, 13th, then 21st, 22nd, 23rd."""
+    if 11 <= day % 100 <= 13:
+        return "th"
+    return {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+
+
+def _month_name_date_parts(text: str) -> tuple[int, int, int] | None:
+    """(year, month, day) of an Italian or English date with the month in letters, or None if the text does not
+    follow the grammar exactly. The calendar (real day, year range) is checked later by `_iso_or_none`.
+
+    Accepted: day month year in either language ("12 dicembre 2026", "12 Dec. 2026"); English only, month day year
+    with an optional comma before the year ("December 12, 2026") and an English ordinal suffix on the day ("12th").
+    The month names the month, so these dates never depend on, or decide, the order of numeric dates."""
+    text = text.strip()
+    found = _DAY_MONTH_YEAR.fullmatch(text)
+    if found:
+        day, suffix, month, dot, year = found.groups()
+        month_first = False
+    else:
+        found = _MONTH_DAY_YEAR.fullmatch(text)
+        if not found:
+            return None
+        month, dot, day, suffix, year = found.groups()
+        month_first = True
+    month = month.lower()
+    if month not in _MONTH_NUMBERS or (dot and month not in _ABBREVIATIONS):
+        return None
+    if (month_first or suffix) and month not in _ENGLISH_MONTH_NAMES:
+        return None  # Italian dates put the day first and take no ordinal suffix
+    if suffix and (day.startswith("0") or suffix.lower() != _ordinal_suffix(int(day))):
+        return None
+    return int(year), _MONTH_NUMBERS[month], int(day)
 
 
 def _date_parts(text: str, order: str) -> tuple[int, int, int] | None:
@@ -436,10 +494,15 @@ def _iso_or_none(parts: tuple[int, int, int] | None) -> str | None:
 
 
 def _resolve_date_format(date_format: str, values: list) -> str | None:
-    """The order of the text dates: the model's, or with "auto" the only one that reads all of them."""
-    texts = [v for v in values if isinstance(v, str) and v.strip()]
+    """The order of the numeric text dates: the model's, or with "auto" the only one that reads all of them.
+
+    A valid date with the month in letters gives no evidence about the order and is left out of the choice. Any
+    other text, an invalid month-name date included, must still be read by the chosen order, so a malformed date
+    keeps refusing "auto" instead of being dropped. None: no text needs an order (native and month-name dates)."""
     if date_format != "auto":
         return date_format
+    texts = [value for value in values if isinstance(value, str) and value.strip()
+             and _iso_or_none(_month_name_date_parts(value)) is None]
     if not texts:
         return None
     readable = [order for order in ("dmy", "mdy", "ymd")
@@ -474,7 +537,10 @@ def _parse_date(value, date_format: str | None, epoch_1900: bool, source_row: in
     if not isinstance(value, str):
         issues.append(RowIssue(source_row, "date", "date.not_a_date"))
         return None
-    iso = _iso_or_none(_date_parts(value, date_format)) if date_format else None
+    parts = _month_name_date_parts(value)
+    if parts is None and date_format:  # date_format None: auto found no numeric text to read
+        parts = _date_parts(value, date_format)
+    iso = _iso_or_none(parts)
     if iso is None:
         issues.append(RowIssue(source_row, "date", "date.invalid"))
     return iso

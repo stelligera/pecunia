@@ -438,5 +438,199 @@ class HistoricDatesAndDateHeaders(MappingTestCase):
                                                (4, "currency", "currency.unrecognised")])
 
 
+ITALIAN_MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
+                  "ottobre", "novembre", "dicembre")
+ITALIAN_ABBREVIATIONS = ("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
+ENGLISH_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                  "November", "December")
+ENGLISH_ABBREVIATIONS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+class MonthNameDates(MappingTestCase):
+    """Italian and English dates with the month in letters, read by the same backend rules as numeric dates."""
+
+    def rows(self, *rows: str) -> bytes:
+        # ";" is explicit in the model: dates such as "December 12, 2026" contain a comma.
+        return csv_file("Data;Descrizione;Importo", *rows)
+
+    def dates(self, texts, date_format: str = "dmy"):
+        """Apply the model to one row per text; returns (candidate ISO dates by row, issues, resolved order)."""
+        result = self.apply(self.rows(*[f"{text};Row;-1" for text in texts]),
+                            model=model(delimiter=";", date_format=date_format))
+        return {c.source_row: c.date for c in result.candidates}, self.issues(result), result.date_format
+
+    def assertAllInvalid(self, texts) -> None:
+        candidates, issues, _ = self.dates(texts)
+        self.assertEqual(candidates, {})
+        self.assertEqual(issues, [(row, "date", "date.invalid") for row in range(2, 2 + len(texts))])
+
+    def test_every_month_in_both_languages_full_abbreviated_and_dotted(self) -> None:
+        for number in range(1, 13):
+            iso = f"2026-{number:02d}-07"
+            italian, italian_short = ITALIAN_MONTHS[number - 1], ITALIAN_ABBREVIATIONS[number - 1]
+            english, english_short = ENGLISH_MONTHS[number - 1], ENGLISH_ABBREVIATIONS[number - 1]
+            texts = [f"7 {italian} 2026", f"07 {italian_short} 2026", f"7 {italian_short}. 2026",
+                     f"7 {english} 2026", f"7 {english_short} 2026", f"7 {english_short}. 2026",
+                     f"7th {english} 2026", f"{english} 7, 2026", f"{english} 7 2026", f"{english} 7th, 2026",
+                     f"{english_short}. 7th, 2026", f"{english_short} 07, 2026"]
+            for date_format in ("dmy", "mdy", "ymd", "auto"):
+                with self.subTest(month=number, date_format=date_format):
+                    candidates, issues, resolved = self.dates(texts, date_format)
+                    self.assertEqual((candidates, issues), ({row: iso for row in range(2, 2 + len(texts))}, []))
+                    # Named dates alone never choose a numeric order; an explicit order is kept as it is.
+                    self.assertEqual(resolved, None if date_format == "auto" else date_format)
+        self.assertEqual(self.dates(["7 Sept 2026", "7 sept. 2026", "Sept 7th, 2026"])[0],
+                         {2: "2026-09-07", 3: "2026-09-07", 4: "2026-09-07"})
+
+    def test_case_and_ordinary_spacing_are_accepted(self) -> None:
+        texts = ["12 DICEMBRE 2026", "12 Dic. 2026", "12 dIc 2026", "  12   dicembre\t2026  ", "12\u00a0dic.\u00a02026",
+                 "december 12TH, 2026", "DEC 12th,  2026", "12TH DECEMBER 2026", " December\t12,2026"]
+        candidates, issues, _ = self.dates(texts)
+        self.assertEqual(issues, [(10, "date", "date.invalid")])  # "December\t12,2026": no space after the comma
+        self.assertEqual(set(candidates.values()), {"2026-12-12"})
+        self.assertEqual(sorted(candidates), list(range(2, 10)))
+
+    def test_english_ordinal_suffixes_must_be_the_correct_ones(self) -> None:
+        good = {1: "st", 2: "nd", 3: "rd", 4: "th", 10: "th", 11: "th", 12: "th", 13: "th", 14: "th", 20: "th",
+                21: "st", 22: "nd", 23: "rd", 24: "th", 30: "th", 31: "st"}
+        texts = [f"{day}{suffix} January 2026" for day, suffix in good.items()]
+        texts += [f"January {day}{suffix}, 2026" for day, suffix in good.items()]
+        candidates, issues, _ = self.dates(texts)
+        self.assertEqual(issues, [])
+        self.assertEqual(list(candidates.values()), [f"2026-01-{day:02d}" for day in good] * 2)
+        wrong = ["1th January 2026", "2st January 2026", "3nd January 2026", "4rd January 2026", "11st January 2026",
+                 "12nd January 2026", "13rd January 2026", "21th January 2026", "22th January 2026",
+                 "23th January 2026", "31th January 2026", "January 1th, 2026", "January 11st, 2026",
+                 "01st January 2026", "12 th January 2026", "12xx January 2026", "12th, January 2026",
+                 "12th dicembre 2026", "12th dic 2026", "dicembre 12, 2026", "dic 12 2026"]
+        self.assertAllInvalid(wrong)
+
+    def test_unknown_tokens_punctuation_trailing_text_and_times_are_row_errors(self) -> None:
+        wrong = ["12 dicembre 26", "12 December", "dicembre 2026", "12 dicembr 2026", "12 decembre 2026",
+                 "12 dice 2026", "12 dicem. 2026", "12 dicembre. 2026", "12 December. 2026", "12 dic.. 2026",
+                 "12 dic . 2026", "12. dicembre 2026", "12, December 2026", "12 December, 2026", "December 12 , 2026",
+                 "December 12,2026", "December, 12 2026", "December 12,, 2026", "12-dic-2026", "12/Dec/2026",
+                 "12dicembre 2026", "12 dicembre2026", "12 December 2026 10:00", "12 December 2026T00:00",
+                 "12 December 2026 x", "Monday 12 December 2026", "12 December 2026.", "+12 December 2026",
+                 "123 December 2026", "12 December 02026", "\u0661\u0662 dicembre 2026",
+                 "12 dicembre \uff12\uff10\uff12\uff16",
+                 "12 \u212aan 2026", "12 Ja\u0144 2026", "1/2 dicembre 2026"]
+        self.assertAllInvalid(wrong)
+
+    def test_calendar_leap_days_and_year_bounds(self) -> None:
+        valid = {"29 febbraio 2028": "2028-02-29", "February 29th, 2000": "2000-02-29", "1 gennaio 1900": "1900-01-01",
+                 "December 31st, 2199": "2199-12-31", "28 Feb 1900": "1900-02-28", "30 aprile 2026": "2026-04-30"}
+        candidates, issues, _ = self.dates(list(valid))
+        self.assertEqual((list(candidates.values()), issues), (list(valid.values()), []))
+        wrong = ["29 febbraio 2027", "29 Feb 1900", "February 29th, 2100", "31 aprile 2026", "31 Sept 2026",
+                 "0 gennaio 2026", "January 0th, 2026", "32 January 2026", "31 dicembre 1899", "1st January 2200",
+                 "1 gennaio 0000", "1 gennaio 9999"]
+        self.assertAllInvalid(wrong)
+
+    def test_the_cell_length_bound_still_applies(self) -> None:
+        padded = "12" + " " * 30 + "dicembre 2026"  # 45 characters: refused before any parsing, as numeric text
+        candidates, issues, _ = self.dates([padded, "12 dicembre 2026"])
+        self.assertEqual((candidates, issues), ({3: "2026-12-12"}, [(2, "date", "date.invalid"),
+                                                                    (2, "date", "date.missing")]))
+        numeric = self.dates(["01/11/2026" + " " * 31])[1]  # the existing behaviour of an over-long cell
+        self.assertEqual(numeric, [(2, "date", "date.invalid"), (2, "date", "date.missing")])
+
+    def test_explicit_orders_keep_controlling_numeric_text_next_to_named_dates(self) -> None:
+        texts = ["12 dicembre 2026", "December 12th, 2026", "03/04/2026", "2026-04-03", "13/14/2026", "not a date"]
+        for date_format, numeric, iso_order in (("dmy", "2026-04-03", None), ("mdy", "2026-03-04", None),
+                                                ("ymd", None, "2026-04-03")):
+            with self.subTest(date_format=date_format):
+                candidates, issues, resolved = self.dates(texts, date_format)
+                expected = {2: "2026-12-12", 3: "2026-12-12"}
+                expected.update({4: numeric} if numeric else {})
+                expected.update({5: iso_order} if iso_order else {})
+                self.assertEqual((candidates, resolved), (expected, date_format))
+                self.assertEqual([row for row, _, _ in issues], [row for row in range(4, 8) if row not in expected])
+                self.assertEqual({problem for _, _, problem in issues}, {"date.invalid"})
+
+    def test_auto_resolves_only_numeric_text_and_named_dates_give_no_evidence(self) -> None:
+        named = ["12 dicembre 2026", "December 1st, 2026", "1 Dec 2026"]
+        # One unambiguous numeric date decides, the named ones are read in their own grammar.
+        candidates, issues, resolved = self.dates(named + ["13/11/2026", "02/03/2026"], "auto")
+        self.assertEqual((resolved, issues, candidates[5], candidates[6]), ("dmy", [], "2026-11-13", "2026-03-02"))
+        candidates, _, resolved = self.dates(named + ["11/13/2026", "02/03/2026"], "auto")
+        self.assertEqual((resolved, candidates[6]), ("mdy", "2026-02-03"))
+        candidates, _, resolved = self.dates(named + ["2026-11-13"], "auto")
+        self.assertEqual((resolved, candidates[5]), ("ymd", "2026-11-13"))
+        # Equal day and month: both orders give the same days, as before.
+        candidates, _, resolved = self.dates(named + ["05/05/2026"], "auto")
+        self.assertEqual((resolved, candidates[5]), ("dmy", "2026-05-05"))
+        # Ambiguous, conflicting or malformed numeric text stays a blocking model error next to valid named dates,
+        # whatever the language or layout of those named dates (a month-first English date is no MDY evidence).
+        for extra in (["01/11/2026", "02/03/2026"], ["13/11/2026", "11/13/2026"], ["01/11/2026", "garbage"],
+                      ["31 aprile 2026"], ["12th dicembre 2026"], ["13/11/2026", "12 December 2026 10:00"]):
+            with self.subTest(extra=extra):
+                self.assertRefused("data.invalid", self.rows(*[f"{t};Row;-1" for t in named + extra]),
+                                   "model.date_format", model=model(delimiter=";", date_format="auto"))
+
+    def test_named_and_numeric_dates_give_the_same_iso_day_in_any_language(self) -> None:
+        texts = ["12 dicembre 2026", "12 dic. 2026", "12 December 2026", "12 Dec 2026", "12th December 2026",
+                 "December 12, 2026", "December 12th, 2026", "12/12/2026"]
+        for date_format in ("dmy", "auto"):
+            with self.subTest(date_format=date_format):
+                candidates, issues, _ = self.dates(texts, date_format)
+                self.assertEqual((set(candidates.values()), len(candidates), issues), ({"2026-12-12"}, 8, []))
+        self.assertEqual(self.dates(["January 2nd, 2026"])[0], {2: "2026-01-02"})
+
+    def test_currency_guard_recognises_named_dates_and_keeps_numeric_ones(self) -> None:
+        for text in ("12 dic 2026", "12 dicembre 2026", "December 12th, 2026", "Dec. 12 2026", "31 aprile 2026",
+                     "02/11/2026", "2026-11-02"):
+            with self.subTest(currency=text):
+                self.assertTrue(import_mapping._looks_like_date(text))
+                self.assertRefused("import.currency_column_dates",
+                                   csv_file("Data;Descrizione;Importo;Valuta", f"01/11/2026;A;-1;{text}"),
+                                   model=model(delimiter=";", currency_headers=["Valuta"]))
+        for text in ("EUR", "eur", "Dec", "12", "December", "12 EUR 2026", ""):
+            with self.subTest(not_a_date=text):
+                self.assertFalse(import_mapping._looks_like_date(text))
+        # A valid named date in the date column does not hide a date in the currency column.
+        self.assertRefused("import.currency_column_dates",
+                           csv_file("Data;Descrizione;Importo;Valuta", "12 dicembre 2026;A;-1;02/11/2026"),
+                           model=model(delimiter=";", currency_headers=["Valuta"]))
+        accepted = self.apply(csv_file("Data;Descrizione;Importo;Valuta", "12 dicembre 2026;A;-1;EUR"),
+                              model=model(delimiter=";", currency_headers=["Valuta"]))
+        self.assertEqual([(c.date, c.currency) for c in accepted.candidates], [("2026-12-12", "EUR")])
+
+    def book(self, cells: list, *, epoch=None) -> bytes:
+        workbook = openpyxl.Workbook()
+        if epoch is not None:
+            workbook.epoch = epoch
+        sheet = workbook.active
+        sheet.append(["Data", "Descrizione", "Importo"])
+        for number, cell in enumerate(cells, start=2):
+            sheet.append([cell, f"Row {number}", -1])
+            if not isinstance(cell, str):
+                sheet.cell(row=number, column=1).number_format = "d mmmm yyyy"  # shown with the month in letters
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+        return buffer.getvalue()
+
+    def test_xlsx_text_cells_and_native_cells_in_both_epochs(self) -> None:
+        cells = ["12 dicembre 2026", "December 12th, 2026", datetime(2026, 12, 12), "13/11/2026",
+                 datetime(2026, 12, 12, 9, 30), "31 aprile 2026", datetime(1900, 2, 28)]
+        result = self.apply(self.book(cells), file_name="b.xlsx", model=model(date_format="dmy"))
+        self.assertEqual([(c.source_row, c.date) for c in result.candidates],
+                         [(2, "2026-12-12"), (3, "2026-12-12"), (4, "2026-12-12"), (5, "2026-11-13")])
+        self.assertEqual(self.issues(result), [(6, "date", "date.has_time"), (7, "date", "date.invalid"),
+                                               (8, "date", "date.ambiguous_excel_serial")])
+        # Auto: native and named cells need no numeric order; numeric text still decides it alone.
+        only_named = self.apply(self.book(cells[:3]), file_name="b.xlsx", model=model(date_format="auto"))
+        self.assertEqual((only_named.date_format, [c.date for c in only_named.candidates]),
+                         (None, ["2026-12-12"] * 3))
+        decided = self.apply(self.book(cells[:4]), file_name="b.xlsx", model=model(date_format="auto"))
+        self.assertEqual((decided.date_format, decided.candidates[3].date), ("dmy", "2026-11-13"))
+        self.assertRefused("data.invalid", self.book(cells[:3] + ["01/11/2026", "02/03/2026"]), "model.date_format",
+                           file_name="b.xlsx", model=model(date_format="auto"))
+        mac = self.apply(self.book(["1 Jan 1904", datetime(1904, 1, 2), "February 28th, 1904", datetime(2026, 12, 12)],
+                                   epoch=CALENDAR_MAC_1904), file_name="b.xlsx", model=model(date_format="auto"))
+        self.assertEqual(([c.date for c in mac.candidates], self.issues(mac), mac.date_format),
+                         (["1904-01-01", "1904-01-02", "1904-02-28", "2026-12-12"], [], None))
+
+
 if __name__ == "__main__":
     unittest.main()

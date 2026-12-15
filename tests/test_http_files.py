@@ -193,6 +193,43 @@ class FileHttpTests(unittest.TestCase):
         invalid = raw[:-2] + b',"format_version":1}'
         self.assertEqual(self.parsed('/api/models/import-preview', invalid, session_id=self.sid)[0], 400)
 
+    def test_month_name_dates_through_model_test_preview_and_commit_of_a_protected_profile(self):
+        self.seed(True)
+        configuration = {**self.configuration(), 'date_format': 'auto', 'delimiter': ';'}  # dates hold commas
+        ambiguous = self.upload(csv_file('Data;Importo;Descrizione', '12 dicembre 2026;-1.00;A', '01/11/2026;-1.00;B',
+                                         '02/03/2026;-1.00;C'), 'ambiguous.csv')
+        before = self.tables()
+        for path in ('/api/models/test', '/api/import/preview'):
+            with self.subTest(path=path):
+                status, _, refused = self.parsed(path, {'file_id': ambiguous, 'product_id': self.ids['A'],
+                                                        'model': configuration} if path.endswith('preview') else
+                                                 {'file_id': ambiguous, 'model': configuration}, session_id=self.sid)
+                self.assertEqual((status, refused['error']['code']), (400, 'data.invalid'))
+        self.assertEqual(self.tables(), before)
+        data = csv_file('Data;Importo;Descrizione', '12 dicembre 2026;-12.34;Italian',
+                        'December 13th, 2026;20.00;English', '14 Dec. 2026;-1.00;Abbreviated')
+        file_id = self.upload(data, 'named.csv')
+        status, _, tested = self.parsed('/api/models/test', {'file_id': file_id, 'model': configuration},
+                                        session_id=self.sid)
+        self.assertEqual(status, 200, tested)
+        self.assertIsNone(tested['application']['date_format'])  # nothing numeric needed an order
+        expected = [[2, '2026-12-12', -1234], [3, '2026-12-13', 2000], [4, '2026-12-14', -100]]
+        signed = lambda c: c['amount_minor'] if c['kind'] == 'income' else -c['amount_minor']
+        candidates = tested['application']['candidates']
+        self.assertEqual([[c['source_row'], c['date'], signed(c)] for c in candidates], expected)
+        self.assertEqual(self.tables(), before)
+        preview = self.preview(file_id, model=configuration)
+        self.assertEqual([[r['source_row'], r['candidate']['date'], signed(r['candidate'])] for r in preview['rows']],
+                         expected)
+        status, _, committed = self.commit(preview)
+        self.assertEqual((status, committed['created_count']), (200, 3), committed)
+        with closing(profiles.open_profile(self.lock, self.profile_id, accounting.fixtures.PASSWORD)) as connection:
+            self.assertEqual([list(row) for row in connection.execute(
+                'SELECT source_row, date, amount_minor FROM transactions WHERE import_batch_id = ? ORDER BY source_row',
+                (committed['batch_id'],))], expected)
+            self.assertEqual(connection.execute('PRAGMA cipher_integrity_check').fetchall(), [])
+            self.assertEqual(connection.execute('PRAGMA foreign_key_check').fetchall(), [])
+
     def test_xlsx_preserves_numeric_cell_semantics(self):
         self.seed()
         data = workbook_bytes({'Sheet': [['Data', 'Importo', 'Descrizione'], [DAY, -12.34, 'Numeric']]})

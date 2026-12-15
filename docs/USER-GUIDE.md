@@ -144,8 +144,10 @@ flowchart LR
    For a workbook, choose the sheet.
 2. **Match the columns.** Tell Pecunia which columns hold the date, the amount (one signed column, or separate
    income and expense columns), the description and, optionally, the currency, the bank's category and a note.
-   Choose the date order and decimal separator, or leave them automatic when the file is unambiguous. Save the
-   settings as an **import template** to reuse them next time.
+   Choose the date order and decimal separator, or leave them automatic when the file is unambiguous. The date order
+   applies to numeric dates such as `03/04/2026`. Dates with the month in Italian or English letters, such as
+   `12 dicembre 2026`, `12 dic. 2026`, `12 Dec 2026` or `December 12th, 2026`, are read whatever the order and the
+   interface language. Save the settings as an **import template** to reuse them next time.
 3. **Check the transactions.** Each row is shown as:
    - **New**: selected by default;
    - **Possible duplicate**: a transaction with the same date, amount and description already exists; select it

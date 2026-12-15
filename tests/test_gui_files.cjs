@@ -1780,3 +1780,35 @@ test('Targeted import model product compatibility is specific and localised',{ti
  }finally{await context.close();await instance.stop();}
  }
 });
+
+test('Month-name import dates give the same native days in the model test whatever the interface language',{timeout:120000},async()=>{
+ // Italian and English month names in one file: the engine reads them, the interface only shows its answer.
+ const csv=Buffer.from('Data;Importo;Descrizione\n12 dicembre 2026;-12.34;Synthetic Italian month\nDecember 13th, 2026;20.01;Synthetic English month\n14 Dec. 2026;-1.00;Synthetic abbreviation\n');
+ for(const language of ['it-IT','en-GB']){
+ const instance=await fixture(),context=await browser.newContext({locale:language}),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await expect(page.locator('html')).toHaveAttribute('lang',language);
+  const initial=await native(page,observed.authority);
+  await page.locator('[data-view=settings]').click();await page.locator('#new-model').click();
+  await page.locator('#model-preview-file').setInputFiles({name:'month-names.csv',mimeType:'text/csv',buffer:csv});
+  await expect(page.locator('#model-preview-mapping-panel')).toBeVisible();
+  await page.selectOption('#model-preview-date-format','auto');await page.selectOption('#model-preview-decimal','dot');
+  for(const [field,column] of Object.entries({date:'1',amount:'2',description:'3'}))await page.selectOption('#model-preview-map-'+field,column);
+  await page.locator('#model-name').fill('Synthetic month names');
+  const answer=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/models/test');
+  await page.locator('#model-test').click();
+  const tested=await(await answer).json();
+  assert.deepEqual(tested.application.candidates.map(row=>[row.source_row,row.date,row.kind,row.amount_minor]),
+   [[2,'2026-12-12','expense',1234],[3,'2026-12-13','income',2001],[4,'2026-12-14','expense',100]]);
+  assert.equal(tested.application.date_format,null);assert.deepEqual(tested.application.row_issues,[]);
+  await expect(page.locator('#model-sample-body tr')).toHaveCount(3);
+  await expect(page.locator('#model-editor-error')).toBeHidden();
+  await shot(page,'model-month-names-'+language);
+  assert.deepEqual(await native(page,observed.authority),initial,'The model test writes nothing');
+  await page.locator('#apply-model-editor').click();await expect(page.locator('#model-editor-dialog')).not.toBeVisible();
+  const saved=await native(page,observed.authority);
+  assert.deepEqual(saved.settings.import_models.map(model=>[model.name,model.date_format]),[['Synthetic month names','auto']]);
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+ }
+});
