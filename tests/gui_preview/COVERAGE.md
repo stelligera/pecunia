@@ -35,7 +35,7 @@ Screenshots and optional pixel comparisons never approve themselves or replace b
 
 | Responsibility | Test file | Preserved checks |
 | --- | --- | --- |
-| CSV and XLSX import | [test_gui_files.cjs](../test_gui_files.cjs) | Real file selection, exact header mapping, selected source-row identity, reimport, split amounts and independent persisted data |
+| CSV and XLSX import | [test_gui_files.cjs](../test_gui_files.cjs) | Real file selection, exact header mapping, column letters from physical positions (empty A and C, Z, AA, AB), selected source-row identity, reimport, split amounts, no file read without a product, one header-error notification and independent persisted data |
 | Import consent | [test_gui_files.cjs](../test_gui_files.cjs) | Possible/contended rows, missing currency, transfer links, differing planned matches, changed authority, cancellation and no duplicate write |
 | Import models | [test_gui_files.cjs](../test_gui_files.cjs), [test_gui_validation_feedback.cjs](../test_gui_validation_feedback.cjs) | Exact headers, sheet/row reread, CSV separators, retained configuration, explicit model save, JSON round trip, collisions, superseded responses, Italian/English month-name dates read identically in either interface language, and separate negative expenses imported for the current import only with template saving disabled and explained |
 | Imported categories | [test_gui_files.cjs](../test_gui_files.cjs) | Transient proposals, individual/group/rule precedence and creation only in the import transaction |

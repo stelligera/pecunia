@@ -141,9 +141,12 @@ flowchart LR
 ```
 
 1. **Upload the file.** Choose the product the statement belongs to and the file (up to 15 MiB and 50,000 rows).
-   For a workbook, choose the sheet.
+   For a workbook, choose the sheet. A new import needs a product: without one, the page explains this and offers
+   **Create product**; previous imports remain available.
 2. **Match the columns.** Tell Pecunia which columns hold the date, the amount (one signed column, or separate
    income and expense columns), the description and, optionally, the currency, the bank's category and a note.
+   Each column shows its header and its spreadsheet letter (A … Z, AA, AB …), counted from the file's first
+   column even when that column is empty. Templates keep the header names, not the letters.
    With separate columns, choose whether expenses are written as positive or as negative amounts: Pecunia never
    guesses it and refuses a row with the wrong sign. Separate columns with negative expenses can be used for the
    current import only: they cannot be saved as a template yet, and the page says so.

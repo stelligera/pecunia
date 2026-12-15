@@ -1,5 +1,5 @@
 import {errorMessage,displayText,
-  $, actionMarkup, esc, fmtDate, money, monthNames, productFor, productSupports, productTypeBadge, productTypeLabel, productsForConfig, remixIcon, setView, showError, text, toast
+  $, actionMarkup, esc, fmtDate, money, monthNames, productFor, productSupports, productTypeBadge, productTypeLabel, productsForConfig, remixIcon, showError, showProductSettings, text, toast
 }
 from './ui.js';
 import {
@@ -390,10 +390,7 @@ function bindDashboardEvents(){
   });
   $("dashboard-empty").addEventListener('click',event=>{
     if(!event.target.closest('[data-dashboard-products]'))return;
-    setView('settings');
-    const products=$("settings-products-panel");
-    products.scrollIntoView({block:'start',behavior:'instant'});
-    products.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+    showProductSettings();
   });
   $("annual-account").addEventListener("change",renderAnnual);
   $("toggle-categories").addEventListener("click",()=>{

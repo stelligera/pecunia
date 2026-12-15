@@ -39,6 +39,17 @@ def main():
         sheet.append([datetime(2026, 11, 28), None, 0.01, "Synthetic XLSX Expense", "USD"])
         book.save(args.path)
         book.close()
+    elif args.operation == "make-xlsx-positions":
+        # Physical positions: column A and column C stay empty and the headers reach Z, AA and AB.
+        book = openpyxl.Workbook()
+        sheet = book.active
+        sheet.title = "Synthetic positions"
+        for row, values in enumerate(details["rows"], 1):
+            for column, value in enumerate(values, 1):
+                if value is not None:
+                    sheet.cell(row, column, value)
+        book.save(args.path)
+        book.close()
     elif args.operation == "make-xlsx-reinspect":
         book = openpyxl.Workbook()
         for index in range(12):

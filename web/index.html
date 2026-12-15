@@ -438,6 +438,20 @@
         <span class="step" id="step-done">3. <b data-i18n="common.actions.confirm">Conferma</b></span>
       </div>
       <div id="upload-panel" class="panel upload-panel modal-large">
+        <div id="import-no-products" class="empty-card" hidden="">
+          <div class="empty-symbol">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/bank-card-line.svg"></use>
+            </svg>
+          </div>
+          <p id="import-no-products-reason" data-i18n="imports.no_products_hint">Crea un prodotto nelle Impostazioni prima di importare i movimenti.</p>
+          <button id="import-create-product" class="primary button-with-icon" type="button" aria-describedby="import-no-products-reason">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/add-circle-line.svg"></use>
+            </svg>
+            <span data-i18n="dashboard.intro.create_product">Crea prodotto</span>
+          </button>
+        </div>
         <div class="import-options">
           <div class="product-picker" id="import-product-picker">
             <span id="import-product-label" class="field-label" data-i18n="common.fields.product">Prodotto</span>

@@ -1,5 +1,5 @@
 import {displayText,restoreFocus,
-  summaryTable, clearToast, notifyError, nativeLength, $, accountingModal, action, actionMarkup, badgeSortKey, check, clearError, confirmDeletion, consentForm, download, effectRows, errorMessage, esc, field, fileError, localError, fmtDate, guarded, handleDialogCancel, heading, list, money, operation, productFor, productIcon, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, showError, text, toast
+  summaryTable, clearToast, notifyError, nativeLength, $, accountingModal, action, actionMarkup, badgeSortKey, check, clearError, confirmDeletion, consentForm, download, effectRows, errorMessage, esc, field, fileError, localError, fmtDate, guarded, handleDialogCancel, heading, list, money, operation, productFor, productIcon, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, showError, showProductSettings, text, toast
 }
 from './ui.js';
 import {
@@ -289,8 +289,9 @@ function inspectionView(raw,base={
       // These are real inspection cells or the saved model's exact header names,
       // never a guessed mapping or a synthetic sample of financial transactions.
 
+  // `id` stays the 1-based physical position used by the controls; `letter` only displays it.
   const columns=(header?.values||[]).map((value,index)=>({
-    id:String(index+1),label:displayCell(value),usable:typeof value==='string'&&value!==''&&header.values.filter(v=>v===value).length===1,samples:(table?.sample||[]).filter(row=>row.row>header.row).map(row=>displayCell(row.values[index]??null))
+    id:String(index+1),letter:columnLetter(index+1),label:displayCell(value),usable:typeof value==='string'&&value!==''&&header.values.filter(v=>v===value).length===1,samples:(table?.sample||[]).filter(row=>row.row>header.row).map(row=>displayCell(row.values[index]??null))
   }));
   const labels={
     ...base.columns,description:base.description_headers?.[0],currency:base.currency_headers?.[0]
@@ -345,6 +346,8 @@ function invalidateReview(messageKey=null){
   $('match-import-transfers').disabled=true;
 }
 async function uploadFile(file,purpose){
+  // Checked again here because a stale view or a drop can still reach this point after the last product is gone.
+  if(purpose==='import'&&!productsForConfig().length)throw localError('data.conflict','imports.no_products_hint');
   if(!file||file.size>15*1024*1024)throw fileError('files.import_limit');
   const version=++serial,owner=captureFile();
   upload=null;
@@ -1031,6 +1034,14 @@ function setupImportPicker(){
 }
 function updateImportProduct(){
   productChanged();
+  // Without products a new import cannot be completed: CSS hides its controls while this explanation is shown.
+  // An import begun before the last product was removed is abandoned, including an upload still in flight
+  // (customBusy): resetImport advances `serial`, so uploadFile discards the late reply as superseded. resetImport
+  // clears these four values before it calls this function again, so the reset runs once.
+  const noProducts=!productsForConfig().length;
+  if(noProducts&&(customBusy||customUpload||customInspection||upload?.purpose==='import'))resetImport();
+  $("import-no-products").hidden=!noProducts;
+  $("import-file").disabled=noProducts||customBusy;
   const product=productFor($("import-account").value);
   renderImportPicker();
   I18n.applyResolvedText($("import-title"),I18n.present("imports.title"));
@@ -1050,7 +1061,6 @@ function resetImport(){
   setCustomBusy(false);
   $("custom-template").value="";
   renderImportModels();
-  $("import-file").disabled=false;
   setImportBusy(false);
   I18n.applyResolvedText($("confirm-import-label"),I18n.present("imports.commit.confirm"));
   $("preview-destination").textContent="";
@@ -1150,7 +1160,7 @@ function setCustomBusy(busy){
   updateCurrentImportOnly();
   $("custom-template").disabled=busy||!state.capabilities?.model_only_import;
   $("custom-delimiter").disabled=busy||customInspection?.file_format==='xlsx';
-  $("import-file").disabled=busy;
+  $("import-file").disabled=busy||!productsForConfig().length;
   setImportBusy(busy);
   renderModelPicker();
   if(busy)closeModelPicker();
@@ -1181,7 +1191,7 @@ function updateCustomMappingChoices(prefix="custom",inspection=customInspection)
     const current=values[field]||"";
     const select=mappingControl(prefix,"map-"+field);
     const required=field==="date"||field==="description"||(field==="amount"&&!SEPARATE_AMOUNT_MODES.includes(mappingControl(prefix,"amount-mode").value));
-    I18n.applyHTML(select,I18n.optionHTML(required?"imports.mapping.choose_column":field==="currency"?"imports.mapping.not_present":"imports.mapping.do_not_import","")+[...inspection.columns,...(inspection.unseenColumns||[])].filter(c=>!used.has(c.id)||c.id===current).map(c=>'<option '+(c.usable===false||c.unseen?'disabled ':'')+'value="'+esc(c.id)+'"'+(c.unseen?' lang="'+esc(I18n.present("models.sample.column_missing").language)+'"':'')+'>'+esc(c.label)+(c.unseen?' · '+esc(t("models.sample.column_missing")):' ['+esc(c.id)+']')+'</option>').join(""));
+    I18n.applyHTML(select,I18n.optionHTML(required?"imports.mapping.choose_column":field==="currency"?"imports.mapping.not_present":"imports.mapping.do_not_import","")+[...inspection.columns,...(inspection.unseenColumns||[])].filter(c=>!used.has(c.id)||c.id===current).map(c=>'<option '+(c.usable===false||c.unseen?'disabled ':'')+'value="'+esc(c.id)+'"'+(c.unseen?' lang="'+esc(I18n.present("models.sample.column_missing").language)+'"':'')+'>'+esc(c.label)+(c.unseen?' · '+esc(t("models.sample.column_missing")):c.letter?' ['+c.letter+']':'')+'</option>').join(""));
     select.value=current;
   }
 }
@@ -1249,7 +1259,6 @@ function renderColumnMapping(prefix,result){
   control("warning").hidden=!result.missing_headers.length;
   I18n.applyResolvedText(control("warning"),I18n.join([I18n.present("models.test.missing_columns")," ",result.missing_headers.join(", "),I18n.present("models.test.correct_matches")]));
   updateCustomAmountFields(prefix,result);
-  if(result.valid===false){control('warning').hidden=false;I18n.applyResolvedText(control('warning'),I18n.present('errors.import.header_invalid'));}
   if(result.native_notes?.length){
     const warning=control('warning');
     if(warning.hidden)warning.replaceChildren();
@@ -1862,6 +1871,7 @@ function bindImportsEvents(){
   setupImportPicker();
   $("import-account").addEventListener("change",updateImportProduct);
   bindImportDropzone($("dropzone"),$("import-file"),file=>mappingAction(()=>loadFile(file)));
+  $("import-create-product").addEventListener("click",showProductSettings);
   bindImportColumnResize($("custom-sample-head"));
   $("preview-previous").addEventListener("click",()=>{
     previewPage--;renderPreview();
@@ -2067,6 +2077,12 @@ function nativeModel(value, {
   if (value.product_type) model.product_type = value.product_type;
   if (!portable && /^[0-9a-f]{32}$/.test(value.id || '')) model.id = value.id;
   return model;
+}
+// Spreadsheet column letters for a 1-based physical position: 1 → A, 26 → Z, 27 → AA, 28 → AB.
+function columnLetter(position) {
+  let letters = '';
+  for (let rest = position; rest > 0; rest = Math.floor((rest - 1) / 26)) letters = String.fromCharCode(65 + (rest - 1) % 26) + letters;
+  return letters;
 }
 function displayCell(value) {
   return value === null ? '' : typeof value === 'object' ? String(value.text ?? value.microseconds ?? '') : String(value);

@@ -1261,6 +1261,14 @@ function initializeUI({
     }
   };
 }
+// The existing route to create a product: Settings, with focus on the first available product action.
+// Shared by the Dashboard introduction and the Import view when the profile has no products.
+function showProductSettings() {
+  setView('settings');
+  const products = $('settings-products-panel');
+  products.scrollIntoView({block: 'start', behavior: 'instant'});
+  products.querySelector('button:not(:disabled)')?.focus({preventScroll: true});
+}
 function setView(name) {
   if (!views.includes(name)) name = 'dashboard';
   if (!state.report) {
@@ -1363,5 +1371,5 @@ export {
   saveDownload,
   setDialogFocusReturn,
   closeDialogsImmediately,
-  summaryTable, passwordControl, concealPassword, updateStickyFooter, clearToast, displayText, notifyError, nativeTrim, nativeLength, validateEditorText, $, accountingModal, action, actionMarkup, alertAt, ask, badgeSortKey, bindUiEvents, check, clearError, clearSharedView, confirmContextLoss, confirmDeletion, consentForm, currencyLabel, currentView, download, effectRows, errorMessage, esc, field, fileDialog, fileError, localError, fillProductSelect, fillSelect, fmtDate, footer, form, formatAmountInput, formatMinor, groupOptions, guarded, handleDialogCancel, hasFiscalDeduction, heading, initializeUI, input, list, modal, monetary, money, monthNames, movementLabel, openNativeDate, operation, options, parseAmount, pending, positiveAmount, productFor, productGroupLabel, productIcon, productSupports, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setMonetaryContext, setView, updatePageTitle, showNotice, showError, showProblem, text, toast, typeDefinition
+  summaryTable, passwordControl, concealPassword, updateStickyFooter, clearToast, displayText, notifyError, nativeTrim, nativeLength, validateEditorText, $, accountingModal, action, actionMarkup, alertAt, ask, badgeSortKey, bindUiEvents, check, clearError, clearSharedView, confirmContextLoss, confirmDeletion, consentForm, currencyLabel, currentView, download, effectRows, errorMessage, esc, field, fileDialog, fileError, localError, fillProductSelect, fillSelect, fmtDate, footer, form, formatAmountInput, formatMinor, groupOptions, guarded, handleDialogCancel, hasFiscalDeduction, heading, initializeUI, input, list, modal, monetary, money, monthNames, movementLabel, openNativeDate, operation, options, parseAmount, pending, positiveAmount, productFor, productGroupLabel, productIcon, productSupports, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setMonetaryContext, setView, showProductSettings, updatePageTitle, showNotice, showError, showProblem, text, toast, typeDefinition
 };

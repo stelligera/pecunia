@@ -5234,6 +5234,10 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 #upload-panel:has(#custom-mapping-panel:not([hidden])) #dropzone  {
   display: none;
 }
+/* Without products only the explanation and the product route remain; the file input is also disabled in JS. */
+#upload-panel:has(#import-no-products:not([hidden])) :is(.import-options, .custom-import-format, #dropzone)  {
+  display: none;
+}
 :is(#custom-sample-table, #model-preview-sample-table)  {
   table-layout: fixed;
   min-width: 100%;

@@ -7,11 +7,19 @@ const {mkdirSync,readFileSync,writeFileSync}=require('node:fs');
 const {join,resolve}=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
 const {chromium,expect}=require('playwright/test');
-const {api:nativeApi}=require('./gui_preview/runtime.cjs');
+const {api:nativeApi,visit:runtimeVisit,assertClean,overflow}=require('./gui_preview/runtime.cjs');
 const evidence=resolve(process.env.PECUNIA_GUI_EVIDENCE||'.local/gui-files-evidence');mkdirSync(evidence,{recursive:true});
 const routeCoverage=new Set();
 // The restore entry point is located by its current Italian catalogue label, not a copied literal.
 const restoreLabel=JSON.parse(readFileSync('web/locales/it-IT.json','utf8'))['backups.restore.action'];
+const catalogue=language=>JSON.parse(readFileSync('web/locales/'+language+'.json','utf8'));
+// Visible notifications carrying `message`; an outer notice that only wraps a matching inner one is not counted twice.
+async function notificationsWith(page,message){
+ return page.evaluate(message=>{
+  const matches=[...document.querySelectorAll('[role=alert],[role=status],.notice,.toast')].filter(node=>node.getClientRects().length&&node.textContent.includes(message));
+  return matches.filter(node=>!matches.some(other=>other!==node&&node.contains(other))).map(node=>node.id||node.className);
+ },message);
+}
 let browser;before(async()=>{browser=await chromium.launch();});
 // These workflows read Italian catalogue text over instances without a saved language: an unsaved preference is
 // System, which follows the browser, so every context declares an Italian browser.
@@ -774,11 +782,16 @@ test('Targeted reread: empty initial header recovery and closed editor ignores l
  try{
   await visit(page,instance.url);const initial=await native(page,observed.authority);
   await page.locator('[data-view=import]').click();await page.locator('#import-file').setInputFiles({name:'blank.csv',mimeType:'text/csv',buffer:csv});
-  await expect(page.locator('#custom-mapping-panel')).toBeVisible();await expect(page.locator('#custom-warning')).toContainText('intestazioni');
-  await rereadHeader(page,'custom',2);await mapping(page);await expect(page.locator('#custom-sample-body')).toContainText('Synthetic blank first row');
+  const headerInvalid=catalogue('it-IT')['errors.import.header_invalid'];
+  await expect(page.locator('#custom-mapping-panel')).toBeVisible();await expect(page.locator('#custom-mapping-error')).toHaveText(headerInvalid);
+  await expect(page.locator('#custom-mapping-error')).toHaveAttribute('role','alert');
+  assert.deepEqual(await notificationsWith(page,headerInvalid),['custom-mapping-error'],'One header notification');
+  await page.locator('#custom-preview').click();await expect(page.locator('#preview-panel')).toBeHidden();
+  await rereadHeader(page,'custom',2);await expect(page.locator('#custom-mapping-error')).toBeHidden();await mapping(page);await expect(page.locator('#custom-sample-body')).toContainText('Synthetic blank first row');
   await page.locator('#custom-reset').click();await page.locator('[data-view=settings]').click();await page.locator('#new-model').click();
   await page.locator('#model-preview-file').setInputFiles({name:'blank.csv',mimeType:'text/csv',buffer:csv});
   await expect(page.locator('#model-preview-mapping-panel')).toBeVisible();await expect(page.locator('#model-editor-error')).toBeVisible();
+  assert.deepEqual(await notificationsWith(page,headerInvalid),['model-editor-error'],'One header notification in the model editor');
   await rereadHeader(page,'model-preview',2);await mapping(page,'model-preview');await page.locator('#model-test').click();await expect(page.locator('#model-sample-body tr')).toHaveCount(1);
   await page.locator('#model-editor-dialog').press('Escape');await expect(page.locator('#model-editor-dialog')).toBeHidden();
   assert.deepEqual(await native(page,observed.authority),initial);
@@ -1869,4 +1882,130 @@ test('Separate negative expenses import in both languages and cannot be saved as
   assert.deepEqual(observed.errors,[]);
  }finally{await context.close();await instance.stop();}
  }
+});
+
+// Physical columns: A and C are empty, and the headers reach Z, AA and AB.
+function positionedRows(label){
+ const fillers=Array.from({length:22},(_,index)=>'Filler '+String.fromCharCode(68+index));
+ const row=(description,amount)=>[null,'2026-11-28',null,...fillers.map(()=>'x'),description,amount,'USD'];
+ return [[null,'Date',null,...fillers,'Description','Amount','Currency'],row('Synthetic positioned expense '+label,-12.34),row('Synthetic positioned income '+label,20.01)];
+}
+const positionedCsv=label=>Buffer.from(positionedRows(label).map(row=>row.map(value=>value===null?'':String(value)).join(';')).join('\n')+'\n');
+test('Column letters follow physical CSV and XLSX positions across Z and AA without changing saved models',{timeout:180000},async()=>{
+ const instance=await fixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ const xlsx=join(evidence,randomUUID()+'.xlsx');pythonOracle('make-xlsx-positions',xlsx,{rows:positionedRows('xlsx')});
+ // Values stay the 1-based physical positions; only the displayed text carries the letter.
+ const shown={'1':' [A]','2':'Date [B]','3':' [C]','4':'Filler D [D]','25':'Filler Y [Y]','26':'Description [Z]','27':'Amount [AA]','28':'Currency [AB]'};
+ const choices={date:'2',amount:'27',description:'26',currency:'28'};
+ try{
+  await visit(page,instance.url);
+  for(const [name,bytes,label] of [['positions.csv',positionedCsv('csv'),'csv'],['positions.xlsx',readFileSync(xlsx),'xlsx']]){
+   await upload(page,bytes,name);
+   const options=await page.locator('#custom-map-currency option').evaluateAll(nodes=>Object.fromEntries(nodes.map(node=>[node.value,[node.textContent,node.disabled]])));
+   for(const [value,text] of Object.entries(shown))assert.deepEqual(options[value],[text,text.startsWith(' ')],name+' column '+value);
+   await page.selectOption('#custom-date-format','ymd');await page.selectOption('#custom-decimal','dot');
+   for(const [field,value] of Object.entries(choices))await page.selectOption('#custom-map-'+field,value);
+   await expect(page.locator('#custom-map-amount option:checked')).toHaveText('Amount [AA]');
+   await page.locator('#custom-preview').click();await expect(page.locator('#preview-body tr')).toHaveCount(2);
+   const before=await native(page,observed.authority);await confirm(page);
+   const after=await native(page,observed.authority),added=after.movements.filter(row=>!before.movements.some(old=>old.id===row.id));
+   assert.deepEqual(added.map(row=>[row.date,row.amount_minor,row.description]).sort(),
+    [['2026-11-28',-1234,'Synthetic positioned expense '+label],['2026-11-28',2001,'Synthetic positioned income '+label]].sort());
+  }
+  // A 1.0.0 model keeps exact header names only; letters never reach it.
+  const model={name:'Synthetic positions',columns:{date:'Date',amount:'Amount'},description_headers:['Description'],currency_headers:['Currency'],sheet_names:[],header_row:1,amount_mode:'signed',delimiter:';',decimal:'dot',date_format:'ymd'};
+  const current=await native(page,observed.authority);
+  const saved=await nativeApi(page,observed.authority,'/api/settings/save',{expected_revision:current.revision,import_models:[model]});assert.equal(saved.status,200,JSON.stringify(saved.body));
+  await page.reload();await expect(page.locator('#definitive-profile')).toHaveCount(1);
+  const stored=(await native(page,observed.authority)).settings.import_models,id=stored[0].id;
+  // Without a file the editor knows the header names but no physical position, so it shows no letter.
+  await page.locator('[data-view=settings]').click();await page.locator('[data-edit-model="'+id+'"]').click();
+  await expect(page.locator('#model-preview-map-date option:checked')).toHaveText('Date');
+  await page.locator('#model-editor-dialog').press('Escape');await expect(page.locator('#model-editor-dialog')).toBeHidden();
+  await page.locator('[data-view=import]').click();await page.locator('#import-model-trigger').click();await page.locator('[data-model-choice="'+id+'"]').click();
+  await upload(page,positionedCsv('model'),'positions-model.csv');
+  for(const [field,value] of Object.entries(choices))await expect(page.locator('#custom-map-'+field)).toHaveValue(value);
+  await expect(page.locator('#custom-map-description option:checked')).toHaveText('Description [Z]');
+  await page.locator('#custom-preview').click();await expect(page.locator('#preview-body tr')).toHaveCount(2);await page.locator('#cancel-preview').click();
+  assert.deepEqual((await native(page,observed.authority)).settings.import_models,stored,'Stored models keep their headers and format');
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Without products no new import file is read; history stays available and a created product re-enables import',{timeout:180000},async()=>{
+ for(const [language,theme,width] of [['it-IT','light',1280],['en-GB','dark',390]]){
+  const text=catalogue(language),hint=text['imports.no_products_hint'];
+  const v=await runtimeVisit(browser,{scenario:'empty',language,scheme:theme,width,height:844}),{page,observed,runtime}=v;
+  const oracle=()=>runtime.control('ORACLE','oracle'),fileCalls=()=>observed.calls.filter(call=>call.path==='/api/files'||call.path.startsWith('/api/import/')).length;
+  const csv={name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description\n2026-11-28;1.00;Synthetic\n')};
+  try{
+   await page.locator('.definitive-access [name=name]').fill('Synthetic Empty');await page.locator('.definitive-access button.primary').click();
+   await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
+   await page.locator('[data-view=import]').click();
+   const empty=page.locator('#import-no-products'),create=empty.getByRole('button',{name:text['dashboard.intro.create_product'],exact:true});
+   await expect(empty).toBeVisible();await expect(empty.locator('p')).toHaveText(hint);await expect(create).toHaveAccessibleDescription(hint);
+   for(const selector of ['#dropzone','.import-options','.custom-import-format'])await expect(page.locator('#upload-panel '+selector)).toBeHidden();
+   await expect(page.locator('#import-file')).toBeDisabled();
+   await overflow(page);await page.screenshot({path:join(evidence,'no-products-'+language+'.png')});
+   // A drop and a stale, re-enabled input are both refused before any file is sent or read.
+   const transfer=await page.evaluateHandle(()=>{const data=new DataTransfer();data.items.add(new File(['Date;Amount\n'],'dropped.csv',{type:'text/csv'}));return data;});
+   await page.locator('#dropzone').dispatchEvent('drop',{dataTransfer:transfer});
+   await page.evaluate(()=>{document.getElementById('import-file').disabled=false;});
+   await page.locator('#import-file').setInputFiles(csv);
+   await expect(page.getByText(hint,{exact:true}).and(page.locator('[role=alert],[role=status],.toast'))).toHaveCount(1);
+   await expect(page.locator('#import-file')).toBeDisabled();
+   assert.equal(fileCalls(),0,'No file request without a product');
+   // Import history keeps its own entry point.
+   await page.locator('#open-import-batches').click();await expect(page.locator('dialog[open]')).toBeVisible();
+   await page.keyboard.press('Escape');await expect(page.locator('dialog[open]')).toHaveCount(0);await expect(page.locator('#open-import-batches')).toBeFocused();
+   // The existing product route, by keyboard; nothing is created automatically.
+   await create.focus();await page.keyboard.press('Enter');
+   await expect(page.locator('#view-settings')).toBeVisible();
+   assert.equal(await page.locator('#settings-products-panel').evaluate(panel=>panel.contains(document.activeElement)),true);
+   assert.equal((await oracle()).products.length,0);
+   await page.locator('[data-add-badge=accounts]').click();await page.locator('#badge-name').fill('Synthetic Product');await page.locator('#save-badge').click();
+   await expect(page.locator('#badge-dialog')).not.toBeVisible();
+   await page.locator('[data-view=import]').click();
+   await expect(empty).toBeHidden();await expect(page.locator('#dropzone')).toBeVisible();await expect(page.locator('#import-file')).toBeEnabled();
+   await page.locator('#import-file').setInputFiles(csv);await expect(page.locator('#custom-mapping-panel')).toBeVisible();
+   // Removing the last product abandons the import that can no longer finish, without writes.
+   const before=await oracle();
+   await page.evaluate(async()=>{const {native,refresh}=await import('/state.js'),{rpc}=await import('/api.js');await rpc('/api/settings/save',{expected_revision:native.revision,product_layout:{groups:[],ungrouped_products:[],ungrouped_position:0}});await refresh();});
+   await expect(empty).toBeVisible();await expect(page.locator('#custom-mapping-panel')).toBeHidden();await expect(page.locator('#import-file')).toBeDisabled();
+   const after=await oracle();
+   assert.equal(after.products.length,0);assert.deepEqual([after.transactions,after.batches,after.categories],[before.transactions,before.batches,before.categories]);
+   assert.deepEqual([after.transactions.length,after.batches.length],[0,0]);
+   await assertClean(page,observed);
+  }finally{await v.close();}
+ }
+});
+
+test('A late upload reply after the last product is removed starts no column reading',{timeout:120000},async()=>{
+ const v=await runtimeVisit(browser,{scenario:'empty',language:'it-IT',scheme:'light',width:1280,height:844}),{page,observed,runtime}=v;
+ const oracle=()=>runtime.control('ORACLE','oracle');
+ try{
+  await page.locator('.definitive-access [name=name]').fill('Synthetic Late');await page.locator('.definitive-access button.primary').click();
+  await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
+  await page.locator('[data-view=settings]').click();await page.locator('[data-add-badge=accounts]').click();
+  await page.locator('#badge-name').fill('Synthetic Product');await page.locator('#save-badge').click();await expect(page.locator('#badge-dialog')).not.toBeVisible();
+  await page.locator('[data-view=import]').click();await expect(page.locator('#import-file')).toBeEnabled();
+  // Requests are recorded inside the page, synchronously, so a missing request is a fact rather than a race.
+  await page.evaluate(()=>{const original=window.fetch;window.__paths=[];window.fetch=(input,init)=>{window.__paths.push(new URL(String(input instanceof Request?input.url:input),location.href).pathname);return original(input,init);};});
+  let received,release,delivered;const held=new Promise(ok=>received=ok),releasing=new Promise(ok=>release=ok),done=new Promise(ok=>delivered=ok);
+  await page.route('**/api/files',async route=>{const response=await route.fetch();received();await releasing;await route.fulfill({response});delivered();});
+  await page.locator('#import-file').setInputFiles({name:'late.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description\n2026-11-28;1.00;Synthetic late\n')});
+  await held;
+  await page.evaluate(async()=>{const {native,refresh}=await import('/state.js'),{rpc}=await import('/api.js');await rpc('/api/settings/save',{expected_revision:native.revision,product_layout:{groups:[],ungrouped_products:[],ungrouped_position:0}});await refresh();});
+  await expect(page.locator('#import-no-products')).toBeVisible();
+  const before=await oracle();
+  release();await done;await page.unroute('**/api/files');
+  // uploadFile clears the chooser in its finally block once the reply has been handled; everything after it in the
+  // same chain is synchronous up to the next request, so the recorded paths are complete at this point.
+  await expect(page.locator('#import-file')).toHaveValue('');
+  assert.deepEqual(await page.evaluate(()=>window.__paths.filter(path=>path.startsWith('/api/import/'))),[],'No column reading after the late reply');
+  await expect(page.locator('#custom-mapping-panel')).toBeHidden();await expect(page.locator('#import-no-products')).toBeVisible();
+  await expect(page.locator('#import-file')).toBeDisabled();await expect(page.locator('#upload-status')).toHaveText('');
+  const after=await oracle();assert.deepEqual([after.transactions,after.batches,after.categories,after.products],[before.transactions,before.batches,before.categories,before.products]);
+  await assertClean(page,observed);
+ }finally{await v.close();}
 });
