@@ -15,7 +15,7 @@ import {
   UNGROUPED_SCOPE, assertCurrent, capture, failure, hasLinkedPlan, minor, native, ordinaryPayload, present, product, read, refresh, revision, rows, state, write
 }
 from './state.js';
-import {bindTableSort} from './tables.js';
+import {bindTableSort,bindTableResize} from './tables.js';
 // Bulk selection.
 let bulkActive=false;
 let bulkSelection=new Set();
@@ -27,6 +27,7 @@ let page=0;
 let filtered=[];
 let transactionView=null;
 let transactionSort=null;
+let transactionResize=null;
 let editRevision=null;
 let searchTimer=null;
 let editSequence=0;
@@ -246,6 +247,7 @@ function renderTransactions(options={
   $("previous-page").disabled=page===0;
   $("next-page").disabled=page>=pages-1;
   renderBulkControls();
+  transactionResize?.render();
 }
 function openEdit(id){
   const r=state.rows.find(r=>r.id===id);
@@ -502,6 +504,19 @@ function renderBulkControls(){
   $("bulk-select-page").disabled=!visible.length;
 }
 function bindTransactionsEvents(){
+  transactionResize=bindTableResize($('transactions-body').closest('table'),{
+    rows:()=>filtered,fixed:{0:38},equal:[['date','actions'],['kind','amount']],
+    shares:{description:1,category:1,product:1},
+    values:{
+      date:row=>fmtDate(row.date),
+      description:row=>[row.description,row.note||'',hasFiscalDeduction(row)
+        ?I18n.present('transactions.list.deductions_title',{amount:money(row.fiscal_deduction_minor)}).text:''],
+      category:row=>row.kind==='transfer'?'-':row.category||I18n.present('categories.uncategorised').text,
+      product:row=>row.account,
+      kind:row=>movementLabel(row,true).text,
+      amount:row=>money(row.amount_minor)
+    }
+  });
   transactionSort=bindTableSort($('transactions-body').closest('table'),{
     date:{value:row=>row.date},
     description:{value:row=>row.description,text:true},
@@ -625,6 +640,7 @@ function selectedRows() {
 }
 function clearTransactions() {
   transactionSort?.clear();
+  transactionResize?.clear();
   resetMovementFilters();
   editRevision = null;
   editSequence++;

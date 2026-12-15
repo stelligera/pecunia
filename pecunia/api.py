@@ -63,6 +63,8 @@ STATIC_FILES = {
         "add-circle-line.svg",
         "arrow-down-s-line.svg",
         "arrow-up-s-line.svg",
+        "arrow-right-up-box-line.svg",
+        "expand-width-line.svg",
         "arrow-left-down-line.svg",
         "arrow-left-s-line.svg",
         "arrow-right-s-line.svg",

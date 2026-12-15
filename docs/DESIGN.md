@@ -184,6 +184,48 @@ One floating notification area shows feedback:
   leaves the field and is not applied meanwhile. Export does not open until both date filters are valid or empty.
 - Large tables scroll inside their own region; import previews have resizable columns (drag, arrow keys, or a
   numeric width dialog).
+- In actual and planned tables only Description, Category and Product are resizable, where present. Date, Type,
+  Amount, Status, Actions and bulk selection are fixed: they keep sorting but have no width control, only a
+  decorative separator. The boundary between two resizable columns is a divider: a single click only focuses it,
+  dragging moves it, Left/Right moves it by 16 CSS px and double-click fits the column on its left. The trailing
+  edge of the last resizable column (Product) is not draggable; double-click there fits Product. Double-click fits
+  all filtered displayed content before pagination. A separate contextual width button, with the local Remix
+  `arrow-right-up-box-line` icon in the theme green, appears on heading hover/focus and stays visible on touch
+  interfaces. Its 24 px target and the divider's 24 px target have separate space beside the heading and sort indicator.
+  The divider line sits on the real cell boundary, not inside the preceding cell, and uses the table border colour
+  in each theme. Its target straddles the boundary; the width button remains wholly inside its own heading.
+- The contextual button opens the shared import-style width modal. Three ordinary paragraphs give the column and
+  task, the actual permitted range and that data stays unchanged; then the current effective width, Cancel, Fit and
+  Confirm. Fit uses local `expand-width-line` artwork and ignores an unconfirmed numeric edit. Native validation,
+  modal focus and the existing delayed focus-return primitive govern all dismissal paths. Import previews retain
+  their existing click-to-open dialog, minimum and safe-integer maximum.
+- Fixed columns take their required widths: Date, Amount, Type and Status fit their heading and all filtered values
+  without truncation; Actions fits its widest rendered button group, with symmetric insets and both heading and
+  button groups centred. Planned Actions uses smaller gaps and insets without reducing button targets; selection
+  keeps its fixed width. Paired columns share the larger requirement: Date and Actions, then the wider Type and
+  Amount pair in the actual table; Amount and Status have the same roomier symmetric padding in the planned table.
+  Amount headings place the sort indicator before the label, so the label's right edge is the amounts' right edge.
+  Planned Status centres its heading label and badges. These widths follow content, language, fonts and spacing but
+  never a resize gesture. Measurements are cached by source array, language and rendered font/spacing; page-only
+  renders do not scan all rows again. Explicit auto-fit measures strings with native canvas, without extra
+  requests or off-page row DOM.
+- The rest of the table region is one budget shared by the resizable columns, so the table always fills its region
+  and never grows sideways because of a resize. Transactions starts with equal Description, Category and Product
+  shares; its compact budget preserves that equality at the largest of their heading-and-control minima.
+  Planned Description and Product retain their 40:25 shares, raised to their individual minima. Growing a column takes width from the next resizable column, then from
+  the others nearest first, down to their minima; shrinking gives the width to the next column (to Category for
+  Product). Dragging, keys, numeric entry and Fit share one range: from the column's minimum to the budget less the
+  other columns' minima. Fit longer than that range is capped. Viewport, language or bulk-column changes are
+  recomputed from the stored request: the least recently adjusted column absorbs them first, so space never
+  accumulates. When even the minima do not fit, the table scrolls inside its own region at that fixed width.
+- Descriptions keep at most two lines. Other ordinary text uses one line and ellipsis when needed; widening
+  exposes more text. Only clipped rendered labels gain a keyboard/pointer disclosure, using the existing modal
+  primitives to show the full original value. The fiscal deduction badge keeps its intrinsic width and wraps
+  inside a narrow cell instead of clipping its amount. A neutral row action keeps a visible hover on a highlighted row.
+- Each table retains widths independently through filters, ordering, pagination, refresh and view navigation.
+  Profile/session teardown and reload clear them; no preference or financial data is written.
+  There is no width-reset control or persistent width preference. A new profile session, page reload or
+  application restart restores the defaults. The summary row retains only its established content and filters.
 - The actual and planned tables use `tables.js` for single-column sorting through native header buttons. The
   active header carries `aria-sort` and a decorative local Remix Icon 4.6.0 `arrow-up-s-line` or
   `arrow-down-s-line`; native CSS masks retain the official geometry and inherit the application theme's ink.

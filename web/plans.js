@@ -16,9 +16,10 @@ import {
   updateMovementFields
 }
 from './transactions.js';
-import {bindTableSort} from './tables.js';
+import {bindTableSort,bindTableResize} from './tables.js';
 let plannedRevision=null,planMatch=null,matchCapture=null;
 let plannedSort=null;
+let plannedResize=null;
 const matchPageSize=50;
 async function savePlan(body){
   if(body.kind!=='transfer')return write('/api/plans/save',ordinaryPayload(body,true));
@@ -197,6 +198,7 @@ function renderPlans(){
     return `<tr><td class="date-cell">${fmtDate(p.date)}</td><td><span class="planned-description">${esc(p.description)}</span><span class="sub-text">${I18n.markup(p.category||I18n.present("categories.uncategorised"))} · ${I18n.markup(movementLabel(p,true))}</span></td><td>${esc(p.account)}</td><td class="number ${p.amount_minor>0?"income":""}">${money(p.amount_minor)}</td><td><span class="planned-status status-badge" data-status="${statusTone}">${I18n.markup(status)}</span></td><td><div class="planned-actions">${linked?`<button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.unmatch.title")} ${I18n.htmlAttribute("aria-label","plans.unmatch.title")} data-plan-unlink="${esc(p.id)}">${remixIcon("exchange-line")}</button>`:`<button type="button" class="icon-button action-edit" ${I18n.htmlAttribute("title","common.actions.edit")} ${I18n.htmlAttribute("aria-label","common.actions.edit")} data-plan-edit="${esc(p.id)}">${remixIcon("edit-line")}</button><button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.match.title")} ${I18n.htmlAttribute("aria-label","plans.match.title")} data-plan-match="${esc(p.id)}">${remixIcon("exchange-line")}</button>${matches.length?`<button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.match.keep_separate")} ${I18n.htmlAttribute("aria-label","plans.match.keep_separate")} data-plan-distinct="${esc(p.id)}">${remixIcon("list-check-2")}</button>`:""}`}<button type="button" class="icon-button danger-text" ${I18n.htmlAttribute("title","common.actions.delete")} ${I18n.htmlAttribute("aria-label","common.actions.delete")} data-plan-delete="${esc(p.id)}">${remixIcon("delete-bin-line")}</button></div></td></tr>`;
   }).join(""):`<tr><td colspan="6"><div class="chart-empty">${I18n.html("plans.list.empty")}</div></td></tr>`);
   decoratePlans($("planned-body"),plans);   // Use the engine statuses to keep matching and confirmation separate.
+  plannedResize?.render();
 
 }
 function openPlan(id=""){
@@ -373,6 +375,16 @@ async function savePlanMatch(event){
   }
 }
 function bindPlansEvents(){
+  plannedResize=bindTableResize($('planned-body').closest('table'),{
+    rows:()=>state.planned||[],equal:[['amount','status']],
+    values:{
+      date:row=>fmtDate(row.date),
+      description:row=>[row.description,(row.category||I18n.present('categories.uncategorised').text)+' · '+movementLabel(row,true).text],
+      product:row=>row.account,
+      amount:row=>money(row.amount_minor),
+      status:row=>I18n.present('plans.status.'+row.status).text
+    }
+  });
   plannedSort=bindTableSort($('planned-body').closest('table'),{
     date:{value:row=>row.date},
     description:{value:row=>row.description,text:true},
@@ -503,6 +515,7 @@ async function linkPlan(body) {
 }
 function clearPlans() {
   plannedSort?.clear();
+  plannedResize?.clear();
   plannedRevision = null;
   planMatch = null;
   matchCapture = null;

@@ -1,3 +1,4 @@
+import {bindColumnResize} from './tables.js';
 import {displayText,restoreFocus,
   summaryTable, clearToast, notifyError, nativeLength, $, accountingModal, action, actionMarkup, badgeSortKey, check, clearError, confirmDeletion, consentForm, download, effectRows, errorMessage, esc, field, fileError, localError, fmtDate, guarded, handleDialogCancel, heading, list, money, operation, productFor, productIcon, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, showError, showProductSettings, text, toast
 }
@@ -1295,78 +1296,6 @@ function bindImportDropzone(zone,input,load){
     event.preventDefault();zone.classList.remove("dragover");if(!input.disabled)load(event.dataTransfer.files[0]);
   });
 }
-function bindImportColumnResize(head){
-  let drag=null,moved=false;
-  const cells=()=>[...head.querySelectorAll("th")];
-  const widths=()=>cells().map(cell=>cell.getBoundingClientRect().width);
-  function resize(handle,start,delta){
-    const index=handle.parentElement.cellIndex,next=start.slice();
-    next[index]=Math.max(48,start[index]+delta);
-    cells().forEach((cell,i)=>{
-      cell.style.width=next[i]+"px";
-    });
-    head.closest("table").style.width=next.reduce((sum,width)=>sum+width,0)+"px";
-  }
-  head.addEventListener("pointerdown",event=>{
-    const handle=event.target.closest(".import-column-resize");
-  if(!handle||event.button!==0||!event.isPrimary)return;
-  moved=false;
-  drag={
-      x:event.clientX,widths:widths()
-    };
-  handle.setPointerCapture(event.pointerId);
-  });
-  head.addEventListener("pointermove",event=>{
-    const handle=event.target.closest(".import-column-resize");
-  if(drag&&handle?.hasPointerCapture(event.pointerId)){
-      const delta=event.clientX-drag.x;
-      if(delta!==0)moved=true;
-      resize(handle,drag.widths,delta);
-    }
-  });
-  head.addEventListener("lostpointercapture",()=>{
-    drag=null;
-  });
-  head.addEventListener("click",event=>{
-    const handle=event.target.closest(".import-column-resize");
-    if(!handle)return;
-    // Pointer capture produces a click after dragging too. Only an ordinary
-    // click/tap or keyboard activation opens the alternative numeric control.
-    if(event.detail!==0&&moved){moved=false;return;}
-    moved=false;
-    // showModal suspends a model editor with hidden. Measure while its table
-    // still has a layout; hidden columns would otherwise all measure zero.
-    const start=widths();
-    accountingModal('imports.preview.column_width_title','imports.dialog_context',(parent,dialog)=>{
-      dialog.id='import-column-width-dialog';
-      const description=text('p',I18n.present('imports.preview.column_width_description'),'dialog-description');
-      description.id='import-column-width-description';
-      const form=text('form','','definitive-form'),width=document.createElement('input');
-      Object.assign(width,{type:'number',name:'column_width',min:'48',max:String(Number.MAX_SAFE_INTEGER),step:'1',required:true,autofocus:true,value:String(Math.round(start[handle.parentElement.cellIndex]))});
-      width.setAttribute('aria-describedby',description.id);
-      form.append(field('imports.preview.column_width',width));
-      const footer=text('div','','dialog-footer');
-      const cancel=action('common.actions.cancel','close-line',()=>dialog.close());
-      const confirm=action('common.actions.confirm','checkbox-circle-line',()=>{},'primary');
-      confirm.type='submit';footer.append(cancel,confirm);form.append(footer);parent.append(description,form);
-      form.addEventListener('submit',event=>{
-        event.preventDefault();
-        if(!form.reportValidity()||!Number.isSafeInteger(width.valueAsNumber))return;
-        // A replaced preview must not receive an old dialog's layout changes.
-        if(head.isConnected&&head.contains(handle)){
-          resize(handle,start,width.valueAsNumber-start[handle.parentElement.cellIndex]);
-        }
-        dialog.close();
-      });
-    });
-  });
-  head.addEventListener("keydown",event=>{
-    const handle=event.target.closest(".import-column-resize");
-  if(!handle||!["ArrowLeft","ArrowRight"].includes(event.key))return;
-  event.preventDefault();
-  resize(handle,widths(),event.key==="ArrowLeft"?-16:16);
-  });
-}
 function activeSettingsModels(){
   return settingsModels.filter(model=>!pendingModelDeletes.has(model.id));
 }
@@ -1872,7 +1801,7 @@ function bindImportsEvents(){
   $("import-account").addEventListener("change",updateImportProduct);
   bindImportDropzone($("dropzone"),$("import-file"),file=>mappingAction(()=>loadFile(file)));
   $("import-create-product").addEventListener("click",showProductSettings);
-  bindImportColumnResize($("custom-sample-head"));
+  bindColumnResize($("custom-sample-head"));
   $("preview-previous").addEventListener("click",()=>{
     previewPage--;renderPreview();
   });
@@ -2094,7 +2023,7 @@ function leaveModelContext() {
 function bindModelEditorFields() {
   const zone = $('model-preview-dropzone'), change = $('model-change-file'), mapping = $('model-preview-mapping-panel');
   bindImportDropzone(zone, $('model-preview-file'), file => modelEditorAction(() => loadModelSample(file)));
-  bindImportColumnResize($('model-preview-sample-head'));
+  bindColumnResize($('model-preview-sample-head'));
   change.addEventListener('click', () => $('model-preview-file').click());
   $('model-preview-reinspect').addEventListener('click', () => modelEditorAction(() => inspectPreviewModel(modelEditorUpload)));
   $('model-preview-sheet').addEventListener('change', () => modelEditorAction(() => inspectPreviewModel(modelEditorUpload)));

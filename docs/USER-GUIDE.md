@@ -97,6 +97,18 @@ Open **Transactions** to see, filter and change your transactions.
   keeps selected transaction identities. Filters and edits retain the sort; closing or switching profile clears it.
   Category sorting keeps uncategorised transactions after named categories and internal transfers last in both
   directions. Excel exports retain their date-descending order.
+- Resize the Description, Category and Product columns of actual or planned transactions. They share the space
+  that the other columns leave, so widening one narrows its neighbours and the table never grows sideways. Drag
+  the divider between two of them; a single click only focuses it. Double-click a divider, or Product's right
+  edge, to fit the column to its heading and all filtered content, including other pages, within the space
+  available. Tab to a divider and use Left/Right for small adjustments. The separate width button in each of these
+  headings opens **Column width**, which shows the permitted range; it appears on heading hover or keyboard focus
+  and remains visible on touch screens. Enter a width or select **Fit**. Dates, amounts, types and statuses always
+  keep enough space for their complete value; when even the narrowest layout does not fit, the table scrolls locally.
+  Activate a shortened label with Enter, Space or a tap to read its full value.
+  The Transactions table starts with equal Description, Category and Product widths. Widths last only for the
+  current profile session; closing the profile, reloading or restarting Pecunia restores the defaults.
+  No separate width-reset action is shown; resizing retains filters, order and selections.
 - On the **Dashboard**, select a category name in the spending chart to open its actual expenses for the displayed
   month or year and product scope. This clears earlier filters and selections. Future-dated actual expenses are
   included within that period. Planned transactions stay out of this list even when the chart includes forecasts;

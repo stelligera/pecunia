@@ -250,7 +250,7 @@ test('Sorting headers retain keyboard focus and contained narrow layouts in both
     assert.ok(descendingContrast>=3,'Descending icon contrast reaches 3:1 '+language+'/'+theme+': '+descendingContrast);
     await expect(button.locator('.table-sort-indicator')).toHaveAttribute('aria-hidden','true');
     await expect(button).toHaveAccessibleName(catalogs[language][body==='planned-body'?'plans.fields.planned_date':'common.fields.date']+' '+catalogs[language]['common.sort.ascending']);
-    const counts=await table(page,body).locator('th').evaluateAll(nodes=>nodes.map(node=>node.querySelectorAll('button').length));
+    const counts=await table(page,body).locator('th').evaluateAll(nodes=>nodes.map(node=>node.querySelectorAll('[data-table-sort]').length));
     assert.deepEqual(counts,body==='planned-body'?[1,1,1,1,1,0]:[0,1,1,1,1,1,1,0],'Only meaningful headings sort');
     await overflow(page);
     await button.locator('..').screenshot({path:join(runtime.directory,'..',body+'-'+language+'-'+theme+'.png')});

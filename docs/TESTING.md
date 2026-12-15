@@ -120,6 +120,11 @@ On Windows, browser tests have shown intermittent `ERR_NO_BUFFER_SPACE` errors o
 Playwright version launches Chromium with its own mitigation; this reduces the problem in tests but is not
 evidence that it cannot occur in an ordinary browser. See [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md).
 
+Column sizing is covered by `tests/test_gui_table_resizing.cjs`; the existing CSS palette suite covers the import
+preview numeric-width alternative. The sizing suite also checks the shared width budget with fixed-column
+geometry, meaningful minima, independent controls, modal focus, essential values and clipped-value disclosure. Both use isolated synthetic
+profiles and real browser input.
+
 ## Manual checks
 
 Automated tests do not replace checks that need a person or real hardware:

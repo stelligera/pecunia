@@ -58,6 +58,8 @@ Original SVG sources, relative to the upstream release:
 | delete-bin-line | icons/System/delete-bin-line.svg |
 | arrow-down-s-line | icons/Arrows/arrow-down-s-line.svg |
 | arrow-up-s-line | icons/Arrows/arrow-up-s-line.svg |
+| arrow-right-up-box-line | icons/Arrows/arrow-right-up-box-line.svg |
+| expand-width-line | icons/Arrows/expand-width-line.svg |
 | arrow-left-s-line | icons/Arrows/arrow-left-s-line.svg |
 | arrow-right-s-line | icons/Arrows/arrow-right-s-line.svg |
 | layout-column-line | icons/Design/layout-column-line.svg |
@@ -83,6 +85,8 @@ external use references. Source URLs and SHA-256 digests:
 | search-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/System/search-line.svg | `e36fd9d602a25425c6c2288005ef5a413eec710f9718bd01dbfd81cb4d6b5c19` |
 | palette-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Design/palette-line.svg | `3164a6d63a937f7331d0d596b007c7879150aa9e252ead9acc9ccf760220907f` |
 | arrow-up-s-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/arrow-up-s-line.svg | `16a65c8f89983508e145c681e40889825d6f8f45faa30f895a3faed65cb7072e` |
+| arrow-right-up-box-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/arrow-right-up-box-line.svg | `6280e4a29f8f5686d5874fe3db208cc635959e7b3cc977e67bd82269c8b9bd05` |
+| expand-width-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/expand-width-line.svg | `2a888c1de407b95e8c5d4f8efd8e9440de1046cd2680c4eceb14276df3dafa0c` |
 
 ## Local typefaces and Pecunia logos
 
