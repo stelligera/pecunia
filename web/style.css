@@ -2440,8 +2440,12 @@ select:not([multiple]):not([size]) {
     display: none;
   }
 }
+/* Wrapping depends on the summary's own width, not the viewport: CSS zoom and the sidebar can narrow it while
+ * viewport media queries still see a wide window. The 160px basis wraps the value and action onto new lines
+ * before the description is squeezed; with room to spare the row stays on one line. */
 .deduction-summary {
   display:flex;
+  flex-wrap:wrap;
   align-items:center;
   gap:20px;
   padding:17px 21px;
@@ -2451,7 +2455,7 @@ select:not([multiple]):not([size]) {
   border-radius:10px
 }
 .deduction-summary>div {
-  flex:1
+  flex:1 1 160px
 }
 .deduction-summary>div strong {
   display:block;
@@ -2626,7 +2630,6 @@ body.forecast-active #view-dashboard .metrics {
 }
 @media(max-width:600px) {
   .deduction-summary {
-    flex-wrap:wrap;
     gap:12px
   }
   .deduction-summary>div {
