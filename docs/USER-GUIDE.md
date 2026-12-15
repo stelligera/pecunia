@@ -144,6 +144,9 @@ flowchart LR
    For a workbook, choose the sheet.
 2. **Match the columns.** Tell Pecunia which columns hold the date, the amount (one signed column, or separate
    income and expense columns), the description and, optionally, the currency, the bank's category and a note.
+   With separate columns, choose whether expenses are written as positive or as negative amounts: Pecunia never
+   guesses it and refuses a row with the wrong sign. Separate columns with negative expenses can be used for the
+   current import only: they cannot be saved as a template yet, and the page says so.
    Choose the date order and decimal separator, or leave them automatic when the file is unambiguous. The date order
    applies to numeric dates such as `03/04/2026`. Dates with the month in Italian or English letters, such as
    `12 dicembre 2026`, `12 dic. 2026`, `12 Dec 2026` or `December 12th, 2026`, are read whatever the order and the

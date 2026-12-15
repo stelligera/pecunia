@@ -53,7 +53,11 @@ RULE_PATTERN_MAX_LENGTH = 200  # characters (schema CHECK)
 # Import models (the same limits as the interface's validator `portableModel`).
 IMPORT_MODELS_MAX = 200  # models per profile
 MODEL_COLUMNS = ("date", "amount", "income", "expense", "category", "note")  # keys of ImportModelInput.columns
-AMOUNT_MODES = ("signed", "split")
+AMOUNT_MODES = ("signed", "split")  # the stored grammar: also the only modes Pecunia 1.0.0 reads
+# Amount modes for the import in progress only, never saved or exchanged. Pecunia 1.0.0 refuses a stored model with
+# an amount mode it does not know (the whole profile then reads as `profile.damaged`) and a portable model file with
+# one, so these modes stay out of `import_models.definition` and of the version 1 exchange format.
+CURRENT_IMPORT_AMOUNT_MODES = ("split_negative_expense",)  # income positive, expense negative, in separate columns
 DELIMITERS = ("auto", ";", ",", "\t")  # "\t" is the tab character itself
 DECIMALS = ("auto", "comma", "dot")
 DATE_FORMATS = ("auto", "dmy", "mdy", "ymd")
@@ -139,11 +143,12 @@ class ImportModelInput:
     - `name`: checked like a category name (NFC, outer white space removed, 1-80 characters, unique without case).
     - `product_type`: None = the model fits every product; otherwise one of PRODUCT_TYPES (a type, not a product).
     - `columns`: bank header of each mapped column; keys from MODEL_COLUMNS. `date` is required; `amount_mode`
-      "signed" needs `amount`, "split" needs `income` or `expense`. `category` is the bank's category column, not a
-      Pecunia category.
+      "signed" needs `amount`, "split" (and "split_negative_expense") needs `income` or `expense`. `category` is the
+      bank's category column, not a Pecunia category.
     - `description_headers` (1-64), `currency_headers` (0-64: the currency column is optional), `sheet_names` (0-64).
     - `header_row`: None, or the row of the headers, 1-10000.
     - `amount_mode`, `delimiter`, `decimal`, `date_format`: one of AMOUNT_MODES, DELIMITERS, DECIMALS, DATE_FORMATS.
+      A model for the import in progress (not saved) may also use one of CURRENT_IMPORT_AMOUNT_MODES.
 
     Bank headers and sheet names are stored EXACTLY as given: " Data" and "Data" may be different
     headers of a real file, so no strip, NFC or case change. How the importer compares them is not decided here.
@@ -648,10 +653,12 @@ def _normalized_rule_pattern(value: object, field: str) -> str:
     return text
 
 
-def _check_import_models(models: object) -> tuple[tuple[ImportModelInput, str], ...]:
+def _check_import_models(models: object, *, current_import: bool = False
+                         ) -> tuple[tuple[ImportModelInput, str], ...]:
     """Each model with its name normalized and its JSON definition, ready to store. Ids and names (by name key) must
     be unique in the section; at most IMPORT_MODELS_MAX models. Equal configurations under different names are
-    allowed: the GUI only warns about them."""
+    allowed: the GUI only warns about them. `current_import` is for a model used only by the import in progress,
+    never stored: see `_model_definition`."""
     models = _check_list(models, "import_models")
     if len(models) > IMPORT_MODELS_MAX:
         raise invalid("import_models", f"must have at most {IMPORT_MODELS_MAX} import models.")
@@ -664,20 +671,27 @@ def _check_import_models(models: object) -> tuple[tuple[ImportModelInput, str], 
         name = _check_name(model.name, f"{field}.name")
         if model.product_type is not None and model.product_type not in PRODUCT_TYPES:
             raise invalid(f"{field}.product_type", "must be None or checking, prepaid_card, wallet or cash.")
-        checked.append((field, replace(model, name=name), _model_definition(model, field)))
+        checked.append((field, replace(model, name=name), _model_definition(model, field,
+                                                                            current_import=current_import)))
     _check_unique([(field, model) for field, model, _ in checked])
     return tuple((model, definition) for _, model, definition in checked)
 
 
-def _model_definition(model: ImportModelInput, field: str) -> str:
+def _model_definition(model: ImportModelInput, field: str, *, current_import: bool = False) -> str:
     """Check the configuration fields of `model` and return them as the JSON text stored in `definition`.
 
     The JSON holds only the configuration: not id, name or product_type (own columns) and no format_version.
     `json.dumps` with sorted keys and no spaces gives the same text for the same model; ensure_ascii=False keeps
     non-ASCII characters as themselves. The size limit is checked on this exact text, counted like
     SQLite's length(): characters, not bytes. Escapes count too, so 512 quote marks take 1024 characters.
+
+    With `current_import` the model is only applied to the uploaded file (model test, preview, commit) and its text
+    is never stored, so the amount mode may also be one of CURRENT_IMPORT_AMOUNT_MODES. Every other check is the same.
     """
-    if model.amount_mode not in AMOUNT_MODES:
+    if model.amount_mode in CURRENT_IMPORT_AMOUNT_MODES and not current_import:
+        raise invalid(f"{field}.amount_mode", f"{model.amount_mode} can be used only for the current import; it"
+                                              " cannot be saved or exchanged as a model.")
+    if model.amount_mode not in AMOUNT_MODES + CURRENT_IMPORT_AMOUNT_MODES:
         raise invalid(f"{field}.amount_mode", "must be signed or split.")
     if not isinstance(model.columns, dict):
         raise invalid(f"{field}.columns", "must be a dictionary.")
@@ -689,8 +703,8 @@ def _model_definition(model: ImportModelInput, field: str) -> str:
         raise invalid(f"{field}.columns.date", "is required.")
     if model.amount_mode == "signed" and "amount" not in model.columns:
         raise invalid(f"{field}.columns.amount", "is required when amount_mode is signed.")
-    if model.amount_mode == "split" and "income" not in model.columns and "expense" not in model.columns:
-        raise invalid(f"{field}.columns", "needs income or expense (or both) when amount_mode is split.")
+    if model.amount_mode != "signed" and "income" not in model.columns and "expense" not in model.columns:
+        raise invalid(f"{field}.columns", f"needs income or expense (or both) when amount_mode is {model.amount_mode}.")
     if not (model.header_row is None or is_integer(model.header_row) and 1 <= model.header_row <= HEADER_ROW_MAX):
         raise invalid(f"{field}.header_row", f"must be None or a whole number from 1 to {HEADER_ROW_MAX}.")
     if model.delimiter not in DELIMITERS:

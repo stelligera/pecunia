@@ -11,6 +11,7 @@ is used only for the deliberately damaged rows of the refusal tests. Every expec
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 import unittest
 from dataclasses import replace
@@ -198,10 +199,17 @@ class ImportModels(SettingsReadTestCase):
         self.save(import_models=[import_model()])
         (model_id,) = self.ids("import_models").values()
         (good,) = self.db.execute("SELECT definition FROM import_models").fetchone()
+        current_import_definition = good.replace('"amount_mode":"signed"', '"amount_mode":"split_negative_expense"') \
+            .replace('"columns":{"amount":"Importo","date":"Data"}', '"columns":{"date":"Data","expense":"Importo"}')
+        current = ImportModelInput(name="Bank CSV", **json.loads(current_import_definition))
+        # Exactly the text the check writes for the import in progress: only the amount mode keeps it from storage.
+        self.assertEqual(settings._model_definition(current, "check", current_import=True), current_import_definition)
         for label, definition in (
             ("unknown key", good[:-1] + ',"extra":1}'),
             ("missing key", good.replace('"header_row":1,', "")),
             ("value the save refuses", good.replace('"amount_mode":"signed"', '"amount_mode":"other"')),
+            # A mode only for the current import: Pecunia 1.0.0 refuses it too, so the stored grammar stays strict.
+            ("current-import amount mode", current_import_definition),
             ("not an object", "[1, 2]"),
             ("same content, other text", good.replace('"decimal":"comma"', '"decimal": "comma"')),
         ):

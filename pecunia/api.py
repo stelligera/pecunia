@@ -864,7 +864,8 @@ def _file_body(path, body):
         if path == "/api/import/preview":
             optional["auto_create_categories"] = bool
         _accounting_object(body, required, optional)
-        body = {**body, "model": file_imports.model_from_object(body["model"])}
+        # Only applied to the uploaded file, never saved: the current-import amount modes are allowed here.
+        body = {**body, "model": file_imports.model_from_object(body["model"], current_import=True)}
     elif path == "/api/import/commit":
         _accounting_object(body, {"preview_id": str, "expected_revision": int, "rows": list,
                                   "confirm_missing_currency": bool})

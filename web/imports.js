@@ -15,6 +15,9 @@ import {
 }
 from './api.js';
 const MODEL_KEYS=['name','columns','description_headers','currency_headers','sheet_names','header_row','amount_mode','delimiter','decimal','date_format'];
+// Amount modes read from separate income and expense columns. The engine accepts the current-import-only mode for the
+// model test, preview and import, and refuses to save or exchange it: Pecunia 1.0.0 could not read such a template.
+const SEPARATE_AMOUNT_MODES=['split','split_negative_expense'],CURRENT_IMPORT_ONLY_AMOUNT_MODES=['split_negative_expense'];
 // Import page state. The serial, epoch, generation and sequence counters let a late
 // reply detect that the view it was started for has been replaced in the meantime.
 let serial=0;
@@ -25,6 +28,7 @@ let upload=null;
 let review=null;
 let modelOwner=null;
 let customModelSaving=false;
+let customBusy=false;
 let previewPage=0;
 let preview=null;
 let customUpload=null;
@@ -212,7 +216,7 @@ function validateRequiredMapping(prefix){
   const options=customOptions(prefix),mapping=options.mapping;
   for(const field of ['date','description'])if(!mapping[field])mappingError(prefix,prefix+'-map-'+field,'imports.mapping.required.'+field);
   if(options.amount_mode==='signed'&&!mapping.amount)mappingError(prefix,prefix+'-map-amount','imports.mapping.required.amount');
-  if(options.amount_mode==='split'&&!mapping.income&&!mapping.expense)mappingError(prefix,prefix+'-map-income','imports.mapping.required.income_or_expense');
+  if(SEPARATE_AMOUNT_MODES.includes(options.amount_mode)&&!mapping.income&&!mapping.expense)mappingError(prefix,prefix+'-map-income','imports.mapping.required.income_or_expense');
 }
 async function mappingAction(action){
   clearMappingError('custom');
@@ -455,6 +459,7 @@ async function confirmModelUpdate(name){
 }
 async function saveCustomModel(){
   if(customModelSaving)return;
+  if(currentImportOnly())throw localError('import.mapping_invalid','imports.mapping.current_import_only');
   if(!$('custom-template-name').value.trim()||nativeLength($('custom-template-name').value,true)>80)mappingError('custom','custom-template-name','models.validation.name_length');
   if(!upload)throw fileError('files.choose_file');
   const owner=captureFile(),base=native.settings.import_models.find(model=>model.id===$('custom-template').value)||{};
@@ -1140,7 +1145,9 @@ function renderImportModels(selectedId=$("custom-template").value){
   renderModelPicker();
 }
 function setCustomBusy(busy){
-  for(const id of ["custom-sheet","custom-header","custom-delimiter","custom-reinspect","custom-amount-mode","custom-decimal","custom-date-format","custom-template-name","save-custom-template","custom-preview","custom-template","custom-reset",...customFields.map(f=>"custom-map-"+f)])$(id).disabled=busy;
+  customBusy=busy;
+  for(const id of ["custom-sheet","custom-header","custom-delimiter","custom-reinspect","custom-amount-mode","custom-decimal","custom-date-format","custom-preview","custom-template","custom-reset",...customFields.map(f=>"custom-map-"+f)])$(id).disabled=busy;
+  updateCurrentImportOnly();
   $("custom-template").disabled=busy||!state.capabilities?.model_only_import;
   $("custom-delimiter").disabled=busy||customInspection?.file_format==='xlsx';
   $("import-file").disabled=busy;
@@ -1158,7 +1165,7 @@ function customOptions(prefix="custom"){
   };
 }
 function activeCustomFields(prefix){
-  const split=mappingControl(prefix,"amount-mode").value==="split";
+  const split=SEPARATE_AMOUNT_MODES.includes(mappingControl(prefix,"amount-mode").value);
   return customFields.filter(field=>split?field!=="amount":field!=="income"&&field!=="expense");
 }
 function updateCustomMappingChoices(prefix="custom",inspection=customInspection){
@@ -1173,19 +1180,31 @@ function updateCustomMappingChoices(prefix="custom",inspection=customInspection)
   for(const field of customFields){
     const current=values[field]||"";
     const select=mappingControl(prefix,"map-"+field);
-    const required=field==="date"||field==="description"||(field==="amount"&&mappingControl(prefix,"amount-mode").value!=="split");
+    const required=field==="date"||field==="description"||(field==="amount"&&!SEPARATE_AMOUNT_MODES.includes(mappingControl(prefix,"amount-mode").value));
     I18n.applyHTML(select,I18n.optionHTML(required?"imports.mapping.choose_column":field==="currency"?"imports.mapping.not_present":"imports.mapping.do_not_import","")+[...inspection.columns,...(inspection.unseenColumns||[])].filter(c=>!used.has(c.id)||c.id===current).map(c=>'<option '+(c.usable===false||c.unseen?'disabled ':'')+'value="'+esc(c.id)+'"'+(c.unseen?' lang="'+esc(I18n.present("models.sample.column_missing").language)+'"':'')+'>'+esc(c.label)+(c.unseen?' · '+esc(t("models.sample.column_missing")):' ['+esc(c.id)+']')+'</option>').join(""));
     select.value=current;
   }
 }
+function currentImportOnly(){
+  return CURRENT_IMPORT_ONLY_AMOUNT_MODES.includes($("custom-amount-mode").value);
+}
+// Before saving can be attempted, explain that these matches cannot become a template and disable saving them.
+function updateCurrentImportOnly(){
+  const only=currentImportOnly(),note=$("custom-current-import-only");
+  if(only&&note.hidden){note.hidden=false;I18n.applyResolvedText(note,I18n.present("imports.mapping.current_import_only"));}
+  else if(!only){note.hidden=true;note.replaceChildren();}
+  if(only)$("custom-amount-mode").setAttribute("aria-describedby","custom-current-import-only");
+  else $("custom-amount-mode").removeAttribute("aria-describedby");
+  for(const id of ["custom-template-name","save-custom-template"])$(id).disabled=customBusy||only;
+}
 function updateCustomAmountFields(prefix="custom",inspection=customInspection){
-  const split=mappingControl(prefix,"amount-mode").value==="split";
+  const split=SEPARATE_AMOUNT_MODES.includes(mappingControl(prefix,"amount-mode").value);
   mappingControl(prefix,"field-amount").hidden=split;
   mappingControl(prefix,"field-income").hidden=!split;
   mappingControl(prefix,"field-expense").hidden=!split;
   mappingControl(prefix,"map-amount").setAttribute("aria-required",String(!split));
   updateCustomMappingChoices(prefix,inspection);
-  if(prefix==="custom")updateAutoCategories();
+  if(prefix==="custom"){updateAutoCategories();updateCurrentImportOnly();}
 }
 function renderCustomInspection(result){
   customInspection=result;

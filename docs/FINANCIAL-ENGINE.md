@@ -267,12 +267,12 @@ An import model describes how to read one bank's file:
 
 | Field | Meaning |
 | --- | --- |
-| `columns` | Bank header of `date` (required), `amount` (signed mode) or `income`/`expense` (split mode), and optionally `category` and `note` |
+| `columns` | Bank header of `date` (required), `amount` (signed mode) or `income`/`expense` (either split mode), and optionally `category` and `note` |
 | `description_headers` | 1 to 64 headers joined with ` · ` to form the description |
 | `currency_headers` | 0 to 64 headers holding the currency code |
 | `sheet_names` | Worksheets the model accepts (XLSX) |
 | `header_row` | Row of the headers, or none to find the only row holding all of them |
-| `amount_mode` | `signed` (one column, the sign gives income or expense) or `split` (one positive value in income or expense) |
+| `amount_mode` | `signed` (one column, the sign gives income or expense) or `split` (one positive value in income or expense); for the current import only, also `split_negative_expense` (see below) |
 | `delimiter`, `decimal`, `date_format` | `auto` or an explicit `;` `,` tab; `comma` or `dot`; `dmy`, `mdy` or `ymd` |
 | `product_type` | Optional: the model applies only to products of that type |
 
@@ -281,6 +281,20 @@ whole column allows one reading: `1.234` is refused as ambiguous with an automat
 models per profile. Models are exchanged as JSON (`"format": "pecunia-import-templates"`, `"format_version": 1`,
 a list of `templates`); the file contains no financial data. A name conflict on import is reported, never renamed
 automatically.
+
+Amounts in two columns can also be read as a positive income and a **negative** expense
+(`amount_mode` `split_negative_expense`). Each row must then hold exactly one non-zero value: positive in the income
+column or negative in the expense column; a blank or zero other column is allowed, and an unmapped column is simply
+absent. A negative income is `amount.negative_in_split`, a positive expense `amount.expense_not_negative`, two non-zero
+values `amount.both_split_columns`, none `amount.missing`; a wrong sign is never corrected. The validated negative
+expense becomes the positive amount of an expense candidate exactly once. Decimal separators, limits, currency and
+dates follow the same rules as the other modes, and the mode is never inferred from the file, a header or a language.
+
+This mode exists only for the import in progress: the model test, the preview and the import accept it, but saving a
+model (`settings/save`, `models/validate`) and exchanging models (`models/export`, `models/import-preview`) refuse it
+with `data.invalid` on `amount_mode`, and a stored definition holding it reads as `profile.damaged`. The stored and
+exchanged grammar stays `signed` and `split`, the only modes Pecunia 1.0.0 reads: 1.0.0 refuses a whole profile, or a
+whole model file, that holds any other amount mode, so a profile used with this version stays readable by 1.0.0.
 
 Dates are read by the engine only, with the same rules in the model test, the preview and the import:
 
@@ -310,7 +324,7 @@ Every data row gives one candidate movement or at least one row problem, identif
 | Field | Problem codes |
 | --- | --- |
 | Date | `date.missing`, `date.invalid`, `date.out_of_range`, `date.has_time`, `date.not_a_date`, `date.ambiguous_excel_serial` |
-| Amount | `amount.missing`, `amount.invalid`, `amount.zero`, `amount.too_many_decimals`, `amount.out_of_range`, `amount.both_split_columns`, `amount.negative_in_split` |
+| Amount | `amount.missing`, `amount.invalid`, `amount.zero`, `amount.too_many_decimals`, `amount.out_of_range`, `amount.both_split_columns`, `amount.negative_in_split`, `amount.expense_not_negative` |
 | Description, note | `description.invalid`, `description.not_text`, `note.invalid`, `note.not_text` |
 | Bank category | `category.invalid`, `category.not_text`, `category.too_long` |
 | Currency | `currency.empty`, `currency.unrecognised` |

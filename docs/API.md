@@ -204,7 +204,7 @@ It adds no request and has no effect on update authority or actions; see [UPDATE
 | --- | --- |
 | `POST /api/files` | Upload a bank file (`application/octet-stream`) into the session |
 | `POST /api/import/inspect`, `POST /api/import/preview`, `POST /api/import/commit` | Import pipeline |
-| `POST /api/models/validate`, `POST /api/models/test` | Check a model, or try it on the uploaded file |
+| `POST /api/models/validate`, `POST /api/models/test` | Check a model for saving, or try it on the uploaded file (the test and `import/preview` also accept the current-import amount mode, see [FINANCIAL-ENGINE.md](FINANCIAL-ENGINE.md#models)) |
 | `POST /api/models/export`, `POST /api/models/import-preview` | Exchange import models as JSON |
 | `POST /api/export` | Download the chosen movements as XLSX |
 | `POST /api/backups/download` | Create a backup and download it |

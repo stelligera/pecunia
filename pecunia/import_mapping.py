@@ -29,7 +29,9 @@ Rules, chosen to never guess (the interface's model test, `import/model/test`, u
   → refused; a value like "1.234" or "1,234" (thousands or three decimals?) → refused.
   XLSX numbers: exact integers, or floats within 10^-9 of a multiple of 0.01 (to absorb binary artefacts).
   1 to 10^13 minor units. "signed": the sign gives the kind, 0 is an error. "split": exactly one of income and
-  expense must hold a non-zero positive value.
+  expense must hold a non-zero positive value. "split_negative_expense" (current import only, never saved): exactly
+  one non-zero value, positive in income or negative in expense; a blank or zero other column is allowed and a
+  wrong sign is a row problem, never corrected.
 - Description: the `description_headers` cells joined with " · " in the model's order (empty ones left out),
   then checked like a movement description (NFC, outer spaces removed, 1-500 characters). Note like a movement
   note. Bank category: text up to 200 characters, kept as text.
@@ -151,7 +153,8 @@ def apply_import_model(
     sheet_name: str | None = None,
 ) -> ModelApplication:
     """Interpret the whole bank file with `model`; see the module docstring. Writes nothing."""
-    # 1. Arguments and model. The model check is the one of settings/save, without saving.
+    # 1. Arguments and model. The model check is the one of settings/save, without saving; the model is only applied
+    # here, so the current-import amount modes are allowed.
     if not isinstance(file_bytes, bytes):
         raise invalid("file_bytes", "must be bytes.")
     if not file_bytes:
@@ -159,7 +162,7 @@ def apply_import_model(
     file_format = import_inspect._check_file_name(file_name)
     if not isinstance(model, settings.ImportModelInput):
         raise invalid("model", "must be an ImportModelInput.")
-    settings._model_definition(model, "model")
+    settings._model_definition(model, "model", current_import=True)
     if not isinstance(profile_currency, str) or profile_currency not in PROFILE_CURRENCIES:
         raise invalid("profile_currency", "must be EUR, USD, GBP or CHF.")
     if sheet_name is not None:
@@ -645,9 +648,16 @@ def _parse_amounts(mode: str, values: tuple, decimal: str | None, source_row: in
             return None, None
         return ("income" if parsed["amount"] > 0 else "expense"), abs(parsed["amount"])
     filled = {name: minor for name, minor in parsed.items() if minor != 0}
-    if any(minor < 0 for minor in filled.values()):
-        issues.append(RowIssue(source_row, next(n for n, m in filled.items() if m < 0), "amount.negative_in_split"))
-        return None, None
+    # The sign each column must have: "split" only positive values; "split_negative_expense" a positive income and a
+    # negative expense. A wrong sign is refused, never repaired with abs(), so a misread column cannot become money.
+    negative_expense = mode == "split_negative_expense"
+    for name, minor in filled.items():
+        if name == "expense" and negative_expense and minor > 0:
+            issues.append(RowIssue(source_row, name, "amount.expense_not_negative"))
+            return None, None
+        if minor < 0 and not (name == "expense" and negative_expense):
+            issues.append(RowIssue(source_row, name, "amount.negative_in_split"))
+            return None, None
     if len(filled) == 2:
         issues.append(RowIssue(source_row, "amount", "amount.both_split_columns"))
         return None, None
@@ -655,4 +665,5 @@ def _parse_amounts(mode: str, values: tuple, decimal: str | None, source_row: in
         issues.append(RowIssue(source_row, "amount", "amount.missing"))
         return None, None
     (name, minor), = filled.items()
-    return name, minor
+    # The only sign change: a validated negative expense becomes the positive amount of an expense candidate.
+    return name, -minor if negative_expense and name == "expense" else minor

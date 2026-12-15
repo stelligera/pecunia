@@ -220,7 +220,7 @@ test('Chooser, profile menu, filters, pagination, backup and synthetic import',a
     await page.locator('#import-file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Description;Amount;Currency\n27/11/2026;Synthetic;1.00;EUR\n')});
     await expect(page.locator('#custom-mapping-panel')).toBeVisible();await expect(page.locator('#dropzone')).not.toBeVisible();
     const mapping=page.locator('#custom-mapping-panel');await expect(mapping.locator('#custom-map-value_date')).toHaveCount(0);
-    await expect(mapping.locator('#custom-amount-mode option')).toHaveText([it['models.values.signed_hint'],it['models.values.split_hint']]);
+    await expect(mapping.locator('#custom-amount-mode option')).toHaveText([it['models.values.signed_hint'],it['models.values.split_hint'],it['models.values.split_negative_expense_hint']]);
     await noOverflow(page);assert.deepEqual(await oracle(page),initial);
   }finally{await page.close();}
 });

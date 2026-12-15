@@ -1812,3 +1812,61 @@ test('Month-name import dates give the same native days in the model test whatev
  }finally{await context.close();await instance.stop();}
  }
 });
+
+test('Separate negative expenses import in both languages and cannot be saved as a template',{timeout:180000},async()=>{
+ // Income positive and expenses negative in their own columns: offered only for the current import, because the
+ // engine refuses to save or exchange such a template. The interface explains this before saving can be tried.
+ const csv=Buffer.from('Date;Income;Expense;Description;Currency\n2026-11-28;100.00;;Separate income;USD\n2026-11-27;0;-12.34;Separate expense;USD\n2026-11-26;;12.34;Separate wrong sign;USD\n');
+ for(const language of ['it-IT','en-GB']){
+ const catalogue=JSON.parse(readFileSync('web/locales/'+language+'.json','utf8'));
+ const instance=await fixture(),context=await browser.newContext({locale:language}),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await expect(page.locator('html')).toHaveAttribute('lang',language);
+  const initial=await native(page,observed.authority);
+  await upload(page,csv,'separate.csv');
+  const options=await page.locator('#custom-amount-mode option').evaluateAll(nodes=>nodes.map(node=>[node.value,node.textContent]));
+  assert.deepEqual(options,[['signed',catalogue['models.values.signed_hint']],['split',catalogue['models.values.split_hint']],
+   ['split_negative_expense',catalogue['models.values.split_negative_expense_hint']]]);
+  assert.notEqual(catalogue['models.values.split_hint'],catalogue['models.values.split_negative_expense_hint']);
+  const note=page.locator('#custom-current-import-only');
+  await expect(note).toBeHidden();await expect(page.locator('#save-custom-template')).toBeEnabled();
+  await page.selectOption('#custom-amount-mode','split_negative_expense');
+  await expect(note).toBeVisible();await expect(note).toHaveText(catalogue['imports.mapping.current_import_only']);
+  await expect(note).toHaveAttribute('role','status');
+  await expect(page.locator('#custom-amount-mode')).toHaveAttribute('aria-describedby','custom-current-import-only');
+  await expect(page.locator('#save-custom-template')).toBeDisabled();await expect(page.locator('#custom-template-name')).toBeDisabled();
+  await expect(page.locator('#custom-field-income')).toBeVisible();await expect(page.locator('#custom-field-expense')).toBeVisible();
+  await expect(page.locator('#custom-field-amount')).toBeHidden();
+  const widths=await page.locator('#custom-amount-mode').evaluate(e=>{const s=getComputedStyle(e),ctx=document.createElement('canvas').getContext('2d');ctx.font=s.font;return {available:e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight),labels:[...e.options].map(o=>ctx.measureText(o.textContent).width)};});
+  for(const width of widths.labels)assert.ok(width<=widths.available,'Every amount label fits its native field: '+JSON.stringify(widths));
+  await page.selectOption('#custom-date-format','ymd');await page.selectOption('#custom-decimal','dot');
+  for(const [field,column] of Object.entries({date:'1',income:'2',expense:'3',description:'4',currency:'5'}))await page.selectOption('#custom-map-'+field,column);
+  await page.locator('#save-custom-template').scrollIntoViewIfNeeded();await shot(page,'separate-negative-mapping-'+language);
+  const answer=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/import/preview');
+  await page.locator('#custom-preview').click();
+  const previewed=await(await answer).json();
+  assert.deepEqual(previewed.application.candidates.map(row=>[row.source_row,row.kind,row.amount_minor]),[[2,'income',10000],[3,'expense',1234]]);
+  assert.deepEqual(previewed.application.row_issues,[{source_row:4,field:'expense',problem:'amount.expense_not_negative'}]);
+  await expect(page.locator('#preview-body tr')).toHaveCount(2);
+  assert.deepEqual(await native(page,observed.authority),initial,'The preview writes nothing');
+  await confirm(page);
+  const after=await native(page,observed.authority);
+  assert.equal(after.revision,initial.revision+1);
+  assert.deepEqual(after.movements.filter(row=>row.description.startsWith('Separate ')).map(row=>[row.description,row.amount_minor]).sort(),
+   [['Separate expense',-1234],['Separate income',10000]]);
+  assert.deepEqual(after.settings.import_models,initial.settings.import_models,'No template was saved');
+  // Choosing a mode that can be saved restores the ordinary save controls.
+  await page.locator('#import-another').click();await upload(page,csv,'separate.csv');
+  await page.selectOption('#custom-amount-mode','split_negative_expense');await expect(page.locator('#save-custom-template')).toBeDisabled();
+  await page.selectOption('#custom-amount-mode','split');
+  await expect(note).toBeHidden();await expect(page.locator('#custom-amount-mode')).not.toHaveAttribute('aria-describedby',/./);
+  await expect(page.locator('#save-custom-template')).toBeEnabled();await expect(page.locator('#custom-template-name')).toBeEnabled();
+  // The template editor saves templates, so it offers only the two modes that can be saved.
+  await page.locator('[data-view=settings]').click();await page.locator('#new-model').click();
+  assert.deepEqual(await page.locator('#model-preview-amount-mode option').evaluateAll(nodes=>nodes.map(node=>node.value)),['signed','split']);
+  await page.locator('#model-editor-dialog').press('Escape');
+  assert.equal(observed.calls.filter(call=>['/api/models/validate','/api/settings/save','/api/models/export'].includes(call.path)).length,0);
+  assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+ }
+});

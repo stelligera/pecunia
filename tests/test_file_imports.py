@@ -18,6 +18,7 @@ from pecunia.import_commit import ImportRowChoice
 from pecunia.import_preview import EXISTING, NEW, POSSIBLE
 from pecunia.storage import StorageError
 from tests.test_import_inspect import workbook_bytes
+from tests.test_import_mapping import NEGATIVE_EXPENSES, SEPARATE_COLUMNS, csv_file
 from tests.test_import_preview import PreviewTestCase, model, statement
 from tests.test_session import snapshot
 
@@ -225,6 +226,60 @@ class WorkspaceTests(PreviewTestCase):
         self.assertEqual(self.db.execute("SELECT definition FROM import_models").fetchone()[0], definition_before)
         self.assertEqual(settings.read_settings(self.db).import_models, (saved,))
 
+    def test_separate_negative_expenses_flow_through_the_current_import_without_being_saved(self) -> None:
+        settings.save_settings(self.db, self.revision, import_models=[model()])
+        definition_before = self.db.execute("SELECT definition FROM import_models").fetchone()[0]
+        saved = settings.read_settings(self.db).import_models[0]
+        data = csv_file("Data;Descrizione;Entrate;Uscite", "12 dicembre 2026;Salary;100,00;",
+                        "13/12/2026;Shop;0;-50,00", "14/12/2026;Wrong sign;;50,00", "15/12/2026;Both;1,00;-1,00")
+        separate = model(name="Current import", columns=SEPARATE_COLUMNS, amount_mode=NEGATIVE_EXPENSES,
+                         decimal="comma")
+        file_id = self.workspace.upload(data, "separate.csv")
+        tested = self.workspace.test(self.db, file_id, separate)
+        preview_id, preview = self.workspace.preview(self.db, file_id, separate, self.checking)
+        for result in (tested, preview.application):
+            self.assertEqual([(c.source_row, c.date, c.kind, c.amount_minor) for c in result.candidates],
+                             [(2, "2026-12-12", "income", 10000), (3, "2026-12-13", "expense", 5000)])
+            self.assertEqual([(i.source_row, i.field, i.problem) for i in result.row_issues],
+                             [(4, "expense", "amount.expense_not_negative"),
+                              (5, "amount", "amount.both_split_columns")])
+        self.assertEqual([(row.source_row, row.classification) for row in preview.rows], [(2, NEW), (3, NEW)])
+        self.refused("data.invalid", self.confirm, preview_id, rows=[selected(4)])  # a refused row is no candidate
+        # Another mode for the same file is a new preview: the earlier one can no longer be committed.
+        stale_id, _ = self.workspace.preview(self.db, file_id, separate, self.checking)
+        _, split_preview = self.workspace.preview(self.db, file_id, dataclasses.replace(separate, amount_mode="split"),
+                                                  self.checking)
+        self.assertEqual([(i.source_row, i.field, i.problem) for i in split_preview.application.row_issues],
+                         [(3, "expense", "amount.negative_in_split"), (5, "expense", "amount.negative_in_split")])
+        self.refused("data.conflict", self.confirm, stale_id, rows=[selected(2), selected(3)])
+        preview_id, preview = self.workspace.preview(self.db, file_id, separate, self.checking)
+        self.refused("data.conflict", self.confirm, preview_id, rows=[selected(2)], revision=preview.revision - 1)
+        self.refused("data.invalid", self.workspace.preview, self.db, file_id, separate, "f" * 32)
+        preview_id, preview = self.workspace.preview(self.db, file_id, separate, self.checking)
+        result = self.confirm(preview_id, rows=[selected(2), selected(3)], revision=preview.revision)
+        self.assertEqual(result.created_count, 2)
+        self.assertEqual(self.db.execute(
+            "SELECT source_row,date,amount_minor,product_id FROM transactions WHERE import_batch_id=?"
+            " ORDER BY source_row", (result.batch_id,)).fetchall(),
+            [(2, "2026-12-12", 10000, self.checking), (3, "2026-12-13", -5000, self.checking)])
+        self.assertEqual(self.db.execute("SELECT file_name,file_sha256,created_count FROM import_batches WHERE id=?",
+                                         (result.batch_id,)).fetchone(),
+                         ("separate.csv", hashlib.sha256(data).hexdigest(), 2))
+        # The same file again is already imported; the same expense from a signed file is a possible duplicate.
+        again = self.workspace.upload(data, "separate.csv")
+        _, repeated = self.workspace.preview(self.db, again, separate, self.checking)
+        self.assertEqual([(row.source_row, row.classification) for row in repeated.rows],
+                         [(2, EXISTING), (3, EXISTING)])
+        signed = self.workspace.upload(statement("13/12/2026;Shop;-50,00"), "signed.csv")
+        _, signed_preview = self.workspace.preview(self.db, signed, model(), self.checking)
+        self.assertEqual([row.classification for row in signed_preview.rows], [POSSIBLE])
+        # Nothing of the current-import mode reached the stored models, and it cannot be saved.
+        self.assertEqual(self.db.execute("SELECT definition FROM import_models").fetchone()[0], definition_before)
+        self.assertEqual(settings.read_settings(self.db).import_models, (saved,))
+        error = self.refused("data.invalid", settings.save_settings, self.db, self.revision,
+                             import_models=[saved, dataclasses.replace(separate, name="Separate")])
+        self.assertIn("'import_models[1].amount_mode'", str(error))
+
     def test_clear_invalidates_both_file_and_preview(self) -> None:
         preview_id, _ = self.make_preview()
         self.workspace.clear()
@@ -278,9 +333,9 @@ class ModelExchangeTests(unittest.TestCase):
         value.update(changes)
         return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
-    def assertInvalid(self, action, *args):
+    def assertInvalid(self, action, *args, **kwargs):
         with self.assertRaises(StorageError) as caught:
-            action(*args)
+            action(*args, **kwargs)
         self.assertEqual(caught.exception.code, "data.invalid")
         return caught.exception
 
@@ -343,6 +398,31 @@ class ModelExchangeTests(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertInvalid(import_models, self.document(templates=[{**portable, field: value}]))
         self.assertInvalid(import_models, self.document(templates=[portable, {**portable, "name": " bank "}]))
+
+    def test_the_current_import_amount_mode_is_never_saved_validated_for_saving_or_exchanged(self) -> None:
+        # Pecunia 1.0.0 refuses a stored or portable model with an amount mode it does not know, so this mode exists
+        # only for the import in progress. The stored grammar stays the one 1.0.0 reads.
+        self.assertEqual(settings.AMOUNT_MODES, ("signed", "split"))
+        separate = self.object(columns=SEPARATE_COLUMNS, amount_mode=NEGATIVE_EXPENSES)
+        current = model_from_object(separate, current_import=True)
+        self.assertEqual((current.amount_mode, current.columns), (NEGATIVE_EXPENSES, SEPARATE_COLUMNS))
+        refusals = [self.assertInvalid(model_from_object, separate),
+                    self.assertInvalid(validate_models, [current]),
+                    self.assertInvalid(export_models, [model(), current])]
+        portable = {key: value for key, value in separate.items() if key != "id"}
+        refusals.append(self.assertInvalid(import_models, self.document(templates=[portable])))
+        for error in refusals:
+            self.assertIn("amount_mode'", str(error))
+            self.assertIn("current import", str(error))
+        # Any other unknown mode keeps the plain refusal, also for the current import.
+        for value in ("both", "SPLIT_NEGATIVE_EXPENSE", "split_negative_expenses"):
+            with self.subTest(amount_mode=value):
+                error = self.assertInvalid(model_from_object, self.object(amount_mode=value), current_import=True)
+                self.assertNotIn("current import", str(error))
+        # The legacy modes are unchanged on both paths.
+        for mode, columns in (("signed", {"date": "Data", "amount": "Importo"}), ("split", SEPARATE_COLUMNS)):
+            value = self.object(columns=columns, amount_mode=mode)
+            self.assertEqual(model_from_object(value), model_from_object(value, current_import=True))
 
     def test_size_limit_is_applied_before_json_decoding(self) -> None:
         self.assertEqual(file_imports.MAX_MODEL_BYTES, 64 * 1024 * 1024)

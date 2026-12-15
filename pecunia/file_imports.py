@@ -132,8 +132,11 @@ class ImportWorkspace:
         return result
 
 
-def model_from_object(value: object) -> settings.ImportModelInput:
-    """Decode an import model object with exactly the fields the settings expect, without inventing defaults."""
+def model_from_object(value: object, *, current_import: bool = False) -> settings.ImportModelInput:
+    """Decode an import model object with exactly the fields the settings expect, without inventing defaults.
+
+    `current_import` admits the amount modes that only the import in progress may use (model test and preview);
+    a model to save or export is decoded without it, so those modes are refused there."""
     if type(value) is not dict or not MODEL_REQUIRED_FIELDS <= value.keys() \
             or value.keys() - MODEL_REQUIRED_FIELDS - MODEL_OPTIONAL_FIELDS:
         raise invalid("model", "must contain exactly the supported model fields.")
@@ -151,14 +154,15 @@ def model_from_object(value: object) -> settings.ImportModelInput:
     for name in MODEL_OPTIONAL_FIELDS:
         if value.get(name) is not None and type(value[name]) is not str:
             raise invalid(f"model.{name}", "must be text or null.")
-    return validate_models([settings.ImportModelInput(**copy.deepcopy(value))])[0]
+    return validate_models([settings.ImportModelInput(**copy.deepcopy(value))], current_import=current_import)[0]
 
 
-def validate_models(models: object) -> tuple[settings.ImportModelInput, ...]:
-    """Return normalized models, validated by the same code that validates them when they are saved."""
+def validate_models(models: object, *, current_import: bool = False) -> tuple[settings.ImportModelInput, ...]:
+    """Return normalized models, validated by the same code that validates them when they are saved (with
+    `current_import`, as a model of the import in progress: see `settings._model_definition`)."""
     if not isinstance(models, (list, tuple)) or not models:
         raise invalid("models", "must contain from 1 to 200 import models.")
-    checked = settings._check_import_models(copy.deepcopy(models))
+    checked = settings._check_import_models(copy.deepcopy(models), current_import=current_import)
     return tuple(model for model, _ in checked)
 
 

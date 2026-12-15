@@ -528,6 +528,7 @@
               <select id="custom-amount-mode">
                 <option value="signed" data-i18n="models.values.signed_hint">Positivo per entrate, negativo per uscite (1 colonna)</option>
                 <option value="split" data-i18n="models.values.split_hint">Entrate e uscite separate (2 colonne)</option>
+                <option value="split_negative_expense" data-i18n="models.values.split_negative_expense_hint">Colonne: entrate +, uscite −</option>
               </select>
             </label>
             <label>
@@ -592,6 +593,7 @@
             </label>
             <p class="notice info" data-i18n="imports.categories.create_missing_note">Le categorie del file non ancora presenti in Pecunia verranno create al momento della conferma dell'importazione.</p>
           </div>
+          <p id="custom-current-import-only" class="notice info" role="status" hidden=""></p>
           <div class="custom-template-save">
             <label>
               <span data-i18n="models.name">Nome del modello</span>

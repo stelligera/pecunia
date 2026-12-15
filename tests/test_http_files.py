@@ -230,6 +230,57 @@ class FileHttpTests(unittest.TestCase):
             self.assertEqual(connection.execute('PRAGMA cipher_integrity_check').fetchall(), [])
             self.assertEqual(connection.execute('PRAGMA foreign_key_check').fetchall(), [])
 
+    def test_separate_negative_expenses_only_for_the_current_import_of_a_protected_profile(self):
+        self.seed(True)
+        configuration = {**self.configuration(), 'columns': {'date': 'Data', 'income': 'Entrate', 'expense': 'Uscite'},
+                         'amount_mode': 'split_negative_expense', 'delimiter': ';'}
+        data = csv_file('Data;Entrate;Uscite;Descrizione', f'{DAY};100.00;;Income', f'{DAY};0;-12.34;Expense',
+                        f'{DAY};;12.34;Wrong sign')
+        file_id = self.upload(data, 'separate.csv')
+        before, revision = self.tables(), self.revision()
+        # Validating for saving, saving and exchanging refuse the mode in the engine, whatever the interface does.
+        portable = {key: value for key, value in configuration.items() if key != 'id'}
+        envelope = json.dumps({'format': file_imports.MODEL_FORMAT, 'format_version': 1,
+                               'templates': [portable]}).encode('utf-8')
+        for path, body in (('/api/models/validate', {'model': configuration, 'resolve_name': True}),
+                           ('/api/models/export', {'models': [configuration]}),
+                           ('/api/models/import-preview', envelope),
+                           ('/api/settings/save', {'expected_revision': revision, 'import_models': [configuration]})):
+            with self.subTest(path=path):
+                status, _, refused = self.parsed(path, body, session_id=self.sid)
+                self.assertEqual((status, refused['error']['code']), (400, 'data.invalid'), refused)
+        self.assertEqual((self.tables(), self.revision()), (before, revision))
+        signed = lambda c: c['amount_minor'] if c['kind'] == 'income' else -c['amount_minor']
+        expected = [[2, 10000], [3, -1234]]
+        status, _, tested = self.parsed('/api/models/test', {'file_id': file_id, 'model': configuration},
+                                        session_id=self.sid)
+        self.assertEqual(status, 200, tested)
+        self.assertEqual([[c['source_row'], signed(c)] for c in tested['application']['candidates']], expected)
+        self.assertEqual(tested['application']['row_issues'],
+                         [{'source_row': 4, 'field': 'expense', 'problem': 'amount.expense_not_negative'}])
+        self.assertEqual((self.tables(), self.revision()), (before, revision))
+        # A preview made before the mode changed cannot be committed; nothing is written.
+        stale = self.preview(file_id, model=configuration)
+        legacy = self.preview(file_id, model={**configuration, 'amount_mode': 'split'})
+        self.assertEqual(legacy['application']['row_issues'],
+                         [{'source_row': 3, 'field': 'expense', 'problem': 'amount.negative_in_split'}])
+        status, _, conflict = self.commit(stale)
+        self.assertEqual((status, conflict['error']['code']), (409, 'data.conflict'), conflict)
+        self.assertEqual((self.tables(), self.revision()), (before, revision))
+        preview = self.preview(file_id, model=configuration)
+        self.assertEqual([[r['source_row'], signed(r['candidate'])] for r in preview['rows']], expected)
+        status, _, committed = self.commit(preview)
+        self.assertEqual((status, committed['created_count'], committed['revision']), (200, 2, revision + 1), committed)
+        with closing(profiles.open_profile(self.lock, self.profile_id, accounting.fixtures.PASSWORD)) as connection:
+            self.assertEqual([list(row) for row in connection.execute(
+                'SELECT source_row, amount_minor FROM transactions WHERE import_batch_id = ? ORDER BY source_row',
+                (committed['batch_id'],))], expected)
+            self.assertEqual(connection.execute('SELECT file_name, created_count FROM import_batches').fetchall(),
+                             [('separate.csv', 2)])
+            self.assertEqual(connection.execute('SELECT count(*) FROM import_models').fetchone(), (0,))
+            self.assertEqual(connection.execute('PRAGMA cipher_integrity_check').fetchall(), [])
+            self.assertEqual(connection.execute('PRAGMA foreign_key_check').fetchall(), [])
+
     def test_xlsx_preserves_numeric_cell_semantics(self):
         self.seed()
         data = workbook_bytes({'Sheet': [['Data', 'Importo', 'Descrizione'], [DAY, -12.34, 'Numeric']]})

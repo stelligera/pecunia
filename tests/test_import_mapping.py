@@ -632,5 +632,127 @@ class MonthNameDates(MappingTestCase):
                          (["1904-01-01", "1904-01-02", "1904-02-28", "2026-12-12"], [], None))
 
 
+NEGATIVE_EXPENSES = "split_negative_expense"
+SEPARATE_COLUMNS = {"date": "Data", "income": "Entrate", "expense": "Uscite"}
+
+
+class SeparateIncomeAndNegativeExpenses(MappingTestCase):
+    """The current-import amount mode: positive income in one column, negative expense in another."""
+
+    def separate(self, **changes) -> ImportModelInput:
+        changes.setdefault("columns", SEPARATE_COLUMNS)
+        changes.setdefault("delimiter", ";")
+        changes.setdefault("amount_mode", NEGATIVE_EXPENSES)
+        return model(**changes)
+
+    def outcome(self, result) -> list[tuple]:
+        """Every data row in order: (row, kind, minor units) for a candidate, (row, field, problem) for a problem."""
+        return sorted([(c.source_row, c.kind, c.amount_minor) for c in result.candidates] + self.issues(result))
+
+    def test_one_positive_income_or_one_negative_expense_per_row(self) -> None:
+        cases = (
+            ("100,00", "", ("income", 10000)), ("100,00", "0", ("income", 10000)),
+            ("100,00", "-0,00", ("income", 10000)), ("+100", "", ("income", 10000)),
+            ("", "-50,00", ("expense", 5000)), ("0", "-50,00", ("expense", 5000)),
+            ("0,00", "-0,01", ("expense", 1)), (" 1.234,56 ", "", ("income", 123456)),
+            ("", "-1.234,56", ("expense", 123456)), ("", "-100.000.000.000,00", ("expense", 10**13)),
+            ("100.000.000.000,00", "", ("income", 10**13)),
+            ("-100,00", "", ("income", "amount.negative_in_split")),
+            ("", "50,00", ("expense", "amount.expense_not_negative")),
+            ("", "+50,00", ("expense", "amount.expense_not_negative")),
+            ("-100,00", "-50,00", ("income", "amount.negative_in_split")),
+            ("100,00", "50,00", ("expense", "amount.expense_not_negative")),
+            ("100,00", "-50,00", ("amount", "amount.both_split_columns")),
+            ("", "", ("amount", "amount.missing")), ("0", "-0", ("amount", "amount.missing")),
+            ("abc", "", ("income", "amount.invalid")), ("", "-5O,00", ("expense", "amount.invalid")),
+            ("", "--50", ("expense", "amount.invalid")), ("", "-1,234", ("expense", "amount.too_many_decimals")),
+            ("", "-100.000.000.000,01", ("expense", "amount.out_of_range")),
+            ("100.000.000.000,01", "", ("income", "amount.out_of_range")),
+        )
+        for income, expense, expected in cases:
+            with self.subTest(income=income, expense=expense):
+                data = csv_file("Data;Descrizione;Entrate;Uscite", f"01/11/2026;Row;{income};{expense}")
+                result = self.apply(data, model=self.separate(decimal="comma"))
+                self.assertEqual(self.outcome(result), [(2, *expected)])
+
+    def test_numbers_beyond_the_limits_are_row_problems(self) -> None:
+        for values, expected in (((None, -1e300), ("expense", "amount.out_of_range")),
+                                 ((None, float("-inf")), ("expense", "amount.invalid")),
+                                 ((float("nan"), None), ("income", "amount.invalid")),
+                                 ((None, -1e11), None), ((1e11, 0.0), None)):
+            with self.subTest(values=values):
+                issues = []
+                parsed = import_mapping._parse_amounts(NEGATIVE_EXPENSES, values, None, 2, issues)
+                if expected is None:
+                    self.assertEqual((parsed, issues), (("expense" if values[0] is None else "income", 10**13), []))
+                else:
+                    self.assertEqual((parsed, [(i.field, i.problem) for i in issues]), ((None, None), [expected]))
+
+    def test_an_unmapped_optional_column_stays_absent(self) -> None:
+        data = csv_file("Data;Descrizione;Entrate;Uscite", "01/11/2026;A;100;-5,00", "01/11/2026;B;;5,00",
+                        "01/11/2026;C;-100;0", "01/11/2026;D;7;")
+        only_expense = self.apply(data, model=self.separate(columns={"date": "Data", "expense": "Uscite"},
+                                                            decimal="comma"))
+        self.assertEqual(self.outcome(only_expense), [(2, "expense", 500),
+                                                      (3, "expense", "amount.expense_not_negative"),
+                                                      (4, "amount", "amount.missing"), (5, "amount", "amount.missing")])
+        only_income = self.apply(data, model=self.separate(columns={"date": "Data", "income": "Entrate"},
+                                                           decimal="comma"))
+        self.assertEqual(self.outcome(only_income), [(2, "income", 10000), (3, "amount", "amount.missing"),
+                                                     (4, "income", "amount.negative_in_split"), (5, "income", 700)])
+
+    def test_decimal_separators(self) -> None:
+        header = "Data;Descrizione;Entrate;Uscite"
+        dot = self.apply(csv_file(header, "01/11/2026;A;1,234.56;", "01/11/2026;B;;-0.5", "01/11/2026;C;;-1,234"),
+                         model=self.separate(decimal="dot"))
+        self.assertEqual(self.outcome(dot), [(2, "income", 123456), (3, "expense", 50), (4, "expense", 123400)])
+        auto = self.apply(csv_file(header, "01/11/2026;A;1.234,56;", "01/11/2026;B;;-3,5", "01/11/2026;C;0;-7"),
+                          model=self.separate())
+        self.assertEqual((auto.decimal, self.outcome(auto)),
+                         ("comma", [(2, "income", 123456), (3, "expense", 350), (4, "expense", 700)]))
+        self.assertRefused("data.invalid", csv_file(header, "01/11/2026;A;;-1.234"), "model.decimal",
+                           model=self.separate())
+        self.assertRefused("data.invalid", csv_file(header, "01/11/2026;A;1,50;", "01/11/2026;B;;-2.50"),
+                           "model.decimal", model=self.separate())
+
+    def test_xlsx_numbers_and_month_name_dates_in_one_sheet(self) -> None:
+        rows = [["Data", "Descrizione", "Entrate", "Uscite"],
+                [datetime(2026, 11, 1), "Native integer", 100, None],
+                ["12 dicembre 2026", "Italian month", None, -50.5],
+                ["December 13th, 2026", "English month", 0, -0.30000000000000004],
+                ["14/12/2026", "Numeric date", 12.5, 0.0],
+                [datetime(2026, 11, 2), "Wrong sign", None, 7],
+                [datetime(2026, 11, 3), "Both", 1, -1],
+                [datetime(2026, 11, 4), "Precision", None, -0.123],
+                [datetime(2026, 11, 5), "Boolean", True, None],
+                ["31 aprile 2026", "Impossible day", 1, None]]
+        result = self.apply(workbook_bytes({"Conto": rows}), file_name="book.xlsx", model=self.separate())
+        self.assertEqual([(c.source_row, c.date, c.kind, c.amount_minor) for c in result.candidates],
+                         [(2, "2026-11-01", "income", 10000), (3, "2026-12-12", "expense", 5050),
+                          (4, "2026-12-13", "expense", 30), (5, "2026-12-14", "income", 1250)])
+        self.assertEqual(self.issues(result), [(6, "expense", "amount.expense_not_negative"),
+                                               (7, "amount", "amount.both_split_columns"),
+                                               (8, "expense", "amount.too_many_decimals"),
+                                               (9, "income", "amount.invalid"), (10, "date", "date.invalid")])
+
+    def test_the_two_existing_modes_keep_their_meaning_on_the_same_file(self) -> None:
+        data = csv_file("Data;Descrizione;Entrate;Uscite;Importo", "01/11/2026;A;;-50,00;-50,00",
+                        "01/11/2026;B;;50,00;50,00", "01/11/2026;C;-1;;-1")
+        split = self.apply(data, model=self.separate(amount_mode="split", decimal="comma"))
+        self.assertEqual(self.outcome(split), [(2, "expense", "amount.negative_in_split"), (3, "expense", 5000),
+                                               (4, "income", "amount.negative_in_split")])
+        signed = self.apply(data, model=model(columns={"date": "Data", "amount": "Importo"}, delimiter=";",
+                                              decimal="comma"))
+        self.assertEqual(self.outcome(signed), [(2, "expense", 5000), (3, "income", 5000), (4, "expense", 100)])
+        separate = self.apply(data, model=self.separate(decimal="comma"))
+        self.assertEqual(self.outcome(separate), [(2, "expense", 5000), (3, "expense", "amount.expense_not_negative"),
+                                                  (4, "income", "amount.negative_in_split")])
+
+    def test_the_mode_needs_an_income_or_expense_column(self) -> None:
+        data = csv_file("Data;Descrizione;Importo", "01/11/2026;A;-1")
+        self.assertRefused("data.invalid", data, "model.columns",
+                           model=self.separate(columns={"date": "Data", "amount": "Importo"}))
+
+
 if __name__ == "__main__":
     unittest.main()
