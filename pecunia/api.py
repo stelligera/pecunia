@@ -62,6 +62,7 @@ STATIC_FILES = {
     **{"/assets/" + name: ("assets/" + name, "image/svg+xml") for name in (
         "add-circle-line.svg",
         "arrow-down-s-line.svg",
+        "arrow-up-s-line.svg",
         "arrow-left-down-line.svg",
         "arrow-left-s-line.svg",
         "arrow-right-s-line.svg",
@@ -118,7 +119,7 @@ STATIC_FILES = {
     )},
     **{"/" + name: (name, "text/javascript; charset=utf-8") for name in (
         "app.js", "api.js", "state.js", "profiles.js", "dashboard.js",
-        "transactions.js", "plans.js", "settings.js", "imports.js", "exports.js",
+        "transactions.js", "plans.js", "tables.js", "settings.js", "imports.js", "exports.js",
         "backups.js", "ui.js", "theme.js", "i18n.js", "about.js",
     )},
     # The language registry and exactly one catalogue per registered code (pecunia.languages). The codes are

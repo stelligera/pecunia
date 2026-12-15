@@ -90,6 +90,7 @@ of responsibility; [DESIGN.md](DESIGN.md) describes them in detail.
 | `dashboard.js`, `transactions.js`, `plans.js`, `settings.js`, `imports.js`, `exports.js`, `backups.js` | One functional area each |
 | `about.js` | About dialog, licence texts and the update dialog |
 | `ui.js` | Shared dialogs, controls, focus, exact amount parsing and formatting |
+| `tables.js` | Shared native sorting controls and stable presentation ordering; each functional area supplies its domain keys |
 | `theme.js`, `i18n.js` | Theme preference; language registry, catalogues and `Intl` conventions |
 
 Shared modules never import functional areas, and the import graph stays acyclic. `tests/test_frontend.cjs`

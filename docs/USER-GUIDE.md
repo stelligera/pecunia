@@ -91,6 +91,12 @@ Open **Transactions** to see, filter and change your transactions.
 - **Filters** select by period, product or product group, type, category and text; **Reset filters** clears them.
   The product selector also offers all products and ungrouped products. Groups use their current membership.
   An unavailable selection shows no transactions; choose another selection or reset the filters.
+- Select a data-column heading to sort all filtered transactions, including those on other pages. The first
+  activation sorts ascending; the next reverses it. The arrow shows the active direction. Keyboard users can
+  reach headings with Tab and activate them with Enter or Space. A sort change returns to the first page and
+  keeps selected transaction identities. Filters and edits retain the sort; closing or switching profile clears it.
+  Category sorting keeps uncategorised transactions after named categories and internal transfers last in both
+  directions. Excel exports retain their date-descending order.
 - On the **Dashboard**, select a category name in the spending chart to open its actual expenses for the displayed
   month or year and product scope. This clears earlier filters and selections. Future-dated actual expenses are
   included within that period. Planned transactions stay out of this list even when the chart includes forecasts;
@@ -124,6 +130,9 @@ stateDiagram-v2
 ```
 
 - **New planned transaction** creates a planned income, expense or internal transfer.
+- Select a planned-date, transaction, product, amount or status heading to sort the whole planned list. Activate
+  it again to reverse the direction. Status sorts alphabetically by its label. This table keeps its own sort,
+  separately from Transactions, until the profile closes or changes.
 - **Confirm as occurred** creates the real transaction from the plan, letting you adjust date and amount.
 - **Match transaction** links the plan to a transaction you already recorded or imported. If date or amount differ,
   Pecunia asks you to accept the difference.

@@ -1,6 +1,6 @@
 import {updateStickyFooter,displayText,localError,
   notifyError,
-  validateEditorText, $, accountingModal, clearError, confirmDeletion, consentForm, currentView, errorMessage, esc, field, fmtDate, formatAmountInput, guarded, heading, input, list, monetary, money, movementLabel, options, positiveAmount, productFor, productTypeLabel, productsForConfig, remixIcon, rowLine, showError, text, toast
+  validateEditorText, $, accountingModal, clearError, confirmDeletion, consentForm, currentView, errorMessage, esc, field, fmtDate, formatAmountInput, guarded, heading, input, list, monetary, money, movementLabel, options, positiveAmount, productFor, productTypeLabel, productsForConfig, remixIcon, rowLine, safeMinor, showError, text, toast
 }
 from './ui.js';
 import {
@@ -16,7 +16,9 @@ import {
   updateMovementFields
 }
 from './transactions.js';
+import {bindTableSort} from './tables.js';
 let plannedRevision=null,planMatch=null,matchCapture=null;
+let plannedSort=null;
 const matchPageSize=50;
 async function savePlan(body){
   if(body.kind!=='transfer')return write('/api/plans/save',ordinaryPayload(body,true));
@@ -180,7 +182,7 @@ function requirePlanning(){
   if(!state.capabilities?.planning)throw localError(undefined,"plans.restart_and_reload");
 }
 function renderPlans(){
-  const plans=state.planned||[],today=state.forecast?.today||new Date().toLocaleDateString("sv-SE");
+  const plans=plannedSort?plannedSort.sort(state.planned||[]):state.planned||[],today=state.forecast?.today||new Date().toLocaleDateString("sv-SE");
   const pending=plans.filter(p=>!p.transaction_id),overdue=pending.filter(p=>p.date<today).length;
   I18n.applyResolvedText($("planned-summary"),plans.length?I18n.present("plans.summary.counts",{
     pending:(pending.length),expired:(overdue),matched:I18n.present("plans.match.matched_count",{
@@ -371,6 +373,13 @@ async function savePlanMatch(event){
   }
 }
 function bindPlansEvents(){
+  plannedSort=bindTableSort($('planned-body').closest('table'),{
+    date:{value:row=>row.date},
+    description:{value:row=>row.description,text:true},
+    product:{value:row=>row.account,text:true},
+    amount:{value:row=>BigInt(safeMinor(row.amount_minor))},
+    status:{value:row=>I18n.present('plans.status.'+row.status).text,text:true}
+  },renderPlans);
   const run=callback=>event=>{
     Promise.resolve().then(()=>callback(event)).catch(error=>{
       if(!['action.cancelled','view.superseded'].includes(error.code))notifyError(error);
@@ -493,6 +502,7 @@ async function linkPlan(body) {
   });
 }
 function clearPlans() {
+  plannedSort?.clear();
   plannedRevision = null;
   planMatch = null;
   matchCapture = null;

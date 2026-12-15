@@ -644,7 +644,9 @@ for(const [language,scheme] of [['it-IT','light'],['en-GB','dark']]){
    assert.deepEqual(await style('#view-dashboard .page-header [data-go=import]'),shared);
    await view(page,'transactions');
    assert.deepEqual(await style('#new-movement'),shared,'Same primary style on both pages');
-   await expect(page.locator('#view-transactions table thead th:visible').nth(1)).toHaveText(c['common.fields.description']);
+   const descriptionHeader=page.locator('#view-transactions table thead th:visible').nth(1);
+   await expect(descriptionHeader.locator('[data-i18n="common.fields.description"]')).toHaveText(c['common.fields.description']);
+   await expect(descriptionHeader.getByRole('button')).toHaveAccessibleName(c['common.fields.description']+' '+c['common.sort.ascending']);
    await view(page,'dashboard');
    const heights=[];
    for(const width of [1600,1440,1280,1160,1150,1024,800,601,600,390,320]){

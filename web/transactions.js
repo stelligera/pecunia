@@ -15,6 +15,7 @@ import {
   UNGROUPED_SCOPE, assertCurrent, capture, failure, hasLinkedPlan, minor, native, ordinaryPayload, present, product, read, refresh, revision, rows, state, write
 }
 from './state.js';
+import {bindTableSort} from './tables.js';
 // Bulk selection.
 let bulkActive=false;
 let bulkSelection=new Set();
@@ -25,6 +26,7 @@ let bulkSequence=0;
 let page=0;
 let filtered=[];
 let transactionView=null;
+let transactionSort=null;
 let editRevision=null;
 let searchTimer=null;
 let editSequence=0;
@@ -225,7 +227,7 @@ function renderTransactions(options={
   }
   I18n.applyResolvedText(note,I18n.present('transactions.filters.actual_only'));
   const view=currentTransactionView(options.reuse===true);
-  filtered=view.filtered;
+  filtered=transactionSort?transactionSort.sort(view.filtered):view.filtered;
   const pages=Math.max(1,Math.ceil(filtered.length/50));
   page=Math.min(page,pages-1);
   const emptyMessage=$("filter-unclassified").checked
@@ -500,6 +502,18 @@ function renderBulkControls(){
   $("bulk-select-page").disabled=!visible.length;
 }
 function bindTransactionsEvents(){
+  transactionSort=bindTableSort($('transactions-body').closest('table'),{
+    date:{value:row=>row.date},
+    description:{value:row=>row.description,text:true},
+    category:{value:row=>row.category,text:true,group:row=>row.kind==='transfer'?2:row.category?0:1},
+    product:{value:row=>row.account,text:true},
+    kind:{value:row=>movementLabel(row,true).text,text:true},
+    amount:{value:row=>BigInt(safeMinor(row.amount_minor))}
+  },()=>{
+    flushSearch();
+    page=0;
+    renderTransactions({reuse:true});
+  });
   const run=callback=>event=>{
     Promise.resolve().then(()=>callback(event)).catch(error=>{
       if(!['action.cancelled','view.superseded'].includes(error.code))notifyError(error);
@@ -610,6 +624,7 @@ function selectedRows() {
   return state.rows.filter(row => bulkSelection.has(row.id));
 }
 function clearTransactions() {
+  transactionSort?.clear();
   resetMovementFilters();
   editRevision = null;
   editSequence++;

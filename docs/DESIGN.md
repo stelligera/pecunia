@@ -184,6 +184,24 @@ One floating notification area shows feedback:
   leaves the field and is not applied meanwhile. Export does not open until both date filters are valid or empty.
 - Large tables scroll inside their own region; import previews have resizable columns (drag, arrow keys, or a
   numeric width dialog).
+- The actual and planned tables use `tables.js` for single-column sorting through native header buttons. The
+  active header carries `aria-sort` and a decorative local Remix Icon 4.6.0 `arrow-up-s-line` or
+  `arrow-down-s-line`; native CSS masks retain the official geometry and inherit the application theme's ink.
+  The button names the next action. Tab, Enter and Space use native button behaviour.
+- Initial order stays the engine's: actual movements by date then ID descending, plans by date then ID ascending.
+  Selecting a column starts ascending; activating it again reverses direction. Actual columns are date,
+  description, category, product, type and signed amount. Planned columns are planned date, description, product,
+  signed amount and status. Status sorts alphabetically by its localised engine-status label, not by a date or
+  severity. Selection and action columns never sort.
+- Sorting copies the complete filtered result before the actual table's 50-row pagination. The planned table
+  keeps its existing unpaginated list. ISO days compare chronologically, amounts use exact minor units, and text
+  uses `Intl.Collator` with the active locale. Equal keys retain the engine's date/ID order in both directions.
+  Category names come first, uncategorised ordinary movements next, and non-applicable transfer categories last,
+  in both directions; translated placeholders are not sort keys.
+- Each table retains its sort through filters, page navigation and state rereads. Changing sort returns actual
+  movements to page one and preserves selection by ID. Existing filter and reread selection-clearing rules still
+  apply. Profile/session teardown clears both sorts; nothing is persisted. Sorting never changes totals, source
+  snapshots or the export order specified in [FINANCIAL-ENGINE.md](FINANCIAL-ENGINE.md#export).
 
 ## Localisation
 

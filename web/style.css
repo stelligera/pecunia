@@ -1294,6 +1294,50 @@ td {
   vertical-align:middle;
   color:var(--table-body-text)
 }
+.table-sort {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:24px;
+  padding:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  letter-spacing:inherit;
+  text-transform:inherit;
+  white-space:inherit
+}
+.table-sort:hover {
+  text-decoration:underline
+}
+.table-sort-indicator {
+  display:inline-flex;
+  width:16px;
+  height:16px;
+  flex:none
+}
+/* A mask keeps the official glyph's geometry and follows the application theme, even when the OS theme differs. */
+.table-sort-indicator[data-direction] {
+  background-color:currentColor;
+  mask-position:center;
+  mask-size:contain;
+  mask-repeat:no-repeat
+}
+.table-sort-indicator[data-direction="ascending"] {
+  mask-image:url("/assets/arrow-up-s-line.svg")
+}
+.table-sort-indicator[data-direction="descending"] {
+  mask-image:url("/assets/arrow-down-s-line.svg")
+}
+@media (forced-colors:active) {
+  .table-sort-indicator[data-direction] {
+    forced-color-adjust:none;
+    background-color:CanvasText
+  }
+}
+th[aria-sort] .table-sort {
+  color:var(--ink)
+}
 .number {
   text-align:right;
   font-variant-numeric:tabular-nums;
