@@ -637,25 +637,26 @@ for(const [language,scheme] of [['it-IT','light'],['en-GB','dark']]){
   const page=await open('plain',{lang:language,scheme}),c=catalogue(language);try{
    const style=selector=>page.locator(selector).evaluate(e=>{const s=getComputedStyle(e),icon=e.querySelector('.ui-icon')?.getBoundingClientRect();
     return {font:s.fontSize,weight:s.fontWeight,line:s.lineHeight,padding:s.padding,min:s.minHeight,radius:s.borderRadius,bg:s.backgroundColor,color:s.color,gap:s.gap,icon:icon&&[icon.width,icon.height]};});
-   const dashboardImport=page.locator('#view-dashboard .page-header [data-go=import]'),dashboardNew=page.locator('#dashboard-new-movement');
+   const dashboardImport=page.locator('#view-dashboard .dashboard-sticky-controls [data-go=import]'),dashboardNew=page.locator('#dashboard-new-movement');
    await expect(dashboardNew).toHaveText(c['transactions.editor.new_title']);
    assert.deepEqual(await page.locator('#view-dashboard .header-actions > button').evaluateAll(b=>b.map(e=>e.id||e.dataset.go)),['import','dashboard-new-movement'],'Import first, then New movement');
    const shared=await style('#dashboard-new-movement');
-   assert.deepEqual(await style('#view-dashboard .page-header [data-go=import]'),shared);
+   assert.deepEqual(await style('#view-dashboard .dashboard-sticky-controls [data-go=import]'),shared);
    await view(page,'transactions');
    assert.deepEqual(await style('#new-movement'),shared,'Same primary style on both pages');
    const descriptionHeader=page.locator('#view-transactions table thead th:visible').nth(1);
    await expect(descriptionHeader.locator('[data-i18n="common.fields.description"]')).toHaveText(c['common.fields.description']);
-   await expect(descriptionHeader.getByRole('button')).toHaveAccessibleName(c['common.fields.description']+' '+c['common.sort.ascending']);
+   await expect(descriptionHeader.locator('[data-table-sort="description"]')).toHaveAccessibleName(c['common.fields.description']+' '+c['common.sort.ascending']);
    await view(page,'dashboard');
    const heights=[];
    for(const width of [1600,1440,1280,1160,1150,1024,800,601,600,390,320]){
     await page.setViewportSize({width,height:900});
-    const state=await page.evaluate(()=>{const header=document.querySelector('#view-dashboard>.page-header'),box=e=>e.getBoundingClientRect();
+    const state=await page.evaluate(()=>{const header=document.querySelector('#view-dashboard>.dashboard-sticky-controls'),box=e=>e.getBoundingClientRect();
      const buttons=[...header.querySelectorAll('.header-actions>button')].map(box);
-     return {overflow:document.documentElement.scrollWidth>innerWidth,inside:buttons.every(b=>b.left>=box(header).left-1&&b.right<=box(header).right+1),
+     return {count:buttons.length,overflow:document.documentElement.scrollWidth>innerWidth,inside:buttons.every(b=>b.left>=box(header).left-1&&b.right<=box(header).right+1),
       clipped:[...header.querySelectorAll('.header-actions>button')].some(e=>e.scrollWidth>e.clientWidth+1),heights:buttons.map(b=>Math.round(b.height))};});
     heights.push({width,...state});
+    assert.equal(state.count,2,'Both primary actions are measured');
     assert.equal(state.overflow,false,'No horizontal overflow at '+width);assert.equal(state.inside,true,'Actions stay in the header at '+width);assert.equal(state.clipped,false);
     assert.equal(new Set(state.heights).size,1,'Equal action heights at '+width);
    }

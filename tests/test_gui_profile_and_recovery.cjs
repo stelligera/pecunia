@@ -415,7 +415,7 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
           await page.locator('.definitive-access button.primary').click();
           await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
         }
-        const intro=page.locator('#dashboard-empty'),headerImport=page.locator('#view-dashboard .page-header [data-go=import]');
+        const intro=page.locator('#dashboard-empty'),headerImport=page.locator('#view-dashboard .dashboard-sticky-controls [data-go=import]');
         const headerNew=page.locator('#dashboard-new-movement');
         if(scenario==='empty'){
           await expect(intro).toBeVisible();await expect(intro.locator('h2')).toHaveText(c['dashboard.intro.products_title']);
@@ -667,7 +667,7 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
    await create('Last goal product');
    await page.locator('[data-view=dashboard]').click();
    await expect(page.locator('#dashboard-new-movement')).toBeVisible();
-   await expect(page.locator('#view-dashboard .page-header [data-go=import]')).toBeVisible();
+   await expect(page.locator('#view-dashboard .dashboard-sticky-controls [data-go=import]')).toBeVisible();
    await page.locator('[data-view=settings]').click();
    const before=await snapshot(),id=products(before)[0].id;
    await remove();
@@ -686,13 +686,13 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
    assert.equal((await snapshot()).revision,before.revision+1);
    await page.locator('[data-view=dashboard]').click();
    await expect(page.locator('#dashboard-new-movement')).toBeHidden();
-   await expect(page.locator('#view-dashboard .page-header [data-go=import]')).toBeHidden();
+   await expect(page.locator('#view-dashboard .dashboard-sticky-controls [data-go=import]')).toBeHidden();
    await page.reload();
    await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
    await page.locator('[data-view=dashboard]').click();
    await expect(page.locator('#dashboard-empty')).toBeVisible();
    await expect(page.locator('#dashboard-empty h2')).toHaveText(c['dashboard.intro.products_title']);
-   await expect(page.locator('#view-dashboard .page-header [data-go=import]')).toBeHidden();
+   await expect(page.locator('#view-dashboard .dashboard-sticky-controls [data-go=import]')).toBeHidden();
    await expect(page.locator('#dashboard-new-movement')).toBeHidden();
    await page.screenshot({path:path.join(shots,language+'-empty-dashboard.png'),fullPage:true});
    for(const view of ['transactions','import','settings']){await page.locator('[data-view='+view+']').click();await expect(page.locator('#global-error')).toBeHidden();}

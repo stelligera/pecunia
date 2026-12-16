@@ -78,6 +78,15 @@ and do not reduce recorded spending or determine legal tax eligibility.
 
 Open **Transactions** to see, filter and change your transactions.
 
+Scroll the page to read transactions. In a sufficiently wide and tall desktop window, Export and New transaction
+remain at the top. Column headings stay below them while the table fits its width. When the table needs local
+horizontal scrolling, its headings scroll vertically with the rows. Filters, totals, checkboxes and pagination
+follow the page. Small windows and high zoom release pinning and keep every control reachable.
+
+Dashboard summary controls compact while pinned. Include planned transactions hides during pinning and returns
+with the same value when you scroll up; it stays visible while you are using it with keyboard focus. Forecast
+status and warnings remain available. The greeting and dashboard content scroll normally.
+
 - **New transaction** records an **Expense**, an **Income** or an **Internal transfer** between two products. The
   same button on the **Dashboard**, beside **Import transactions**, opens the same form. Both need at least one
   product: without one, the Dashboard hides them and points to creating a product first.

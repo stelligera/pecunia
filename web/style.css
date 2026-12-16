@@ -5792,20 +5792,20 @@ input[type="range"][name="avatar_zoom"] {
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
 @media screen and (min-width:320px) and (max-width:600px) {
-  #view-dashboard > .page-header > .header-actions {
+  #view-dashboard > .dashboard-sticky-controls > .header-actions {
     display:flex;
     flex-direction:column;
     align-items:stretch;
     width:100%;
   }
-  #view-dashboard > .page-header .annual-scope {
+  #view-dashboard > .dashboard-sticky-controls .annual-scope {
     flex-direction:column;
     align-items:stretch;
     white-space:normal;
   }
-  #view-dashboard > .page-header #dashboard-group,
-  #view-dashboard > .page-header #dashboard-year,
-  #view-dashboard > .page-header #dashboard-month { width:100%; }
+  #view-dashboard > .dashboard-sticky-controls #dashboard-group,
+  #view-dashboard > .dashboard-sticky-controls #dashboard-year,
+  #view-dashboard > .dashboard-sticky-controls #dashboard-month { width:100%; }
   .definitive-profile-layout > .header-actions {
     display:flex;
     flex-direction:column;
@@ -6016,4 +6016,201 @@ input[type="range"][name="avatar_zoom"] {
 }
 .category-navigation:is(:hover,:focus) {
   text-decoration:underline;
+}
+
+/* Keep the initial greeting alignment. The inert reserve holds its flow space during compaction. */
+.dashboard-sticky-controls > .header-actions {
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  margin-block-end:28px
+}
+.dashboard-sticky-reserve,.transaction-sticky-anchor { display:none; }
+#view-transactions > .transaction-sticky-actions {
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  margin-block-end:28px
+}
+@media (min-width:1000px) and (min-height:800px) {
+  main[data-roomy-viewport] #view-transactions:not([hidden]) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) max-content;
+    column-gap:20px
+  }
+  main[data-roomy-viewport] #view-transactions > :not(.page-header):not(.transaction-sticky-actions) {
+    grid-column:1 / -1;
+    min-width:0
+  }
+  main[data-roomy-viewport] #view-transactions > .page-header { display:contents; }
+  main[data-roomy-viewport] #view-transactions > .page-header > div:first-child {
+    grid-area:1 / 1;
+    margin-block:35px 28px;
+    align-self:start;
+    position:relative;
+    z-index:5
+  }
+  main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions {
+    grid-area:1 / 2;
+    align-self:start;
+    position:sticky;
+    top:0;
+    margin-block:calc(35px + var(--transaction-actions-leading,0px)) 28px;
+    z-index:4;
+    background:transparent
+  }
+  main[data-roomy-viewport] #view-transactions > .transaction-sticky-anchor {
+    display:block;
+    grid-area:1 / 2;
+    align-self:start;
+    width:1px;
+    height:1px;
+    margin-block:calc(35px + var(--transaction-actions-leading,0px) - 1px) calc(28px + var(--transaction-actions-natural-height,0px));
+    pointer-events:none
+  }
+  /* The existing focus outline extends five pixels beyond a control. Keep it inside the pinned viewport. */
+  main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions { padding-block-start:6px; }
+  main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck] {
+    padding-block:10px;
+    /* The extra seven pixels below the buttons replace trailing margin, preserving the existing flow slot. */
+    margin-block-end:calc(28px - 7px)
+  }
+  /* The action column keeps its natural width, so the title cannot cover its hit targets. Only the pinned
+     backdrop spans the view; the anchor reserves the normal row height while the buttons compact. */
+  main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck]::before {
+    content:"";
+    position:absolute;
+    inset:0 0 0 auto;
+    width:var(--transaction-sticky-width);
+    z-index:-1;
+    background:var(--paper);
+    pointer-events:none
+  }
+  main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck]::after {
+    left:auto;
+    width:var(--transaction-sticky-width)
+  }
+  /* Even an unneeded overflow:auto ancestor captures document-relative sticky. Release both only on fit. */
+  main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits],
+  main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] > .table-scroll {
+    overflow:visible
+  }
+  main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] thead {
+    position:sticky;
+    top:var(--transaction-sticky-clearance,0px);
+    z-index:3
+  }
+  /* The panel cannot clip a document-sticky header. Round its visible cell backgrounds instead, using the
+     panel's existing 11 px radius; the optional selection column may be the first visible cell. */
+  /* Only the ordinary header has rounded corners; its own observed sticky state restores square corners. */
+  main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] thead:not([data-stuck]) th:first-child,
+  main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] thead:not([data-stuck]) th[hidden]:first-child + th {
+    border-top-left-radius:11px
+  }
+  main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] thead:not([data-stuck]) th:last-child {
+    border-top-right-radius:11px
+  }
+  html:has(main[data-roomy-viewport] #view-transactions:not([hidden])) {
+    scroll-padding-block-start:var(--transaction-focus-clearance,0px)
+  }
+}
+@media (min-width:1500px) and (min-height:800px) {
+  main[data-roomy-viewport] #view-dashboard:not([hidden]) {
+    display:grid;
+    grid-template-columns:minmax(15rem,1fr) max-content;
+    column-gap:20px
+  }
+  main[data-roomy-viewport] #view-dashboard > :not(.page-header):not(.dashboard-sticky-controls):not(.dashboard-sticky-reserve) {
+    grid-column:1 / -1
+  }
+  main[data-roomy-viewport] #view-dashboard > .page-header { display:contents; }
+  main[data-roomy-viewport] #view-dashboard > .page-header > div:first-child {
+    grid-area:1 / 1;
+    align-self:end;
+    margin-block:43px 28px;
+    position:relative;
+    z-index:5
+  }
+  main[data-roomy-viewport] #view-dashboard > .dashboard-sticky-reserve {
+    display:block;
+    grid-area:1 / 1 / 3 / -1;
+    align-self:start;
+    margin-block-start:43px;
+    pointer-events:none
+  }
+  main[data-roomy-viewport] #view-dashboard > .dashboard-sticky-controls {
+    grid-area:1 / 1 / 3 / -1;
+    display:grid;
+    grid-template-columns:subgrid;
+    grid-template-rows:subgrid;
+    position:sticky;
+    top:var(--dashboard-sticky-inset,0px);
+    align-self:start;
+    margin-block-start:43px;
+    z-index:4;
+    background:var(--paper)
+  }
+  main[data-roomy-viewport] .dashboard-sticky-controls > .header-actions {
+    grid-area:1 / 2;
+    align-self:end;
+    margin-block:0 28px;
+    padding-block-start:6px
+  }
+  main[data-roomy-viewport] .dashboard-sticky-controls > .forecast-controls {
+    grid-area:2 / 1 / auto / -1
+  }
+  main[data-roomy-viewport] #view-dashboard > .dashboard-sticky-controls[data-stuck] {
+    display:flex;
+    flex-direction:column;
+    gap:8px
+  }
+  main[data-roomy-viewport] .dashboard-sticky-controls[data-stuck] > :is(.header-actions,.forecast-controls) {
+    margin:0
+  }
+  main[data-roomy-viewport] .dashboard-sticky-controls[data-stuck] > .header-actions {
+    padding-block-start:10px
+  }
+  /* Do not hide a checkbox underneath keyboard focus. Its normal state returns on upward scrolling. */
+  .dashboard-sticky-controls[data-stuck] .forecast-controls > .check-label:not(:focus-within) { display:none; }
+  main[data-roomy-viewport] #dashboard-scope-note { margin-block-start:0; }
+  html:has(main[data-roomy-viewport] #view-dashboard:not([hidden])) {
+    scroll-padding-block-start:var(--dashboard-sticky-clearance,0px)
+  }
+}
+:is(.dashboard-sticky-controls,.transaction-sticky-actions) {
+  --sticky-fade:color-mix(in srgb,var(--green) 12%,transparent)
+}
+:root[data-theme="dark"] :is(.dashboard-sticky-controls,.transaction-sticky-actions) {
+  --sticky-fade:color-mix(in srgb,var(--paper) 35%,transparent)
+}
+:is(.dashboard-sticky-controls,.transaction-sticky-actions)::after {
+  /* The decoration belongs to the pinned state. An outgoing opacity transition would cover normal-flow text. */
+  content:none;
+  position:absolute;
+  inset:100% 0 auto;
+  height:10px;
+  pointer-events:none;
+  background:linear-gradient(to bottom,var(--sticky-fade),transparent);
+  opacity:0;
+  transition:opacity 180ms ease
+}
+:is(.dashboard-sticky-controls,.transaction-sticky-actions)[data-stuck]::after { content:""; opacity:1; }
+@starting-style {
+  :is(.dashboard-sticky-controls,.transaction-sticky-actions)[data-stuck]::after { opacity:0; }
+}
+main[data-roomy-viewport] :is(#view-dashboard,#view-transactions) > :is(.dashboard-sticky-controls,.transaction-sticky-actions)[data-stuck] {
+  background:var(--paper);
+  z-index:6
+}
+:is(.dashboard-sticky-controls,.transaction-sticky-actions) :is(button,select) {
+  transition:padding 180ms ease,font-size 180ms ease
+}
+:is(#view-dashboard,#view-transactions) .dashboard-sticky-controls[data-stuck] .header-actions > :is(button,select),
+#view-transactions > .transaction-sticky-actions[data-stuck] > button,
+#view-dashboard .dashboard-sticky-controls[data-stuck] .annual-scope select {
+  min-height:36px;
+  padding-block:6px;
+  font-size:12px
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.dashboard-sticky-controls,.transaction-sticky-actions)::after,
+  :is(.dashboard-sticky-controls,.transaction-sticky-actions) :is(button,select) { transition:none; }
 }

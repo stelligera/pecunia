@@ -53,7 +53,7 @@ function renderDashboard(){
   // The snapshot includes all actual movements, independent of dashboard filters.
   const noProducts=productsForConfig().length===0,intro=$("dashboard-empty");
   intro.hidden=!noProducts&&state.rows.length>0;
-  $("view-dashboard").querySelector('.page-header [data-go="import"]').hidden=noProducts;
+  $("view-dashboard").querySelector('.dashboard-sticky-controls [data-go="import"]').hidden=noProducts;
   $("dashboard-new-movement").hidden=noProducts;
   I18n.applyResolvedText(intro.querySelector('h2'),I18n.present(noProducts?'dashboard.intro.products_title':'dashboard.intro.transactions_title'));
   const copy=intro.querySelector('p');

@@ -1166,7 +1166,82 @@ function updateStickyFooter(scroller){
   footer.style.position=fits?'':'static';
   scroller.style.scrollPaddingBlockEnd=(fits?height:0)+'px';
 }
+function bindViewportLayout(){
+  const main=document.querySelector('main'),controls=document.querySelector('.dashboard-sticky-controls');
+  const view=$('view-transactions'),actions=view.querySelector('.transaction-sticky-actions');
+  const panel=view.querySelector('.table-panel'),region=panel.querySelector('.table-scroll'),table=region.querySelector('table');
+  const reserve=document.querySelector('.dashboard-sticky-reserve');
+  const actionReference=view.querySelector('.page-header > div');
+  // The flow reference does not compact or stick. A frozen natural action height keeps the threshold stable
+  // while CSS compacts the pinned controls. IntersectionObserver reports pinning; it never drives scrolling.
+  function stickyState(container,reference,buttons,inset=()=>0){
+    let observer=null,margin=null,naturalHeight=0;
+    const enabled=()=>container.getClientRects().length&&getComputedStyle(container).position==='sticky';
+    return ()=>{
+      if(!enabled()){
+        observer?.disconnect();observer=null;margin=null;
+        container.removeAttribute('data-stuck');return;
+      }
+      if(buttons&&!container.hasAttribute('data-stuck'))naturalHeight=buttons.getBoundingClientRect().height;
+      const next=Math.round((naturalHeight+inset())*100)/100;
+      if(margin===next)return;
+      margin=next;observer?.disconnect();
+      observer=new IntersectionObserver(([entry])=>{
+        const stuck=enabled()&&entry.boundingClientRect.bottom<=entry.rootBounds.top;
+        if(stuck!==container.hasAttribute('data-stuck')){
+          container.toggleAttribute('data-stuck',stuck);update();
+        }
+      },{rootMargin:`${-margin}px 0px 0px 0px`,threshold:0});
+      observer.observe(reference);
+    };
+  }
+  const dashboardState=stickyState(controls,$('dashboard-greeting').parentElement,controls.querySelector('.header-actions'));
+  const transactionState=stickyState(actions,view.querySelector('.transaction-sticky-anchor'),null);
+  // The header reaches its inset after the actions pin. Reuse their stable flow anchor with that extra distance.
+  const headerState=stickyState(table.tHead,view.querySelector('.transaction-sticky-anchor'),null,()=>{
+    const scale=main.getBoundingClientRect().width/main.offsetWidth;
+    const anchor=view.querySelector('.transaction-sticky-anchor').getBoundingClientRect();
+    return parseFloat(getComputedStyle(table.tHead).top)*scale-(table.getBoundingClientRect().top-anchor.bottom);
+  });
+  // Observe dimensions, not scroll position. CSS zoom can reduce usable space without changing media queries.
+  const update=()=>{
+    if(!main.offsetWidth){main.removeAttribute('data-roomy-viewport');return;}
+    const scale=main.getBoundingClientRect().width/main.offsetWidth;
+    const visibleControls=view.hidden?controls:actions;
+    main.toggleAttribute('data-roomy-viewport',main.clientWidth>=650&&innerWidth/scale>=1000&&innerHeight/scale>=800
+      &&visibleControls.getBoundingClientRect().height/scale<innerHeight/scale*.4);
+    if(!view.hidden){
+      view.style.setProperty('--transaction-sticky-width',view.clientWidth+'px');
+      if(!actions.hasAttribute('data-stuck')){
+        const height=actions.getBoundingClientRect().height/scale;
+        view.style.setProperty('--transaction-actions-natural-height',height+'px');
+        view.style.setProperty('--transaction-actions-leading',Math.max(0,actionReference.getBoundingClientRect().height/scale-height)+'px');
+      }
+      // Measure the actual table, also when overflow is visible. The same test releases BOTH overflow ancestors
+      // on fit and restores the original local horizontal scrollport as soon as the table no longer fits.
+      const fits=Math.ceil(table.getBoundingClientRect().width/scale)<=region.clientWidth;
+      panel.toggleAttribute('data-table-fits',fits);
+      const height=actions.getBoundingClientRect().height/scale;
+      document.documentElement.style.setProperty('--transaction-sticky-clearance',height+'px');
+      document.documentElement.style.setProperty('--transaction-focus-clearance',(height+(fits?table.tHead.getBoundingClientRect().height/scale:0)+18)+'px');
+    }
+    if(controls.getClientRects().length&&!controls.hasAttribute('data-stuck')){
+      // Preserve the original flow height. Compaction must not move cards or change the scroll threshold.
+      reserve.style.height='0px';
+      reserve.style.height=controls.getBoundingClientRect().height/scale+'px';
+    }
+    const leading=getComputedStyle(controls).position==='sticky'?controls.querySelector('.header-actions').offsetTop:0;
+    document.documentElement.style.setProperty('--dashboard-sticky-inset',-leading+'px');
+    document.documentElement.style.setProperty('--dashboard-sticky-clearance',controls.getBoundingClientRect().height/scale-leading+18+'px');
+    dashboardState();transactionState();headerState();
+  };
+  const observer=new ResizeObserver(update);
+  for(const element of [main,controls,controls.querySelector('.header-actions'),actions,region,table,table.tHead])observer.observe(element);
+  window.addEventListener('resize',update);
+  update();
+}
 function bindUiEvents(){
+  bindViewportLayout();
   bindModalPresentation();
   // CSS cannot derive a sticky sibling's wrapped height. Reserve its measured
   // space in the native scroll viewport, without intercepting Tab or scrolling.

@@ -176,6 +176,32 @@ One floating notification area shows feedback:
 
 ### Forms and tables
 
+- Movements keeps natural vertical page scrolling, including filters, totals, checkboxes and pagination. At
+  widths of at least 1000 CSS px, usable heights of at least 800 CSS px and main widths of at least 650 CSS px,
+  only Export and New transaction stick at the top. The real table header sticks immediately below their measured
+  height when the table fits. A size observer releases both overflow ancestors on fit: even unused overflow:auto
+  would otherwise capture document-relative sticky positioning. When the table exceeds its local width, the
+  original local horizontal scrollport returns and the real header scrolls vertically with the rows. Table and
+  container observations cover column sizing, font measurements and viewport changes without synchronising scroll.
+  Pinned actions have 10 px above and below their buttons; the measured bar height places the header immediately
+  beneath them. Its outer visible header cells use the panel's 11 px top radius in ordinary flow and square
+  corners while the header itself is pinned. The existing observer mechanism detects this separate threshold
+  through the stable action anchor and restores the radius on return. No scroll ancestor is clipped; collapsed
+  borders, column widths, dividers and the ordinary flow slot stay unchanged.
+- Dashboard also keeps natural document scrolling. At 1500 CSS px and above with the usable-height guard, Grid
+  aligns the greeting with the summary/period/actions. IntersectionObserver detects when the controls actually
+  pin, using a stable flow reference. Only then they compact and hide the include-planned checkbox; its value,
+  listeners and forecast status remain intact. A focused checkbox stays visible until focus leaves it. Scrolling
+  up restores its normal appearance and selected value. An inert layout reserve prevents card jumps during
+  compaction. Opaque theme surfaces and a subtle bottom gradient separate pinned controls from content.
+  Pinned dashboard and Movements controls have 10 px of top space, matching their action gap. The gradient uses existing green
+  tones in the light theme and a weaker paper tint in the dark theme. Its pseudo-element exists only while pinned,
+  so an outgoing decorative layer cannot cover ordinary-flow text after returning to the top.
+- Native document scroll padding uses measured action/header heights to keep restored focus clear. Small or
+  short layouts and high CSS zoom release pinning; controls occupying over 40% of usable height also release it.
+  Padding and font transitions last 180 ms and respect reduced motion. No header or focus target is duplicated,
+  no scroll listener or scroll synchronisation is used, and other screens retain their existing layouts.
+
 - Every control has a visible label. Invalid fields get `aria-invalid` and a described error.
 - Dates use native date inputs bounded to the engine's range (1900-01-01 to 2199-12-31; a plan confirmation ends
   today). A click in the field leaves the keyboard to it; only the calendar button (or the browser's own shortcut)

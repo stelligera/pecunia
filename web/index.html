@@ -84,6 +84,9 @@
           <h1 id="dashboard-greeting" data-i18n="dashboard.greeting">Ciao</h1>
           <p data-i18n="dashboard.description">Entrate, spese e risparmi: il tuo bilancio a colpo d’occhio.</p>
         </div>
+      </header>
+      <div class="dashboard-sticky-reserve" aria-hidden="true"></div>
+      <div class="dashboard-sticky-controls">
         <div class="header-actions">
           <label class="annual-scope" for="dashboard-group">
             <span data-i18n="products.groups.summary">Riepilogo</span>
@@ -108,13 +111,13 @@
             <span data-i18n="transactions.editor.new_title">Nuovo movimento</span>
           </button>
         </div>
-      </header>
-      <div class="forecast-controls">
-        <label class="check-label">
-          <input type="checkbox" id="include-planned">
-          <span data-i18n="dashboard.include_planned">Includi movimenti previsti</span>
-        </label>
-        <span id="forecast-note" class="status-badge" data-status="info" aria-live="polite" hidden=""></span>
+        <div class="forecast-controls">
+          <label class="check-label">
+            <input type="checkbox" id="include-planned">
+            <span data-i18n="dashboard.include_planned">Includi movimenti previsti</span>
+          </label>
+          <span id="forecast-note" class="status-badge" data-status="info" aria-live="polite" hidden=""></span>
+        </div>
       </div>
       <div id="forecast-warning" class="notice warning" role="status" hidden=""></div>
       <div id="dashboard-empty" class="empty-card" hidden="">
@@ -266,21 +269,22 @@
           <h1 data-i18n="transactions.title">Movimenti</h1>
           <p data-i18n="transactions.description">Cerca, modifica e organizza i tuoi movimenti.</p>
         </div>
-        <div class="header-actions">
-          <button id="export" class="secondary button-with-icon">
-            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-              <use href="/assets/file-excel-2-line.svg"></use>
-            </svg>
-            <span data-i18n="exports.title">Esporta in Excel</span>
-          </button>
-          <button id="new-movement" class="primary button-with-icon">
-            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-              <use href="/assets/add-circle-line.svg"></use>
-            </svg>
-            <span data-i18n="transactions.editor.new_title">Nuovo movimento</span>
-          </button>
-        </div>
       </header>
+      <div class="transaction-sticky-anchor" aria-hidden="true"></div>
+      <div class="header-actions transaction-sticky-actions">
+        <button id="export" class="secondary button-with-icon">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/file-excel-2-line.svg"></use>
+          </svg>
+          <span data-i18n="exports.title">Esporta in Excel</span>
+        </button>
+        <button id="new-movement" class="primary button-with-icon">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <use href="/assets/add-circle-line.svg"></use>
+          </svg>
+          <span data-i18n="transactions.editor.new_title">Nuovo movimento</span>
+        </button>
+      </div>
       <div class="filter-panel">
         <label class="search-label">
           <span class="sr-only" data-i18n="transactions.filters.search_label">Cerca nei movimenti</span>
