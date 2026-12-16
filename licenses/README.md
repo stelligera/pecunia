@@ -44,6 +44,8 @@ Original SVG sources, relative to the upstream release:
 | calendar-schedule-line | icons/Business/calendar-schedule-line.svg |
 | history-line | icons/System/history-line.svg |
 | file-excel-2-line | icons/Document/file-excel-2-line.svg |
+| file-pdf-2-line | icons/Document/file-pdf-2-line.svg |
+| printer-line | icons/Business/printer-line.svg |
 | add-circle-line | icons/System/add-circle-line.svg |
 | settings-3-line | icons/System/settings-3-line.svg |
 | user-settings-line | icons/User & Faces/user-settings-line.svg |
@@ -87,6 +89,8 @@ external use references. Source URLs and SHA-256 digests:
 | arrow-up-s-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/arrow-up-s-line.svg | `16a65c8f89983508e145c681e40889825d6f8f45faa30f895a3faed65cb7072e` |
 | arrow-right-up-box-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/arrow-right-up-box-line.svg | `6280e4a29f8f5686d5874fe3db208cc635959e7b3cc977e67bd82269c8b9bd05` |
 | expand-width-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/expand-width-line.svg | `2a888c1de407b95e8c5d4f8efd8e9440de1046cd2680c4eceb14276df3dafa0c` |
+| printer-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Business/printer-line.svg | `f98dcf1097205a425840a96caa9fe123800257cd03fe200f8127c5dfaf993bfd` |
+| file-pdf-2-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Document/file-pdf-2-line.svg | `851ded0eb0ff117b8ae81ee3fb57e872ae8cf817766e025ed6d5fe01cadfdd9e` |
 
 ## Local typefaces and Pecunia logos
 

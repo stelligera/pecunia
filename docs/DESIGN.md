@@ -176,6 +176,17 @@ One floating notification area shows feedback:
 
 ### Forms and tables
 
+- Movements places Print transactions between Export to Excel and New transaction, using the local
+  `printer-line` icon. The action group wraps within its grid column when needed, preserving visible targets
+  and the measured sticky clearance. The print chooser reuses all/filtered export scope and date validation;
+  printing never reads just the rendered page or bulk selection. A temporary safe-DOM document prints on A4
+  landscape with only the table, repeated column headings and complete text. All columns share the available
+  width equally through native fixed table layout, including numeric columns; long values wrap. No application
+  title, scope, notes, summary, caption or footer is printed. Explanations stay in the chooser. Native browser
+  headers/footers remain controlled by its own settings, without application overrides.
+  Only engine-supplied row amounts are formatted. Native `window.print()` owns delivery/cancellation;
+  return, error or profile teardown removes the document. Print CSS stays separate from recovery-sheet printing.
+
 - Movements keeps natural vertical page scrolling, including filters, totals, checkboxes and pagination. At
   widths of at least 1000 CSS px, usable heights of at least 800 CSS px and main widths of at least 650 CSS px,
   only Export and New transaction stick at the top. The real table header sticks immediately below their measured

@@ -139,8 +139,8 @@ Automated tests do not replace checks that need a person or real hardware:
 
 ## Qualification scope
 
-The explicit runner currently contains **1,944 engine cases** and **369 public interface tests and controls**:
-368 Node test registrations plus the i18n contract script. Discovery is an inventory, not a pass result. Private
+The explicit runner currently contains **1,949 engine cases** and **374 public interface tests and controls**:
+373 Node test registrations plus the i18n contract script. Discovery is an inventory, not a pass result. Private
 administrative checks are not part of either public suite.
 
 A release qualification requires the full public suites on one stable candidate. Focused results and retained

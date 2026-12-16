@@ -103,6 +103,10 @@ What encryption does **not** cover:
 - the public profile file (`<id>.json`: name, currency, creation time) and the avatar are not encrypted, because
   they are shown before the profile is opened;
 - XLSX exports are not encrypted;
+- Native print documents and files saved through the system print dialog are not encrypted. The user chooses
+  the destination. Pecunia prepares the document in memory, removes its DOM after printing or cancellation,
+  and creates no financial scratch file. Browser memory, print spooling and system-generated files remain
+  outside the application's encryption boundary;
 - a backup keeps the database as it is: encrypted for a protected profile, plain for an unprotected one;
 - data in memory while the profile is open, and anything the browser or the operating system caches, swaps or
   captures.

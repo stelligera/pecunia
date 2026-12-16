@@ -5642,7 +5642,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 .batch-deletion-dialog .deletion-effect-table { max-height:320px; }
 .deletion-effect-table table { width:100%; }
 .deletion-effect-table th { position:sticky; top:0; z-index:1; background:var(--table-heading-bg); }
-.deletion-effect-table :is(th,td):last-child { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.deletion-effect-table :is(th,td):last-child { text-align:right; white-space:pre-wrap; font-variant-numeric:tabular-nums; }
 .deletion-effect-table td:nth-child(2) { white-space:normal; overflow-wrap:anywhere; }
 /* Retained rows keep native row headers, styled like the deletion table's dates. */
 .batch-deletion-dialog .summary-table tbody th {
@@ -5665,7 +5665,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 .deletion-effect-delta { display:grid; grid-template-columns:subgrid; grid-column:1 / -1; align-items:start; padding-block:5px; }
 .deletion-effect-label { display:flex; align-items:baseline; gap:10px; min-width:0; overflow-wrap:anywhere; }
 .deletion-effect-label > :first-child { flex:none; align-self:center; display:flex; }
-.deletion-effect-amount { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.deletion-effect-amount { text-align:right; white-space:pre-wrap; font-variant-numeric:tabular-nums; }
 
 /* Import history shares the existing table palette and native local scrolling. */
 .import-history-dialog > .dialog-scroll { grid-auto-rows:max-content; }
@@ -6018,6 +6018,47 @@ input[type="range"][name="avatar_zoom"] {
   text-decoration:underline;
 }
 
+.movement-print-document { display:none; }
+@media print {
+  @page movements { size:A4 landscape; margin:12mm; }
+  html.printing-movements,html.printing-movements body {
+    background:#fff!important; color:#000!important;
+    display:block!important; margin:0!important; padding:0!important; min-height:0!important;
+  }
+  html.printing-movements body>:not(dialog.movements-print-dialog) { display:none!important; }
+  html.printing-movements dialog.movements-print-dialog {
+    page:movements; position:static; inset:auto; display:block; width:100%; max-width:none; max-height:none;
+    margin:0; padding:0; border:0; border-radius:0; box-shadow:none; transform:none;
+    background:#fff!important; color:#000!important; overflow:visible;
+  }
+  html.printing-movements dialog.movements-print-dialog::backdrop,
+  html.printing-movements .movements-print-dialog>.dialog-header,
+  html.printing-movements .movements-print-dialog .dialog-scroll>:not(.movement-print-document) { display:none!important; }
+  html.printing-movements .movements-print-dialog .dialog-scroll {
+    display:block; overflow:visible; max-height:none; padding:0; background:#fff!important;
+  }
+  html.printing-movements .movement-print-document {
+    display:block; margin:0; padding:0; color:#000; font-size:9pt;
+  }
+  .movement-print-document h1 { margin:0 0 8pt; color:#000; font-size:18pt; }
+  .movement-print-document p { margin:4pt 0; }
+  .movement-print-filters { display:grid; grid-template-columns:max-content 1fr; gap:2pt 8pt; }
+  .movement-print-filters dt { font-weight:600; }
+  .movement-print-filters dd { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+  .movement-print-summary { font-weight:600; }
+  .movement-print-document table { width:100%; table-layout:fixed; font-size:9pt; border-collapse:collapse; }
+  .movement-print-document caption { text-align:left; font-weight:600; padding-block:6pt; }
+  .movement-print-document thead { display:table-header-group; }
+  .movement-print-document tr { break-inside:avoid; }
+  .movement-print-document :is(th,td) {
+    padding:5pt 3pt; color:#000; background:#fff; border:1px solid #777; border-radius:0;
+    vertical-align:top; letter-spacing:normal; text-transform:none; white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  .movement-print-document small { display:block; font-size:8pt; }
+  .movement-print-document .movement-print-number { text-align:right; white-space:pre-wrap; }
+  .movement-print-note { white-space:pre-wrap; }
+}
+
 /* Keep the initial greeting alignment. The inert reserve holds its flow space during compaction. */
 .dashboard-sticky-controls > .header-actions {
   justify-content:flex-end;
@@ -6033,7 +6074,7 @@ input[type="range"][name="avatar_zoom"] {
 @media (min-width:1000px) and (min-height:800px) {
   main[data-roomy-viewport] #view-transactions:not([hidden]) {
     display:grid;
-    grid-template-columns:minmax(0,1fr) max-content;
+    grid-template-columns:minmax(0,1fr) fit-content(50%);
     column-gap:20px
   }
   main[data-roomy-viewport] #view-transactions > :not(.page-header):not(.transaction-sticky-actions) {
@@ -6051,6 +6092,8 @@ input[type="range"][name="avatar_zoom"] {
   main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions {
     grid-area:1 / 2;
     align-self:start;
+    width:max-content;
+    max-width:100%;
     position:sticky;
     top:0;
     margin-block:calc(35px + var(--transaction-actions-leading,0px)) 28px;

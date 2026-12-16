@@ -278,6 +278,60 @@ class OwnerExample(ExportTestCase):
         self.cent = self.save(self.p, portafoglio, "expense", 1, "2026-11-21", "001234", note="https://example.com")
         self.all = [self.cent, self.inner.out_id, self.health, self.inner.in_id, self.salary]  # any order
 
+    def test_print_snapshot_keeps_exact_rows_totals_and_an_empty_selection(self) -> None:
+        before = state(self.p)
+        document = exports.read_movement_print(self.p, ids=self.all, expected_revision=storage.read_revision(self.p))
+        self.assertEqual([row.id for row in document.rows],
+                         [self.salary, self.health, self.inner.in_id, self.inner.out_id, self.cent])
+        self.assertEqual((document.currency_code, document.money_in_minor, document.money_out_minor,
+                          document.deduction_minor), ("EUR", 240_000, 42_001, 8_550))
+        self.assertNotIn("Accredito", repr(document))
+        empty = exports.read_movement_print(self.p, ids=[], expected_revision=document.revision)
+        self.assertEqual((empty.rows, empty.money_in_minor, empty.money_out_minor, empty.deduction_minor),
+                         ((), 0, 0, 0))
+        self.assertEqual(state(self.p), before)
+        self.assertFalse(self.p.in_transaction)
+
+    def test_print_refuses_stale_or_invalid_sets_and_releases_a_failed_read(self) -> None:
+        revision = storage.read_revision(self.p)
+        before = state(self.p)
+        for ids, expected, code in [([], revision - 1, "data.conflict"),
+                                    ([self.salary, self.salary], revision, "data.invalid"),
+                                    (["0" * 32], revision, "data.invalid")]:
+            with self.subTest(code=code, count=len(ids)):
+                with self.assertRaises(storage.StorageError) as caught:
+                    exports.read_movement_print(self.p, ids=ids, expected_revision=expected)
+                self.assertEqual(caught.exception.code, code)
+                self.assertFalse(self.p.in_transaction)
+                self.assertEqual(state(self.p), before)
+        with mock.patch.object(exports, "_read_rows", side_effect=storage.StorageError("storage.io", "Synthetic read failure.")):
+            with self.assertRaises(storage.StorageError):
+                exports.read_movement_print(self.p, ids=self.all, expected_revision=revision)
+        self.assertFalse(self.p.in_transaction)
+        self.assertEqual(state(self.p), before)
+
+    def test_print_of_one_transfer_side_does_not_add_its_peer(self) -> None:
+        result = exports.read_movement_print(self.p, ids=[self.inner.out_id], expected_revision=storage.read_revision(self.p))
+        self.assertEqual([row.id for row in result.rows], [self.inner.out_id])
+        self.assertEqual((result.money_in_minor, result.money_out_minor, result.deduction_minor), (0, 30_000, 0))
+
+    def test_print_keeps_each_supported_profile_currency_and_large_aggregates_exact(self) -> None:
+        for currency in ("EUR", "USD", "GBP", "CHF"):
+            with self.subTest(currency=currency):
+                db, ids = self.new_profile([settings.ProductInput(name="Print product", type="checking")], currency=currency)
+                BalancesTestCase.bulk(db, ids["Print product"], [12_345, -56], "2026-01-01")
+                selection = [row[0] for row in db.execute("SELECT id FROM transactions")]
+                before = state(db)
+                result = exports.read_movement_print(db, ids=selection, expected_revision=storage.read_revision(db))
+                self.assertEqual((result.currency_code, result.money_in_minor, result.money_out_minor), (currency, 12_345, 56))
+                self.assertEqual(state(db), before)
+        BalancesTestCase.bulk(db, ids["Print product"], [10**13] * 901 + [-10**13] * 901, "2026-01-02")
+        selection = [row[0] for row in db.execute("SELECT id FROM transactions")]
+        result = exports.read_movement_print(db, ids=selection, expected_revision=storage.read_revision(db))
+        self.assertEqual(result.money_in_minor, 9_010_000_000_012_345)
+        self.assertEqual(result.money_out_minor, 9_010_000_000_000_056)
+        self.assertFalse(db.in_transaction)
+
     def test_the_oracle_in_italian(self) -> None:
         result = self.export(self.p, self.all)
         self.assertEqual(result.file_name, "movimenti_20261126_003015.xlsx")

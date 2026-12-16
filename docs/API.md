@@ -207,6 +207,7 @@ It adds no request and has no effect on update authority or actions; see [UPDATE
 | `POST /api/models/validate`, `POST /api/models/test` | Check a model for saving, or try it on the uploaded file (the test and `import/preview` also accept the current-import amount mode, see [FINANCIAL-ENGINE.md](FINANCIAL-ENGINE.md#models)) |
 | `POST /api/models/export`, `POST /api/models/import-preview` | Exchange import models as JSON |
 | `POST /api/export` | Download the chosen movements as XLSX |
+| `POST /api/transactions/print` | Read the complete chosen movements and exact print summary |
 | `POST /api/backups/download` | Create a backup and download it |
 | `POST /api/backups/settings` | Save the automatic backup settings |
 | `POST /api/backups/auto/run` | Run the automatic backup now if it is due |
@@ -216,6 +217,14 @@ It adds no request and has no effect on update authority or actions; see [UPDATE
 Only one upload of each kind (bank file or backup archive) can be in progress at a time; a second one gets
 `data.conflict`. An uploaded file lives only in a private temporary file of the session and is removed when the
 session closes or a new file replaces it.
+
+`POST /api/transactions/print` requires `ids` and `expected_revision`, under the same token, session and origin
+checks as export. It reads a coherent snapshot without writing files or financial data. The response has
+`revision`, `currency_code`, `rows`, and `money_in_minor`, `money_out_minor`, `deduction_minor` as exact decimal
+integer strings. Rows have date, current group/product/type/category names, description, signed minor-unit
+amount, nullable deduction and note; no provenance or implicit transfer peer. Rows follow Excel's date/id
+descending order, independent of the interactive sort. Invalid, duplicate or unknown ids refuse the whole read;
+an empty set has no rows and zero totals. A stale revision gives `data.conflict`.
 
 The existing state response includes `global_deduction_minor`, a non-negative integer in minor units for
 all actual expense deductions in the selected calendar period across the authenticated profile. It shares the
@@ -228,6 +237,7 @@ aggregate overflow refuses the entire response with `amount.aggregate_limit`.
 | --- | --- |
 | JSON bodies | 1 MiB |
 | `POST /api/export` | 4 MiB |
+| `POST /api/transactions/print` | 4 MiB |
 | `POST /api/import/commit` | 320 bytes per row for 50,000 rows, plus 64 KiB |
 | `POST /api/profile/avatar` (PNG) | 2 MiB |
 | `POST /api/models/export`, `POST /api/models/import-preview` | 64 MiB |

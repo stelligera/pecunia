@@ -78,6 +78,13 @@ and do not reduce recorded spending or determine legal tax eligibility.
 
 Open **Transactions** to see, filter and change your transactions.
 
+**Print transactions**, between Export to Excel and New transaction, opens the browser or system print dialog.
+Choose all actual transactions or every transaction matching the current filters, across all pages. Printing
+uses the same newest-first order as Excel export, independently of interactive sorting. The document contains only the movement table, with complete descriptions and notes. All seven columns have
+equal widths; headings repeat across A4 landscape pages. Pecunia adds no title, summary or footer. Browser-generated
+headers and footers depend on the native print settings; disable them there if required. Planned transactions and opening balances are excluded. Invalid date filters block printing.
+The system print dialog may offer Save as PDF. Printed or saved documents are not encrypted; keep them safe.
+
 Scroll the page to read transactions. In a sufficiently wide and tall desktop window, Export and New transaction
 remain at the top. Column headings stay below them while the table fits its width. When the table needs local
 horizontal scrolling, its headings scroll vertically with the rows. Filters, totals, checkboxes and pagination

@@ -112,6 +112,47 @@ class _ExportRow:
     note: str
 
 
+@dataclass(frozen=True)
+class MovementPrint:
+    """One read-only print snapshot. Rows are excluded from diagnostic representations."""
+
+    revision: int
+    currency_code: str
+    rows: tuple[_ExportRow, ...] = field(repr=False)
+    money_in_minor: int
+    money_out_minor: int
+    deduction_minor: int
+
+
+def read_movement_print(connection: sqlcipher3.Connection, *, ids: list[str], expected_revision: int) -> MovementPrint:
+    """Read the complete chosen set in Excel order, with the movement list's inflow/outflow summary.
+
+    Transfer sides count as money in or out, never as ordinary income or expense. No peer is added implicitly.
+    Totals stay Python integers; the HTTP boundary sends them as decimal strings to preserve large aggregates.
+    """
+    selection = _check_ids(ids)
+    check_revision(expected_revision)
+    currency, rows = _read_snapshot(connection, selection, expected_revision)
+    incoming = sum(row.amount_minor for row in rows if row.kind == "income"
+                   or row.kind == "transfer" and row.amount_minor > 0)
+    outgoing = sum(-row.amount_minor for row in rows if row.kind == "expense"
+                   or row.kind == "transfer" and row.amount_minor < 0)
+    deduction = sum(row.deduction_minor or 0 for row in rows if row.kind == "expense")
+    return MovementPrint(expected_revision, currency, tuple(rows), incoming, outgoing, deduction)
+
+
+def _read_snapshot(connection, selection, expected_revision):
+    """Share the existing export read transaction; document preparation never holds its database lock."""
+    if connection.in_transaction:
+        raise StorageError("internal", "A transaction is already open on this connection.")
+    connection.execute("BEGIN")
+    try:
+        return _read_rows(connection, selection, expected_revision)
+    finally:
+        if connection.in_transaction:
+            connection.execute("ROLLBACK")  # nothing was written: this only ends the snapshot
+
+
 def export_movements_xlsx(
     connection: sqlcipher3.Connection,
     *,
@@ -149,14 +190,7 @@ def export_movements_xlsx(
 
     # 2. Read everything in one snapshot. A read transaction holds SQLite's shared lock until ROLLBACK, so no other
     # connection can commit between the revision and the last row.
-    if connection.in_transaction:
-        raise StorageError("internal", "A transaction is already open on this connection.")
-    connection.execute("BEGIN")
-    try:
-        currency_code, rows = _read_rows(connection, selection, expected_revision)
-    finally:
-        if connection.in_transaction:
-            connection.execute("ROLLBACK")  # nothing was written: this only ends the snapshot
+    currency_code, rows = _read_snapshot(connection, selection, expected_revision)
 
     # 3. Build the workbook from the rows already read; the database is no longer touched.
     file_bytes = _build_workbook(rows, currency_code, texts, now)

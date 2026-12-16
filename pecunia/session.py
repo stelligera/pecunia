@@ -276,6 +276,8 @@ class SessionManager:
                 return file_imports.import_models(**arguments)
             if action == "export":
                 return exports.export_movements_xlsx(connection, **arguments)
+            if action == "print":
+                return exports.read_movement_print(connection, **arguments)
             if action == "backup":
                 return file_backups.prepare_download(self._instance_lock, self._profile_id, connection)
             if action == "avatar_set":

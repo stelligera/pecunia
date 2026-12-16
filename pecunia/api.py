@@ -29,9 +29,9 @@ from pecunia.storage import StorageError
 
 HOST = "127.0.0.1"
 MAX_JSON_BYTES = 1024 * 1024
-# POST /api/export only: the GUI sends the explicit list of selected ids. Each id costs 35 bytes in compact JSON
+# POST /api/export and /api/transactions/print: the GUI sends the explicit list of selected ids. Each id costs 35 bytes in compact JSON
 # ('"' + 32 hex + '",'), so 50,000 ids are about 1.75 MB; 4 MiB fits about 119,000 ids. The row cardinality limit stays
-# the Excel one in exports.DATA_ROWS_MAX. Every other JSON route keeps MAX_JSON_BYTES.
+# the Excel one in exports.DATA_ROWS_MAX for XLSX. Every other JSON route keeps MAX_JSON_BYTES.
 EXPORT_JSON_BYTES = 4 * 1024 * 1024
 # POST /api/import/commit only: the GUI sends one choice object per selected row, and an import file may hold up to
 # import_inspect.ROWS_MAX rows. A typical row with a category is about 121 bytes of compact JSON; the largest valid
@@ -92,6 +92,8 @@ STATIC_FILES = {
         "palette-line.svg",
         "favicon.svg",
         "file-excel-2-line.svg",
+        "file-pdf-2-line.svg",
+        "printer-line.svg",
         "file-list-3-line.svg",
         "file-search-line.svg",
         "search-line.svg",
@@ -845,7 +847,7 @@ _ACCOUNTING_CODES = frozenset(("product.in_use", "movement.plan_match_conflict",
 # File routes (upload, import, models, export, backups, avatar): a fixed list, handled by the same router.
 FILE_POST = frozenset(("/api/files", "/api/import/inspect", "/api/import/preview", "/api/import/commit",
     "/api/models/validate", "/api/models/test", "/api/models/export", "/api/models/import-preview",
-    "/api/export", "/api/backups/download", "/api/public/backups/inspect", "/api/public/backups/restore",
+    "/api/export", "/api/transactions/print", "/api/backups/download", "/api/public/backups/inspect", "/api/public/backups/restore",
     "/api/profile/avatar"))
 FILE_GET = frozenset(("/api/public/avatar",))
 POST_ROUTES = POST_ROUTES | FILE_POST
@@ -894,6 +896,10 @@ def _file_body(path, body):
         body = {"models": [file_imports.model_from_object(value) for value in body["models"]]}
     elif path == "/api/export":
         _accounting_object(body, {"ids": list, "expected_revision": int, "language": str})
+        for identifier in body["ids"]:
+            _accounting_object({"id": identifier}, {"id": str})
+    elif path == "/api/transactions/print":
+        _accounting_object(body, {"ids": list, "expected_revision": int})
         for identifier in body["ids"]:
             _accounting_object({"id": identifier}, {"id": str})
     elif path == "/api/public/backups/restore":
@@ -1125,7 +1131,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             allowed_media, limit = {"image/png"}, 2 * 1024 * 1024
         elif route in ("/api/models/import-preview", "/api/models/export"):
             limit = file_imports.MAX_MODEL_BYTES
-        elif route == "/api/export":
+        elif route in ("/api/export", "/api/transactions/print"):
             limit = EXPORT_JSON_BYTES
         elif route == "/api/import/commit":
             limit = IMPORT_COMMIT_JSON_BYTES
@@ -1275,7 +1281,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             actions = {"/api/import/inspect": "inspect", "/api/import/preview": "preview",
                 "/api/import/commit": "commit", "/api/models/validate": "model_validate",
                 "/api/models/test": "model_test", "/api/models/export": "models_export",
-                "/api/models/import-preview": "models_import", "/api/export": "export",
+                "/api/models/import-preview": "models_import", "/api/export": "export", "/api/transactions/print": "print",
                 "/api/backups/download": "backup", "/api/profile/avatar": "avatar_remove"}
             action = actions.get(path)
         if path == "/api/public/backups/restore":
@@ -1313,6 +1319,15 @@ class RequestHandler(BaseHTTPRequestHandler):
                                   "X-Pecunia-Warnings": json.dumps([w for w in value.warnings if w in _BACKUP_WARNINGS])})
             finally:
                 self._cleanup_transfer(value)
+        elif action == "print":
+            self._json(200, {"revision": value.revision, "currency_code": value.currency_code,
+                "money_in_minor": str(value.money_in_minor), "money_out_minor": str(value.money_out_minor),
+                "deduction_minor": str(value.deduction_minor),
+                "rows": [{"date": row.date.isoformat(), "group_name": row.group_name,
+                    "product_type": row.product_type, "product_name": row.product_name, "kind": row.kind,
+                    "category_name": row.category_name, "description": row.description,
+                    "amount_minor": row.amount_minor, "deduction_minor": row.deduction_minor, "note": row.note}
+                    for row in value.rows]})
         elif action == "export":
             self._send_download(value.file_bytes, value.file_name,
                                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

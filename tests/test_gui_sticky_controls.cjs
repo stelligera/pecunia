@@ -55,6 +55,7 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']])test('Natural
   await page.locator('#dashboard-group').focus();
   const metrics=await page.locator('#metrics').textContent();
   const top=await bounds(controls.locator('.header-actions')),card=await bounds(page.locator('#metrics'));
+  const normalButtonHeights=await controls.locator('.header-actions > button').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().height));
   const documentCard=card.top+await page.evaluate(()=>scrollY);
   await scroll(page,0);await shot(v,'dashboard-top');
   for(const distance of [top.top+2,600,1400]){
@@ -68,8 +69,9 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']])test('Natural
    await expect(page.locator('#forecast-note')).toBeVisible();
   }
   await shot(v,'dashboard-sticky');
-  const compactHeight=(await bounds(controls.locator('.header-actions'))).height;
-  assert.ok(compactHeight<top.height,'Pinned controls are measurably more compact');
+  // Extra pinned top spacing offsets the button-height reduction, so the whole action row need not shrink.
+  const compactButtonHeights=await controls.locator('.header-actions > button').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().height));
+  assert.ok(compactButtonHeights.every((height,index)=>height<normalButtonHeights[index]),'Pinned buttons are measurably more compact');
   assert.match(await controls.evaluate(e=>getComputedStyle(e,'::after').backgroundImage),/linear-gradient/);
   await scroll(page,0);await expect(controls).not.toHaveAttribute('data-stuck');await expect(checkbox).toBeVisible();await expect(checkbox).toBeChecked();
   await checkbox.focus();await scroll(page,600);await expect(controls).toHaveAttribute('data-stuck');

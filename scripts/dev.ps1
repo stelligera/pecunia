@@ -55,7 +55,7 @@ try {
                 'tests/test_gui_editor_boundaries.cjs',
                 'tests/test_gui_notifications.cjs',
                 'tests/test_gui_interaction_contracts.cjs', 'tests/test_gui_modal_transitions.cjs',
-                'tests/test_gui_validation_feedback.cjs', 'tests/test_gui_date_entry.cjs', 'tests/test_gui_table_sorting.cjs', 'tests/test_gui_table_resizing.cjs', 'tests/test_gui_sticky_controls.cjs',
+                'tests/test_gui_validation_feedback.cjs', 'tests/test_gui_date_entry.cjs', 'tests/test_gui_table_sorting.cjs', 'tests/test_gui_table_resizing.cjs', 'tests/test_gui_sticky_controls.cjs', 'tests/test_gui_printing.cjs',
                 'tests/test_gui_accessible_layout.cjs',
                 'tests/test_gui_typography.cjs', 'tests/test_gui_css_palette.cjs', 'tests/test_gui_auto_backup_notices.cjs', 'tests/test_gui_settings_refinements.cjs',
                 'tests/test_gui_journal_maintenance.cjs',

@@ -60,7 +60,7 @@ session manager and reach the database only through `storage.py`.
 | `reports.py` | Annual flows, savings goals and category reports |
 | `import_inspect.py`, `import_mapping.py`, `import_preview.py`, `import_commit.py` | CSV/XLSX import pipeline |
 | `file_imports.py` | Session-owned uploaded bank file, previews and import-model JSON exchange |
-| `exports.py` | XLSX export of chosen movements |
+| `exports.py` | XLSX export and read-only native-print snapshots of chosen movements |
 | `backup.py` | Backup archive creation, inspection, restore, automatic backups and retention |
 | `file_backups.py` | Upload and download of backup archives through private temporary files |
 | `avatar.py` | Structural check of avatar PNG files |

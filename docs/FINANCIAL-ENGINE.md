@@ -404,3 +404,15 @@ sends (all movements, or all rows matching the current filters, across every pag
 
 The exported file is **not encrypted**. It is a document to read, not a backup and not an import format. There is no
 CSV export.
+
+Native movement printing uses `exports.read_movement_print`, sharing the XLSX export's identity checks, snapshot
+and date/id descending order. It reads all chosen actual movements across pages, including future-dated actual
+movements, and never adds planned items, opening balances or the other side of a transfer implicitly.
+Its summary counts money in and money out as the movement list does: ordinary income and expenses, with each
+included transfer side in its respective direction. These are labelled as money flows including transfers,
+not the ordinary income/expense totals of the dashboard. Expense deductions are summed separately. All sums
+are Python integers from the same snapshot; HTTP carries aggregate minor units as decimal strings. The browser
+formats the supplied values and builds a temporary print document; it does not calculate financial totals.
+
+The native print document renders only the movement table. Summary fields remain in the print snapshot API,
+but the document does not display them. This presentation choice does not change any financial calculation.

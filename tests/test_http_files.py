@@ -477,6 +477,25 @@ class FileHttpTests(unittest.TestCase):
             finally:
                 workbook.close()
 
+    def test_print_snapshot_has_exact_signed_values_and_requires_a_current_session(self):
+        self.seed(protected=True)
+        identifier = self.success('/api/transactions/save', product_id=self.ids['A'], kind='expense',
+            amount_minor=-101, date=DAY, description='Synthetic € <script>', note='Line one\nLine two')['id']
+        body = {'ids': [identifier], 'expected_revision': self.revision()}
+        before = self.tables()
+        status, headers, result = self.parsed('/api/transactions/print', body, session_id=self.sid)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['Cache-Control'], 'no-store')
+        self.assertEqual((result['money_in_minor'], result['money_out_minor'], result['deduction_minor']), ('0', '101', '0'))
+        self.assertEqual((result['rows'][0]['amount_minor'], result['rows'][0]['description']), (-101, 'Synthetic € <script>'))
+        self.assertEqual(self.tables(), before)
+        self.assertEqual(self.parsed('/api/transactions/print', body, session_id=None)[2]['error']['code'], 'session.required')
+        self.assertEqual(self.parsed('/api/transactions/print', body, session_id=self.sid, token=False)[2]['error']['code'], 'auth.token')
+        self.assertEqual(self.parsed('/api/transactions/print', {**body, 'expected_revision': body['expected_revision'] - 1},
+                                     session_id=self.sid)[2]['error']['code'], 'data.conflict')
+        self.assertEqual(self.parsed('/api/transactions/print', {**body, 'ids': [identifier, identifier]},
+                                     session_id=self.sid)[2]['error']['code'], 'data.invalid')
+
     def test_export_file_name_is_localized_and_delivered_percent_encoded(self):
         # The prefix comes from the catalogue of the requested language; the timestamp is the engine's. A
         # non-ASCII prefix (synthetic resource copy, no Python change) travels as RFC 5987 UTF-8 percent-encoding.
