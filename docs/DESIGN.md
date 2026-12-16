@@ -128,7 +128,11 @@ navigation replaces the current history entry and remembers the canonical route 
 Licences and checksums of fonts and icons are listed in [`licenses/README.md`](../licenses/README.md).
 
 Layout adapts with CSS media queries from wide desktop screens to narrow windows of 320 CSS pixels, and supports
-browser zoom up to 400 %. Under `forced-colors: active` the system palette is used; under
+browser zoom up to 400 %. One CSS grid, the application shell, holds the sidebar column and the main area; the
+sidebar width is a single custom property (240 CSS px, 205 above 800 and up to 1150). The page itself scrolls
+vertically; the sidebar stays in view and scrolls on its own only when a short window cannot show all of it. At
+800 CSS px and below the sidebar becomes the first row and scrolls away with the page. Locking hides the whole
+shell. Under `forced-colors: active` the system palette is used; under
 `prefers-reduced-motion: reduce` transitions are removed. The print stylesheet prints only the recovery sheet
 (see [SECURITY-MODEL.md](SECURITY-MODEL.md)).
 

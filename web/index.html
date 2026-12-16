@@ -23,6 +23,10 @@
     <p lang="en-GB"><strong>Starting the application…</strong> If this screen persists, try reloading the page.</p>
   </div>
 
+  <!-- The application shell is the only layout container of the open profile: a CSS grid with the navigation
+       column and the main area. Locking hides it as a whole. Dialogs, notifications and access pages stay direct
+       children of body. Its two children keep their original indentation. -->
+  <div class="app-shell">
   <aside class="sidebar">
     <a class="brand" href="#dashboard" data-go="dashboard">
       <img class="brand-logo brand-logo-light" src="/assets/logo-light.svg" width="38" height="38" alt="">
@@ -965,6 +969,7 @@
       </article>
     </section>
   </main>
+  </div>
   <dialog id="planned-dialog" aria-labelledby="planned-title" class="dialog-shell dialog-aligned modal-medium">
     <div class="dialog-header">
       <div>
