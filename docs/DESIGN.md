@@ -153,6 +153,22 @@ A rule goes in the sheet of the element it styles; a responsive or conditional r
 rule it changes. Moving a rule to another sheet can change which rule wins, so compare the computed styles of the
 affected states before and after.
 
+Conventions the sheets follow:
+
+- **Conditions** use range syntax with inclusive bounds: `@media (width <= 800px)`, `(width >= 1500px)`,
+  `(width > 1150px)` and, for the compact groups, `screen and (320px <= width <= 600px)`. Container queries use the
+  same form, for example `@container products-panel (width <= 600px)`.
+- **Tokens.** One `:root` rule holds the scales shared by both themes (dialog spacing, type sizes, button and
+  settings-section geometry). Every colour token has its light value in the light palette, and
+  `:root[data-theme="dark"]` overrides the roles it designs. Literal colours remain only where they must not follow
+  the theme: print output, and the avatar's default white initials and its dark camera overlay.
+- **Specificity.** A selector is as specific as the elements it must tell apart, not more; no attribute or ancestor
+  is added only to win. `[hidden]`, the lock of the application shell and print isolation use `!important`, so no
+  layout rule can show what they hide.
+- **Order that matters** is stated in a comment where it is not obvious, for example the two `.icon-button` rules in
+  `components.css`. `.ui-icon` gives every icon its default size in `foundation.css`, so a single class in a later
+  sheet sizes a particular icon.
+
 ## Components
 
 ### Dialogs

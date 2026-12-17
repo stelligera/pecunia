@@ -1,26 +1,5 @@
 /* Components shared by several screens: buttons, fields, selects, date pickers, notices, toast, badges,
    tooltips, panels and the dialog shell with its transitions. */
-/* Settings product-section toggle, kept here so .icon-button:hover still wins over its transparent background. */
-.product-section .product-section-toggle {
-  flex:0 0 auto;
-  min-width:32px;
-  min-height:32px;
-  padding:6px;
-  background:transparent;
-  border:0;
-  color:var(--ink)
-}
-/* Settings product-card buttons, kept here so button:disabled below still wins over their cursor. */
-.product-card-actions button {
-  min-width:0;
-  max-width:100%;
-  white-space:normal;
-  width:auto;
-  padding:6px 10px;
-  min-height:var(--button-compact-min-height);
-  cursor:pointer;
-  touch-action:pan-y
-}
 :is(input,textarea)::placeholder {
   color:var(--muted);
   opacity:1
@@ -33,7 +12,6 @@
   color:var(--ink);
   border-color:var(--input-border)
 }
-/* Disabled buttons; after the product-card button rule above, whose cursor it overrides. */
 button:disabled {
   opacity:.45;
   cursor:default
@@ -118,12 +96,8 @@ button:disabled {
   line-height:1.6;
   margin:16px 0
 }
-.notice.danger {
-  color:var(--error-text);
-  background:var(--error-bg);
-  border-color:var(--error-border)
-}
-label,.date-field {
+/* Field labels: native labels, date fields and labels of controls that are not native labels. */
+label,.date-field,.field-label {
   display:block;
   font-size:var(--font-small);
   color:var(--label-text);
@@ -173,6 +147,9 @@ label input,label select,label textarea,.date-field input {
   line-height:1.4;
   word-break:break-word
 }
+/* Icon buttons are styled in two rules on purpose. This first one sets their appearance before the semantic
+   classes below (.danger-text colour, compact .secondary font size) so those still win; the geometry rule further
+   down comes after the shared button sizes (.primary, .secondary, .small) so its own padding and targets win. */
 .icon-button {
   color:var(--muted);
   background:none;
@@ -182,23 +159,10 @@ label input,label select,label textarea,.date-field input {
 .icon-button:hover {
   background:var(--icon-hover)
 }
-/* Import upload panel, kept here so the compact .panel padding at 1150 px still wins over its padding. */
-.upload-panel {
-  max-width:var(--modal-width);
-  margin:0 auto;
-  padding:30px
-}
 .file-types {
   font-size:var(--font-small);
   letter-spacing:1px;
   margin-top:6px
-}
-/* Import drop zone input, kept here so input[type="file"] below still wins over its maximum width. */
-.dropzone input {
-  max-width:300px;
-  background:var(--surface);
-  font-size:var(--font-small);
-  font-weight:400
 }
 .status-label {
   font-size:var(--font-small);
@@ -263,7 +227,9 @@ dialog.modal-backdrop::backdrop {
   padding-top:var(--dialog-space-20);
   margin-top:var(--dialog-space-20);
   display:flex;
-  align-items:center
+  align-items:center;
+  justify-content:flex-end;
+  gap:var(--dialog-space-10)
 }
 .danger-text {
   color:var(--red)
@@ -298,15 +264,18 @@ dialog.modal-backdrop::backdrop {
 .toast-close { flex-shrink:0; display:grid; place-items:center; background:transparent; color:inherit; border:0; padding:8px; min-width:36px; min-height:36px; }
 .toast-close:hover { background:transparent; color:inherit; }
 dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:0; width:calc(100% - 36px); max-width:none; margin:8px 18px; }
-@media (forced-colors:active) { .toast { background:Canvas; color:CanvasText; border-color:CanvasText; } }
-@media(max-width:1150px) {  .panel {
+@media (forced-colors: active) {
+  .toast { background:Canvas; color:CanvasText; border-color:CanvasText; } }
+@media (width <= 1150px) {
+  .panel {
     padding:20px
   }
   .small-tag {
     display:none
   }
 }
-@media(max-width:800px) {  .primary,.secondary {
+@media (width <= 800px) {
+  .primary,.secondary {
     font-size:var(--font-base);
     padding:10px 12px
   }
@@ -315,7 +284,8 @@ dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:
     max-width:calc(100% - 32px)
   }
 }
-@media(max-width:480px) {  .form-grid {
+@media (width <= 480px) {
+  .form-grid {
     gap:13px
   }
   .dialog-footer {
@@ -324,12 +294,6 @@ dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:
 }
 #category-search::-webkit-search-cancel-button {
   display:none
-}
-.field-label {
-  display:block;
-  font-size:var(--font-small);
-  color:var(--label-text);
-  font-weight:550
 }
 .picker-chevron {
   position:absolute;
@@ -344,6 +308,7 @@ dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:
 }
 .picker-check {
   flex-shrink:0;
+  width:14px;
   color:var(--green)
 }
 
@@ -396,9 +361,6 @@ dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:
   color:var(--red);
   margin-left:2px
 }
-.picker-check {
-  width:14px
-}
 .picker-check .ui-icon {
   width:14px;
   height:14px
@@ -429,7 +391,7 @@ dialog.dialog-shell[open] {
 }
 /* Native display/overlay transitions retain the top layer until visual exit.
    Functional close events and secret cleanup are never delayed by this CSS. */
-@media (prefers-reduced-motion:no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   dialog.dialog-shell {
     opacity:0;
     transform:scale(.98);
@@ -465,24 +427,45 @@ dialog.dialog-shell[open] {
   align-items:flex-start;
   padding-top:0;
   padding-bottom:var(--dialog-space-5);
-  margin-bottom:var(--dialog-space-5)
+  padding-inline:var(--dialog-inline-padding);
+  margin-bottom:var(--dialog-space-5);
+  overflow-y:hidden;
+  scrollbar-gutter:stable both-edges
 }
 .dialog-shell>.dialog-header>div,.dialog-shell>.dialog-header>h2 {
   min-width:0;
   overflow-wrap:anywhere
 }
 .dialog-shell>.dialog-header>.icon-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
   margin-left:auto;
   flex-shrink:0;
-  align-self:flex-start
+  align-self:flex-start;
+  width:34px;
+  height:34px;
+  min-width:34px;
+  min-height:34px;
+  padding:9px;
+  line-height:1;
+  margin-top:0;
+  margin-bottom:0
+}
+.dialog-shell>.dialog-header>.icon-button>.ui-icon {
+  display:block;
+  margin:0
 }
 .dialog-shell>.dialog-scroll {
   min-height:0;
   max-height:none;
   overflow:auto;
   overscroll-behavior:contain;
+  margin-right:0;
   padding-top:var(--dialog-space-10);
-  padding-bottom:var(--dialog-space-20)
+  padding-bottom:var(--dialog-space-20);
+  padding-inline:var(--dialog-inline-padding);
+  scrollbar-gutter:stable both-edges
 }
 .dialog-shell button {
   white-space:normal
@@ -508,12 +491,6 @@ dialog.dialog-shell[open] {
   overflow-wrap:anywhere;
   margin-top:0
 }
-.danger-action {
-  background:var(--danger-button-bg)
-}
-.danger-action:hover {
-  background:var(--danger-button-hover)
-}
 /* Shared light-theme action, notice and status conventions. */
 .button-with-icon {
   display:inline-flex;
@@ -538,10 +515,6 @@ dialog.dialog-shell[open] {
 .danger-action:hover,.secondary.danger-action:hover {
   background:var(--danger-button-hover);
   border-color:var(--danger-button-hover)
-}
-.dialog-footer {
-  justify-content:flex-end;
-  gap:var(--dialog-space-10)
 }
 .dialog-footer:has(>.secondary:first-child) {
   justify-content:space-between
@@ -637,24 +610,7 @@ input[type="file"] {
   box-shadow:none;
   line-height:normal
 }
-.dialog-shell>.dialog-header>.icon-button {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  width:34px;
-  height:34px;
-  min-width:34px;
-  min-height:34px;
-  padding:9px;
-  line-height:1;
-  margin-top:0;
-  margin-bottom:0
-}
-.dialog-shell>.dialog-header>.icon-button>.ui-icon {
-  display:block;
-  margin:0
-}
-/* Consistent icon targets, including planned movements and removable split rows. */
+/* Icon button geometry: consistent targets, including planned movements and removable split rows. */
 .icon-button {
   display:inline-flex;
   align-items:center;
@@ -689,28 +645,18 @@ input[type="file"] {
 dialog.dialog-aligned  {
   padding-block:calc(var(--dialog-edge-inset) + var(--dialog-space-10)) max(var(--dialog-space-10), calc(var(--dialog-edge-inset) - var(--dialog-space-20)));
 }
-.dialog-shell>.dialog-header {
-  padding-inline:var(--dialog-inline-padding);
-  overflow-y:hidden;
-  scrollbar-gutter:stable both-edges
-}
 .dialog-aligned > .dialog-header > .icon-button,
 .definitive-onboarding-dialog > .dialog-header > .icon-button  {
   position: absolute;
   inset: 12px 12px auto auto;
 }
-@media (max-width: 875px)  {
+@media (width <= 875px) {
   .dialog-aligned > .dialog-header  {
     padding-inline-end: max(var(--dialog-inline-padding), 47px);
   }
 }
 .dialog-shell>.dialog-header>.icon-button:focus-visible {
   outline-offset:-3px
-}
-.dialog-shell>.dialog-scroll {
-  margin-right:0;
-  padding-inline:var(--dialog-inline-padding);
-  scrollbar-gutter:stable both-edges
 }
 /* Restyle the native indicator itself; unsupported engines retain their own icon. */
 @supports selector(input::-webkit-calendar-picker-indicator) {
@@ -727,6 +673,8 @@ dialog.dialog-aligned  {
     opacity:0
   }
 }
+/* Shared modal rhythm. The body/form stack owns distances between visible
+   children; nested controls, tables and sticky footers retain their layouts. */
 .dialog-shell > .dialog-scroll,
 .dialog-shell .definitive-form {
   display:grid;
@@ -768,7 +716,8 @@ dialog.dialog-aligned  {
 .dialog-shell .check-label {
   gap:var(--dialog-space-10);
 }
-@supports (appearance: base-select) and selector(select::picker(select))  {  @media (forced-colors: none)  {
+@supports (appearance: base-select) and selector(select::picker(select))  {
+  @media (forced-colors: none) {
     .definitive-annual-select::picker-icon  {
       content: none;
     }
@@ -784,11 +733,11 @@ dialog.dialog-aligned  {
   position:fixed; inset:auto; margin:0; padding:10px 12px;
   width:min(260px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:visible;
   border:0; border-radius:4px;
-  background:#223a32; color:#fff;
+  background:var(--tooltip-bg); color:var(--tooltip-text);
   font-size:var(--font-small); line-height:1.5;
 }
-.password-rules-tooltip::after { content:""; position:absolute; left:var(--arrow-left); top:100%; margin-left:-6px; border:6px solid transparent; border-top-color:#223a32; }
-.password-rules-tooltip[data-placement="below"]::after { top:auto; bottom:100%; border-top-color:transparent; border-bottom-color:#223a32; }
+.password-rules-tooltip::after { content:""; position:absolute; left:var(--arrow-left); top:100%; margin-left:-6px; border:6px solid transparent; border-top-color:var(--tooltip-bg); }
+.password-rules-tooltip[data-placement="below"]::after { top:auto; bottom:100%; border-top-color:transparent; border-bottom-color:var(--tooltip-bg); }
 /* The invisible bridge lets the pointer cross the six-pixel gap without dismissing the tooltip. */
 .password-rules-tooltip::before { content:""; position:absolute; left:0; right:0; top:100%; height:8px; }
 .password-rules-tooltip[data-placement="below"]::before { top:auto; bottom:100%; }
@@ -810,7 +759,8 @@ input[type="range"][name="avatar_zoom"] {
 }
 
 /* Native indicators and system-colored boundaries survive Windows contrast themes. */
-@media (forced-colors:active) {  .primary {
+@media (forced-colors: active) {
+  .primary {
     color:ButtonText; background:ButtonFace; border-color:ButtonText;
     outline:1px solid ButtonText; outline-offset:-1px; box-shadow:none;
   }
@@ -856,7 +806,7 @@ input[type="range"][name="avatar_zoom"] {
 /* A short viewport needs one scroll surface, including the title. Normal dialog
    geometry and print layout stay on their existing paths. Footer actions scroll
    too, so no sticky element can cover the available input area. */
-@media screen and (max-height:480px) {
+@media screen and (height <= 480px) {
   dialog.dialog-shell[open],dialog.dialog-shell[data-modal-exiting] {
     display:block;
     overflow-y:auto;
@@ -869,9 +819,10 @@ input[type="range"][name="avatar_zoom"] {
 }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (min-width:320px) and (max-width:600px) {  #annual-title { justify-content:flex-start; }
+@media screen and (320px <= width <= 600px) {
+  #annual-title { justify-content:flex-start; }
 }
-@media (forced-colors:active) {
+@media (forced-colors: active) {
   .password-control { border-color:CanvasText; background:Canvas; }
   .password-control:focus-within { outline-color:Highlight; }
 }

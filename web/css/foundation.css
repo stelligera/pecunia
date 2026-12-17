@@ -15,14 +15,56 @@
   font-weight:100 900;
   font-display:swap;
 }
-/* Modal spacing scale: 5px increments for structural gaps, margins and panel padding.
-   Keep control geometry, icon hit areas, focus, print units and responsive insets independent. */
+/* Scale tokens, shared by both themes, and the document's base font and colour. */
 :root {
+  /* Modal spacing scale: 5px increments for structural gaps, margins and panel padding.
+     Keep control geometry, icon hit areas, focus, print units and responsive insets independent. */
   --dialog-space-5:5px;
   --dialog-space-10:10px;
   --dialog-space-15:15px;
   --dialog-space-20:20px;
   --dialog-space-25:25px;
+  --font-serif:"Literata",Georgia,serif;
+  --font-sans:"Inter","Segoe UI",system-ui,Arial,sans-serif;
+  --font-small:11.5px;
+  --font-base:13px;
+  --font-body:13px;
+  --font-section:15px;
+  --font-chart:11px;
+  /* Standard and compact button sizes and shared settings-section spacing. */
+  --button-min-height:39px;
+  --button-padding-y:11px;
+  --button-padding-x:17px;
+  --button-font-size:12px;
+  --button-radius:7px;
+  --button-icon-size:16px;
+  --button-compact-min-height:32px;
+  --button-compact-padding-y:8px;
+  --button-compact-padding-x:12px;
+  --button-compact-font-size:var(--font-small);
+  --settings-section-padding-y:18px;
+  --settings-section-gap:18px;
+  --settings-section-copy-gap:8px;
+  --settings-section-separation:20px;
+  font-family:var(--font-sans);
+  font-optical-sizing:auto;
+  color:var(--ink);
+  font-size:var(--font-body)
+}
+/* Theme palettes: exact approved light values; independently designed dark roles. Every colour token is set in
+   the light palette; the dark palette overrides the roles it designs. */
+:root {
+  color-scheme: light;
+  /* Surfaces and text */
+  --paper:#f6f7f3;
+  --surface:#fff;
+  --ink:#223a32;
+  --muted:#626e66;
+  --green:#215a44;
+  --green-light:#e8f0e9;
+  --line:#e2e6df;
+  --red:#a34539;
+  --shadow:0 8px 35px #183a2610;
   --period-balance-bg:#e9eee3;
   --period-balance-border:#d9e1cd;
   --metric-icon-bg:#f1f4ed;
@@ -37,31 +79,6 @@
   --category-border:#e5dbaa;
   --category-ink:#51491e;
   --category-hover-bg:#eee4b8;
-  --font-serif:"Literata",Georgia,serif;
-  --font-sans:"Inter","Segoe UI",system-ui,Arial,sans-serif;
-  --font-small:11.5px;
-  --font-base:13px;
-  --font-body:13px;
-  --font-section:15px;
-  --font-chart:11px;
-  --paper:#f6f7f3;
-  --surface:#fff;
-  --ink:#223a32;
-  --muted:#626e66;
-  --green:#215a44;
-  --green-light:#e8f0e9;
-  --line:#e2e6df;
-  --red:#a34539;
-  --shadow:0 8px 35px #183a2610;
-  font-family:var(--font-sans);
-  font-optical-sizing:auto;
-  color:var(--ink);
-  font-size:var(--font-body)
-}
-/* Theme palettes: exact approved light values; independently designed dark roles. */
-:root  {
-  color-scheme: light;
-  /* Surfaces and text */
   --surface-sidebar: #fcfdf9;
   --navigation-text: #69756b;
   --surface-track: #f0f2ec;
@@ -74,6 +91,7 @@
   --tooltip-bg: #223a32;
   --tooltip-text: white;
   --surface-secondary: #f5f6f1;
+  --product-group-heading: #fafbf7;
   /* Actions, controls and focus */
   --focus-ring: #668764;
   --primary-bg: var(--green);
@@ -197,9 +215,9 @@
 
   --dialog-bg: #fff;
 }
-:root[data-theme="dark"]  {
-  --product-group-heading:var(--surface-dropzone);
+:root[data-theme="dark"] {
   color-scheme: dark;
+  --product-group-heading:var(--surface-dropzone);
   --period-balance-bg: #2D3D30;
   --period-balance-border: #526C54;
   --metric-icon-bg: #28382E;
@@ -368,14 +386,12 @@ button,a,input,select,textarea {
   -webkit-tap-highlight-color:transparent
 }
 button {
-  cursor:pointer
+  cursor:pointer;
+  border:0
 }
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.avatar-crop:focus-visible,.product-picker-trigger[aria-expanded="true"] {
   outline:2px solid var(--focus-ring);
   outline-offset:3px
-}
-button {
-  border:0
 }
 button,a {
   transition:background .15s,color .15s
@@ -431,11 +447,8 @@ textarea {
   white-space:nowrap;
   border:0
 }
-@media(max-width:1150px) {  h1 {
-    font-size:32px
-  }
-}
-@media(max-width:800px) {  h1 {
+@media (width <= 1150px) {
+  h1 {
     font-size:32px
   }
 }
@@ -458,7 +471,7 @@ select:not([multiple]):not([size]) {
   -webkit-appearance:auto;
   background-image:none
 }
-@media(forced-colors:active) {
+@media (forced-colors: active) {
   select:not([multiple]):not([size]) {
     appearance:auto;
     -webkit-appearance:auto;
@@ -466,29 +479,12 @@ select:not([multiple]):not([size]) {
   }
 }
 
-/* Local Remix icons and native date pickers. */
-/* Icon primitive, kept with the foundation so .nav-icon and the other icon sizes still win over its size. */
+/* Icon primitive for the local Remix icons: the default size of every icon. It is a document-wide default like the
+   element rules above, so every sheet after this one can size its own icons with a single class. */
 .ui-icon {
   display:inline-block;
   width:16px;
   height:16px;
   flex-shrink:0;
   vertical-align:middle
-}
-/* Existing standard/compact button sizes and shared settings-section spacing. */
-:root {
-  --button-min-height:39px;
-  --button-padding-y:11px;
-  --button-padding-x:17px;
-  --button-font-size:12px;
-  --button-radius:7px;
-  --button-icon-size:16px;
-  --button-compact-min-height:32px;
-  --button-compact-padding-y:8px;
-  --button-compact-padding-x:12px;
-  --button-compact-font-size:var(--font-small);
-  --settings-section-padding-y:18px;
-  --settings-section-gap:18px;
-  --settings-section-copy-gap:8px;
-  --settings-section-separation:20px
 }

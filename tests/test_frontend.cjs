@@ -390,8 +390,8 @@ function checkAmountsInLocales(localization, ui, initializeUI, catalogs) {
   const html = fs.readFileSync('web/index.html', 'utf8');
   const css = [...html.matchAll(/<link rel="stylesheet" href="\/([^"]+\.css)">/g)].map(match => fs.readFileSync('web/' + match[1], 'utf8')).join('').replace(/\s/g, '');
   assert.match(html, /href="#dashboard"/); assert.doesNotMatch(html, /href="#(?:riepilogo|movimenti|importa|impostazioni)"/);
-  assert.ok(css.includes('@media(min-width:1600px){.annual-table{table-layout:fixed;width:100%;min-width:0}'));
-  assert.ok(css.includes('.dashboard-grid{align-items:start}'));
+  assert.ok(css.includes('@media(width>=1600px){.annual-table{table-layout:fixed;width:100%;min-width:0}'));
+  assert.match(css, /}\.dashboard-grid\{[^}]*align-items:start[;}]/);
   assert.ok(css.includes('.dashboard-grid>.categories-panel,.dashboard-grid>.trend-panel{height:320px;min-height:320px}'));
   assert.ok(css.includes('.categories-panel.expanded{height:auto}'));
   assert.doesNotMatch(html, /__TOKEN__|__PROFILE__|id="split-dialog"|id="profile-select"/);

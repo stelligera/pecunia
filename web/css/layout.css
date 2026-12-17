@@ -46,7 +46,7 @@
 [data-theme="dark"] .brand-logo-light { display:none; }
 [data-theme="dark"] .brand-logo-dark { display:block; }
 /* The original logo silhouette uses the system link colour only in forced colours. */
-@media (forced-colors:active) {
+@media (forced-colors: active) {
   .brand .brand-logo { display:none; }
   .brand::before {
     content:""; width:38px; height:38px; flex:none;
@@ -55,6 +55,9 @@
     /* Preserve this system colour instead of forcing the mask background to Canvas. */
     forced-color-adjust:none;
   }
+}
+.sidebar nav {
+  margin-top:32px
 }
 .nav-item {
   display:flex;
@@ -83,10 +86,16 @@
   background:var(--green-light);
   color:var(--green)
 }
+.nav-icon {
+  width:20px;
+  height:20px
+}
+/* WCAG 1.4.3 requires readable navigation counts; shape also identifies the current import step (1.4.1). */
 .nav-count {
   margin-left:auto;
   border-radius:5px;
   background:var(--navigation-count-bg);
+  color:var(--ink);
   font-size:var(--font-small);
   padding:2px 6px
 }
@@ -107,9 +116,25 @@
   font-size:var(--font-small);
   padding-left:0
 }
+.sidebar-bottom a {
+  display:block;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-decoration:underline dotted;
+  text-underline-offset:2px
+}
+.sidebar-bottom a:hover,.sidebar-bottom a:focus-visible {
+  text-decoration-line:underline;
+  color:var(--green)
+}
 main {
   padding:26px 46px 0;
-  max-width:1800px
+  max-width:1800px;
+  container-type: inline-size
+}
+/* Keep consistent spacing between panels, navigation and the bottom edge. */
+.view {
+  padding-bottom:64px
 }
 .topline {
   display:flex;
@@ -120,6 +145,13 @@ main {
   color:var(--muted);
   padding-bottom:28px;
   border-bottom:1px solid var(--line)
+}
+.topline>span {
+  min-width:0;
+  overflow-wrap:anywhere
+}
+.topline-controls>.icon-button {
+  flex:0 0 auto
 }
 .page-header {
   display:flex;
@@ -146,13 +178,13 @@ main {
   position:static; transform:none; width:100%; max-width:none;
   margin:0; box-shadow:none;
 }
-@media(min-width:1500px) {
+@media (width >= 1500px) {
   main {
     padding-left:65px;
     padding-right:65px
   }
 }
-@media(max-width:1150px) {
+@media (width <= 1150px) {
   .app-shell {
     --nav-width:205px
   }
@@ -172,8 +204,9 @@ main {
     align-items:stretch
   }
 }
-@media(max-width:800px) {
-  /* Compact layout: one column, navigation first and scrolling with the page; main takes the remaining height. */
+/* Compact layout: one column, navigation first and scrolling with the page; main takes the remaining height.
+   The sidebar becomes an ordinary block, so its footer (version and licence) simply follows the navigation. */
+@media (width <= 800px) {
   .app-shell {
     grid-template-columns:minmax(0,1fr);
     grid-template-rows:auto 1fr
@@ -190,14 +223,12 @@ main {
   .brand {
     font-size:22px
   }
-  .sidebar-bottom {
-    display:none
-  }
-
   .sidebar nav {
     display:flex;
     flex-wrap:wrap;
-    gap:5px
+    gap:5px;
+    margin-top:20px;
+    padding-bottom:10px
   }
   .nav-item {
     flex:1 1 0;
@@ -212,11 +243,18 @@ main {
     font-size:16px;
     width:16px
   }
+  .nav-icon {
+    width:16px;
+    height:16px
+  }
   .nav-count {
     display:none
   }
   main {
     padding:20px
+  }
+  .view {
+    padding-bottom:40px
   }
   .topline {
     padding-bottom:18px
@@ -229,9 +267,27 @@ main {
     gap:7px
   }
 }
-@media(max-width:480px) {
+@media (width <= 600px) {
+  .header-actions {
+    flex-wrap:wrap
+  }
+  .header-actions button {
+    white-space:normal
+  }
+}
+@media (width <= 480px) {
   main {
     padding:16px
+  }
+  .topline {
+    flex-wrap:wrap;
+    row-gap:12px
+  }
+  .topline>span {
+    flex-basis:100%
+  }
+  .topline-controls {
+    width:100%
   }
   .page-header {
     flex-direction:column;
@@ -239,7 +295,6 @@ main {
   }
   .header-actions {
     flex-direction:row;
-    flex-wrap:wrap;
     align-items:center;
     margin-top:10px
   }
@@ -254,100 +309,12 @@ main {
   #view-dashboard .header-actions>button {
     grid-column:1/-1
   }
-  .nav-item {
-    font-size:var(--font-small)
-  }
-  .nav-item>span:first-child {
-    display:none
-  }
-}
-/* Profiles and desktop dashboard spacing. */
-
-.topline-controls {
-  display:flex;
-  align-items:center;
-  gap:12px;
-  min-width:0;
-  flex-shrink:0
-}
-.topline-controls>.icon-button {
-  flex:0 0 auto
-}
-/* Keep consistent spacing between panels, navigation and the bottom edge. */
-.view {
-  padding-bottom:64px
-}
-.sidebar nav {
-  margin-top:32px
-}
-@media(max-width:800px) {
-  .view {
-    padding-bottom:40px
-  }
-  .sidebar nav {
-    margin-top:20px;
-    padding-bottom:10px
-  }
-}
-/* WCAG 1.4.3 requires readable navigation counts; shape also identifies the current import step (1.4.1). */
-.nav-count {
-  color:var(--ink)
-}
-
-.sidebar-bottom a {
-  display:block;
-  white-space:normal;
-  overflow-wrap:anywhere;
-  text-decoration:underline dotted;
-  text-underline-offset:2px
-}
-.sidebar-bottom a:hover,.sidebar-bottom a:focus-visible {
-  text-decoration-line:underline;
-  color:var(--green)
-}
-.nav-icon {
-  width:20px;
-  height:20px
-}
-@media(max-width:800px) {
-  .nav-icon {
-    width:16px;
-    height:16px
-  }
-}
-/* Shared pending actions and searchable planned-transaction matching. */
-
-.topline>span {
-  min-width:0;
-  overflow-wrap:anywhere
-}
-@media(max-width:480px) {
-  .topline {
-    flex-wrap:wrap;
-    row-gap:12px
-  }
-  .topline>span {
-    flex-basis:100%
-  }
-
-  .topline-controls {
-    width:100%
-  }
-
-}
-@media(max-width:480px) {
   .sidebar .nav-item {
     padding-left:5px;
     padding-right:5px
   }
-}
-@media(max-width:600px) {
-
-  .header-actions {
-    flex-wrap:wrap
-  }
-  .header-actions button {
-    white-space:normal
+  .nav-item>span:first-child {
+    display:none
   }
 }
 /* One size for the page actions of the Dashboard and Movements headers and for the Dashboard empty-state action:
@@ -391,7 +358,7 @@ main {
     margin-inline-start:auto
   }
 }
-@media(max-width:600px) {
+@media (width <= 600px) {
   #view-transactions .header-actions {
     max-width:100%;
     gap:8px
@@ -418,50 +385,49 @@ body:not(.definitive-locked) > .startup-notice,
 body:has(> .definitive-access) > .startup-notice {
   display:none
 }
-.definitive-locked > .app-shell,
-[data-runtime] .deduction-fields[hidden] {
+/* A locked profile shows nothing of the open application, whatever display its layout rules give the shell. */
+.definitive-locked > .app-shell {
   display: none !important;
 }
-[data-runtime] .topline-controls  {
+.topline-controls {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  flex-shrink:0;
   position: relative;
-  justify-content: flex-end;
+  justify-content: flex-end
 }
-[data-runtime] .header-actions > label[for="dashboard-group"]  {
+.header-actions > label[for="dashboard-group"]  {
   width: auto;
   max-width: 100%;
 }
-[data-runtime] .header-actions #dashboard-group  {
+.header-actions #dashboard-group  {
   /* Native intrinsic sizing includes option text and the existing arrow padding. */
   width: max-content;
   max-width: 100%;
 }
-[data-runtime] main  {
-  container-type: inline-size;
-}
-@container (max-width: 640px)  {
-  [data-runtime] .page-header,
-  [data-runtime] .panel-heading  {
+@container (width <= 640px) {
+  .page-header,
+  .panel-heading  {
     flex-wrap: wrap;
   }
-  [data-runtime] .header-actions  {
+  .header-actions  {
     min-width: 0;
     max-width: 100%;
     flex-wrap: wrap;
   }
-  [data-runtime] .header-actions > button,
-  [data-runtime] .header-actions > button > span  {
+  .header-actions > button,
+  .header-actions > button > span  {
     white-space: normal;
   }
-  [data-runtime] :is(.recent-row, .metric-value, .topline)  {
+  :is(.recent-row, .metric-value, .topline)  {
     overflow-wrap: anywhere;
   }
 }
-@media (max-width: 800px) {
-  .sidebar-bottom { display:block; flex-basis:100%; grid-column:1 / -1; }
-}
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (min-width:320px) and (max-width:600px) {
+@media screen and (320px <= width <= 600px) {
   #view-dashboard > .dashboard-sticky-controls > .header-actions {
     display:flex;
     flex-direction:column;
@@ -490,7 +456,7 @@ body:has(> .definitive-access) > .startup-notice {
   flex-wrap:wrap;
   margin-block-end:28px
 }
-@media (min-width:1000px) and (min-height:800px) {
+@media (width >= 1000px) and (height >= 800px) {
   main[data-roomy-viewport] #view-transactions:not([hidden]) {
     display:grid;
     grid-template-columns:minmax(0,1fr) fit-content(50%);
@@ -516,6 +482,8 @@ body:has(> .definitive-access) > .startup-notice {
     position:sticky;
     top:0;
     margin-block:calc(35px + var(--transaction-actions-leading,0px)) 28px;
+    /* The existing focus outline extends five pixels beyond a control. Keep it inside the pinned viewport. */
+    padding-block-start:6px;
     z-index:4;
     background:transparent
   }
@@ -528,8 +496,6 @@ body:has(> .definitive-access) > .startup-notice {
     margin-block:calc(35px + var(--transaction-actions-leading,0px) - 1px) calc(28px + var(--transaction-actions-natural-height,0px));
     pointer-events:none
   }
-  /* The existing focus outline extends five pixels beyond a control. Keep it inside the pinned viewport. */
-  main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions { padding-block-start:6px; }
   main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck] {
     padding-block:10px;
     /* The extra seven pixels below the buttons replace trailing margin, preserving the existing flow slot. */
@@ -574,7 +540,7 @@ body:has(> .definitive-access) > .startup-notice {
     scroll-padding-block-start:var(--transaction-focus-clearance,0px)
   }
 }
-@media (min-width:1500px) and (min-height:800px) {
+@media (width >= 1500px) and (height >= 800px) {
   main[data-roomy-viewport] #view-dashboard:not([hidden]) {
     display:grid;
     grid-template-columns:minmax(15rem,1fr) max-content;
@@ -672,7 +638,7 @@ main[data-roomy-viewport] :is(#view-dashboard,#view-transactions) > :is(.dashboa
   padding-block:6px;
   font-size:12px
 }
-@media (prefers-reduced-motion:reduce) {
+@media (prefers-reduced-motion: reduce) {
   :is(.dashboard-sticky-controls,.transaction-sticky-actions)::after,
   :is(.dashboard-sticky-controls,.transaction-sticky-actions) :is(button,select) { transition:none; }
 }

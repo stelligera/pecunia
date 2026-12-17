@@ -1,6 +1,7 @@
 /* Tables: data tables, sorting, column resizing, cell text, pagination and the table regions of each screen. */
 .table-toolbar {
   display:flex;
+  flex-wrap:wrap;
   justify-content:space-between;
   align-items:center;
   gap:12px;
@@ -14,7 +15,8 @@
 }
 .table-scroll {
   position:relative;
-  overflow:auto
+  overflow:auto;
+  max-inline-size: 100%
 }
 table {
   border-collapse:collapse;
@@ -74,7 +76,7 @@ td {
 .table-sort-indicator[data-direction="descending"] {
   mask-image:url("/assets/arrow-down-s-line.svg")
 }
-@media (forced-colors:active) {
+@media (forced-colors: active) {
   .table-sort-indicator[data-direction] {
     forced-color-adjust:none;
     background-color:CanvasText
@@ -117,7 +119,7 @@ td.desc {
   min-width:240px
 }
 .annual-table {
-  font-size:var(--font-small)
+  min-width:1120px
 }
 .annual-table th,.annual-table td {
   padding:13px 12px;
@@ -141,6 +143,7 @@ td.desc {
   position:sticky;
   left:0;
   z-index:1;
+  min-width:155px;
   box-shadow:3px 0 6px var(--sticky-shadow)
 }
 .annual-table thead th:first-child {
@@ -175,31 +178,19 @@ td.desc {
 }
 .annual-table td.status-cell {
   font-size:var(--font-small);
-  white-space:nowrap
+  white-space:nowrap;
+  line-height:1.4
 }
 .annual-table .number {
   font-size:var(--font-small)
 }
-@media(max-width:1150px) {  .table-panel {
-    padding:0
-  }
-}
-@media(max-width:480px) {  .table-toolbar {
+@media (width <= 480px) {
+  .table-toolbar {
     align-items:flex-start;
     flex-direction:column
   }
 }
-.annual-table {
-  min-width:1120px
-}
-.annual-table th:first-child {
-  min-width:155px
-}
-.annual-table .status-cell {
-  white-space:normal;
-  line-height:1.4
-}
-@media(min-width:1600px) {
+@media (width >= 1600px) {
   .annual-table {
     table-layout:fixed;
     width:100%;
@@ -214,22 +205,15 @@ td.desc {
     padding:12px 5px
   }
   .annual-table .number {
-    font-size:var(--font-small);
     letter-spacing:-.2px
-  }
-  .annual-table td.status-cell {
-    font-size:var(--font-small)
   }
   .annual-table th.sub-row {
     padding-left:12px;
     font-size:var(--font-small)
   }
-  .annual-table thead th {
-    font-size:var(--font-small)
-  }
 }
 /* Keep the annual total visible at 1440px with fourteen columns. Only the table scrolls horizontally. */
-@media(max-width:1599px) {
+@media (width <= 1599px) {
   .annual-table {
     min-width:1040px
   }
@@ -254,9 +238,6 @@ td.desc {
 }
 .planned-panel td.number {
   font-weight:550
-}
-.table-toolbar {
-  flex-wrap:wrap
 }
 .table-toolbar>span {
   flex:1;
@@ -396,9 +377,6 @@ td.desc {
 #planned-body>tr:has([data-plan-delete]):is(:hover,:has(:focus-visible)) {
   background:var(--row-hover-bg)
 }
-[data-runtime] .table-scroll  {
-  max-inline-size: 100%;
-}
 :is(#custom-sample-table, #model-preview-sample-table)  {
   table-layout: fixed;
   min-width: 100%;
@@ -425,7 +403,8 @@ td.desc {
 :is(#view-transactions,.planned-panel) table.table-managed-widths th:has(> .table-sort):not(.table-resizable-heading)::after { content:""; position:absolute; inset:25% 0 25% auto; border-inline-start:1px solid var(--line); }
 .table-column-width { position:absolute; inset-inline-end:12px; top:50%; transform:translateY(-50%); width:24px; height:24px; min-height:24px; padding:4px; background:transparent; color:var(--green); opacity:0; }
 .table-resizable-heading:is(:hover,:focus-within) > .table-column-width { opacity:1; }
-@media (hover:none), (pointer:coarse) { .table-column-width { opacity:1; } }
+@media (hover: none), (pointer: coarse) {
+  .table-column-width { opacity:1; } }
 .table-column-width .ui-icon { display:block; width:16px; height:16px; }
 #table-column-width-dialog .table-column-fit { margin-inline-start:auto; }
 :is(#view-transactions,.planned-panel) table.table-managed-widths { table-layout:fixed; }
@@ -488,7 +467,7 @@ td.desc {
 #import-category-confirmation th { position:sticky; top:0; }
 #import-category-confirmation td { white-space:normal; overflow-wrap:anywhere; }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
   #import-categories-dialog .pagination { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #import-categories-dialog .pagination > span { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
   #import-categories-dialog .pagination > button { grid-row: 2; }
@@ -512,7 +491,7 @@ td.desc {
   border-bottom:1px solid var(--cell-separator)
 }
 .batch-deletion-dialog .summary-table caption.sr-only { padding:0; }
-@media (min-width:1001px) {
+@media (width >= 1001px) {
   /* Measured Inter desktop rows: 34.5px heading + 7 x 35px + 2px borders.
      Multiline descriptions retain their natural height and native scrolling. */
   .batch-deletion-dialog .deletion-effect-table { max-height:281.5px; }
@@ -522,7 +501,8 @@ td.desc {
 .number, .deletion-effect-amount { font-variant-numeric:tabular-nums; }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (min-width:320px) and (max-width:600px) {  #view-transactions .pagination {
+@media screen and (320px <= width <= 600px) {
+  #view-transactions .pagination {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:8px;

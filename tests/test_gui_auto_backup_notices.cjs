@@ -1,6 +1,6 @@
 /* Automatic backup presentation only. Rare replies are injected explicitly; native writes stay isolated. */
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {test,before,after}=require('node:test');const {chromium,expect}=require('playwright/test');
 const {visit,api,assertClean,artifactDirectory}=require('./gui_preview/runtime.cjs');
 let browser;before(async()=>{browser=await chromium.launch();});after(async()=>{await browser?.close();});
@@ -139,6 +139,7 @@ function inventory(directory){
 
 for(const language of ['it-IT','en-GB'])test('Automatic backup settings refuse a destination too long for this system and accept a corrected one '+language,{timeout:120000},async()=>{
  const c=catalog(language),out=artifactDirectory('backup-too-long-'+language.toLowerCase());
+ const short=fs.mkdtempSync(path.join(os.tmpdir(),'pecunia-'));
  const v=await visit(browser,{scenario:'plain',language}),{page,runtime,observed}=v;
  try{
   const state=async()=>(await api(page,observed.credentials,'/api/state?year=2026')).body.state;
@@ -149,11 +150,13 @@ for(const language of ['it-IT','en-GB'])test('Automatic backup settings refuse a
   const previous=(await state()).backup_settings,files=inventory(runtime.directory),oracle=await runtime.control('ORACLE','oracle');
   assert.equal(Object.keys(files).filter(name=>name.endsWith('.pecunia')).length,1);
   // "backup_alba_<date>_<time>.pecunia" is 35 characters: folder + separator + name.
-  const limit=pythonPathLimit(out),base=path.join(out,'synthetic-destination');
+  // The boundary paths start in a new, short system temporary folder, so the scenario does not depend on how deep
+  // the evidence folder is. The path limit is a property of the system, so probing it there is equivalent.
+  const limit=pythonPathLimit(short),base=path.join(short,'synthetic-destination');
   assert.ok(base.length<200,'Synthetic base leaves room for the boundary: '+base.length);
   const tooLong=folderOfLength(base,260-1-35),boundary=folderOfLength(base,259-1-35);
-  fs.writeFileSync(path.join(out,'preconditions.json'),JSON.stringify({language,limit,method:'Python 3.14 open(xb) at 260 UTF-16 units in the evidence folder',
-   evidenceFolderLength:out.length,finalNameLength:35,tooLongFolderLength:tooLong.length,tooLongFilePathLength:tooLong.length+36,
+  fs.writeFileSync(path.join(out,'preconditions.json'),JSON.stringify({language,limit,method:'Python 3.14 open(xb) at 260 UTF-16 units in a new short temporary folder',
+   evidenceFolderLength:out.length,shortFolderLength:short.length,finalNameLength:35,tooLongFolderLength:tooLong.length,tooLongFilePathLength:tooLong.length+36,
    boundaryFolderLength:boundary.length,boundaryFilePathLength:boundary.length+36},null,1)+'\n',{flag:'wx'});
 
   await page.locator('[data-view=settings]').click();
@@ -197,5 +200,9 @@ for(const language of ['it-IT','en-GB'])test('Automatic backup settings refuse a
   // Escape closes the dialog; once its closing transition ends, focus returns to the opener.
   await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
   await assertClean(page,observed);
- }finally{await v.close();}
+ }finally{
+  await v.close();
+  // Not recursive: the folder must be empty again, since the destination is never created and the probe file is removed.
+  fs.rmdirSync(short);
+ }
 });
