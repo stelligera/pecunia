@@ -36,7 +36,6 @@
   --button-padding-y:11px;
   --button-padding-x:17px;
   --button-font-size:12px;
-  --button-radius:7px;
   --button-icon-size:16px;
   --button-compact-min-height:32px;
   --button-compact-padding-y:8px;
@@ -54,8 +53,10 @@
   --content-max-width:1670px;
   --page-header-space-before:35px;
   --page-header-space-after:28px;
+  /* Space above and below the buttons of the pinned Dashboard controls and Movements actions. */
+  --sticky-bar-padding-block:15px;
   --section-gap:24px;
-  --panel-gap:22px;
+  --panel-gap:24px;
   --panel-padding:23px;
   --panel-radius:11px;
   --panel-heading-gap:21px;
@@ -63,7 +64,7 @@
   --control-radius:6px;
   --action-gap:10px;
   /* Data table cells. */
-  --table-header-padding-block:15px;
+  --table-header-padding-block:12px;
   --table-cell-padding-block:16px;
   --table-cell-padding-inline:17px;
   font-family:var(--font-sans);
@@ -234,7 +235,8 @@
   --disabled-input-text: #8b9587;
   --disabled-input-border: #e4e8df;
   --destructive-hover: #f8e9e4;
-  --picker-hover: var(--control-hover-bg);
+  /* Hover is a neutral surface, selection a green tint: the two must stay distinguishable in both themes. */
+  --picker-hover: var(--surface-secondary);
   --picker-selected: #eef3ea;
 
   --status-neutral-bg: var(--surface-track);
@@ -368,7 +370,6 @@
   --product-wallet-border: #8a6fa2;
   --product-wallet-hover: #4b3a5b;
 
-  --picker-hover: #303D34;
   --picker-selected: #344E3E;
   --inactive-bg: #2E3330;
   --inactive-text: #AFB7B1;

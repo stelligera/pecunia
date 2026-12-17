@@ -261,14 +261,6 @@ dialog.definitive-onboarding-dialog  {
   padding: 0 var(--onboarding-inset) var(--onboarding-inset);
   scrollbar-gutter: auto;
 }
-.definitive-onboarding-dialog input[name="archive"]  {
-  color-scheme: light;
-}
-:root[data-theme="dark"] .definitive-onboarding-dialog input[name="archive"]::file-selector-button  {
-  background-color: revert;
-  color: revert;
-  border-color: revert;
-}
 @media (width <= 520px) {
   .definitive-access  {
     margin-block: 12px;
@@ -456,7 +448,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 .metrics {
   display:grid;
   grid-template-columns:repeat(3,1fr);
-  gap:18px;
+  gap:var(--panel-gap);
   margin-bottom:var(--section-gap)
 }
 .metric {
@@ -502,7 +494,6 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:var(--panel-gap);
-  margin-bottom:var(--panel-gap);
   align-items:start
 }
 .category-row {
@@ -607,7 +598,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   font-weight:700
 }
 .recent-panel {
-  margin-top:var(--panel-gap)
+  margin-top:var(--section-gap)
 }
 .recent-row {
   display:flex;
@@ -711,7 +702,6 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 }
 
 .savings-panel {
-  margin-bottom:24px;
   background:var(--surface-sidebar)
 }
 .savings-panel h2 {
@@ -789,7 +779,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   margin:12px 0 0
 }
 .annual-panel {
-  margin-top:var(--panel-gap);
+  margin-top:var(--section-gap);
   margin-bottom:var(--section-gap)
 }
 @media (width >= 1500px) {
@@ -800,9 +790,6 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 @media (width <= 1150px) {
   .metric-value {
     font-size:26px
-  }
-  .dashboard-grid {
-    gap:16px
   }
   .month-chart {
     gap:4px
@@ -818,6 +805,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   }
 }
 @media (width <= 800px) {
+  /* Compact density: three summary amounts share one row down to 481 px, then one column. */
   .metrics {
     gap:10px
   }
@@ -894,7 +882,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 .account-balances {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
-  gap:16px;
+  gap:var(--panel-gap);
   margin-bottom:var(--section-gap)
 }
 .balance-card {
@@ -1065,7 +1053,7 @@ body.forecast-active #view-dashboard .metrics {
   gap:8px 17px
 }
 #savings-panels>.savings-panel+.savings-panel {
-  margin-top:18px
+  margin-top:var(--panel-gap)
 }
 .recent-icon .ui-icon {
   width:18px;
@@ -1204,7 +1192,12 @@ body.forecast-active #view-dashboard .metrics {
   .definitive-annual-select option  {
     padding: 8px 10px;
   }
-  .definitive-annual-select option:is(:hover, :focus, :checked)  {
+  /* Hover and keyboard focus use the neutral picker surface; the selected option keeps the green tint (and its
+     check mark), also under the pointer. */
+  .definitive-annual-select option:is(:hover, :focus)  {
+    background: var(--picker-hover);
+  }
+  .definitive-annual-select option:checked  {
     background: var(--picker-selected);
   }
   .definitive-annual-select .annual-group  {
@@ -1372,7 +1365,7 @@ body.forecast-active #view-dashboard .metrics {
   align-items:center;
   gap:20px;
   padding:17px 21px;
-  margin:-6px 0 var(--section-gap);
+  margin:0 0 var(--section-gap);
   background:var(--deduction-surface);
   border:1px solid var(--deduction-border);
   border-radius:10px
@@ -1418,6 +1411,16 @@ body.forecast-active #view-dashboard .metrics {
 }
 .planned-panel {
   margin-top:var(--section-gap)
+}
+/* Dashboard spacing: --section-gap separates the blocks below the controls (summary, deductions, products, goals,
+   annual summary, charts, planned and recent movements); --panel-gap separates the cards or panels inside one block
+   (summary cards, product cards, goal panels, chart panels), across and down. Of two neighbouring blocks only one
+   declares the space between them (the summary blocks and the annual panel below themselves, the panels after them
+   above themselves). Adjacent vertical margins collapse to the larger one, so a margin on both sides would let the
+   larger value win over a smaller token. The review notice is a shared .notice: its top margin is kept and its
+   bottom margin removed, so the space to the recent movements is --section-gap alone. */
+#review-notice {
+  margin-block-end:0
 }
 .planned-description {
   display:block;
@@ -1842,12 +1845,6 @@ body.forecast-active #view-dashboard .metrics {
 #opening-dialog .opening-remove:is(:hover,:focus-visible) {
   background:transparent
 }
-:root[data-theme="dark"] :is(#import-file, #model-preview-file)::file-selector-button  {
-  color-scheme: light;
-  background-color: revert;
-  color: revert;
-  border-color: revert;
-}
 .steps {
   display:flex;
   gap:28px;
@@ -2119,7 +2116,7 @@ body.forecast-active #view-dashboard .metrics {
   display:flex;
   justify-content:space-between;
   align-items:center;
-  gap:12px;
+  gap:var(--action-gap);
   margin-top:22px
 }
 @media (width <= 650px) {
@@ -2176,7 +2173,7 @@ body.forecast-active #view-dashboard .metrics {
   margin-inline:auto;
   padding:8px 10px;
   border:1px solid var(--line);
-  border-radius:6px;
+  border-radius:var(--control-radius);
   background:var(--surface)
 }
 .dropzone>.native-file-field>input[type="file"] {
@@ -2841,7 +2838,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 .badge-panel-actions {
   display:flex;
   align-items:flex-end;
-  gap:12px;
+  gap:var(--action-gap);
   flex-wrap:wrap
 }
 .badge-panel-actions label {
@@ -2871,7 +2868,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
   padding:9px 36px 9px 11px;
   background:var(--input-bg);
   border:1px solid var(--input-border);
-  border-radius:6px;
+  border-radius:var(--control-radius);
   color:var(--ink);
   text-align:left;
   font-size:var(--font-base)
@@ -3006,7 +3003,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
   display:flex;
   align-items:flex-end;
   justify-content:flex-end;
-  gap:12px;
+  gap:var(--action-gap);
   flex-wrap:wrap;
   margin-left:auto
 }

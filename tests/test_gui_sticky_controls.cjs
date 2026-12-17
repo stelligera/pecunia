@@ -63,7 +63,13 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']])test('Natural
    await expect(checkbox).toBeHidden();await expect(checkbox).toBeChecked();
    assert.ok(Math.abs((await bounds(controls.locator('.header-actions'))).top)<1,'Actual controls pin at the viewport top');
    assert.ok((await bounds(page.locator('#dashboard-group'))).top>=5,'The focused selector outline fits inside the viewport');
-   assert.ok((await bounds(controls)).height<100,'Pinned dashboard stays compact, including its forecast status');
+   // Compact: one button row, the forecast status 8 px below it and the pinned padding above and below, nothing more.
+   const parts=await controls.evaluate(e=>{
+    const padding=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-bar-padding-block'));
+    const button=e.querySelector('.header-actions > button').getBoundingClientRect().height,note=document.querySelector('#forecast-note').getBoundingClientRect().height;
+    return {height:e.getBoundingClientRect().height,limit:button+8+note+2*padding+1};
+   });
+   assert.ok(parts.height<=parts.limit,'Pinned dashboard stays compact, including its forecast status');
    assert.ok(Math.abs((await bounds(page.locator('#metrics'))).top+await page.evaluate(()=>scrollY)-documentCard)<1,'Compaction preserves card flow position');
    assert.equal(await page.locator('#metrics').textContent(),metrics,'Scrolling never changes authoritative figures');
    await expect(page.locator('#forecast-note')).toBeVisible();
@@ -257,7 +263,7 @@ test('Dashboard returns from compact pinning without a generated layer covering 
     const text=range.getBoundingClientRect(),after=getComputedStyle(e,'::after');
     return {scrollY,stuck:e.hasAttribute('data-stuck'),bottom:r.bottom,groupHeight:r.height,
      controlsTop:actions.getBoundingClientRect().top,buttonTop:buttons[0].getBoundingClientRect().top,
-     gap:parseFloat(getComputedStyle(actions).gap),buttonHeights:buttons.map(b=>b.getBoundingClientRect().height),
+     gap:parseFloat(getComputedStyle(actions).gap),padding:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-bar-padding-block')),buttonHeights:buttons.map(b=>b.getBoundingClientRect().height),
      transition:getComputedStyle(buttons[0]).transitionDuration,noteTop:text.top,noteBottom:text.bottom,
      metricsTop:document.querySelector('#metrics').getBoundingClientRect().top+scrollY,
      after:{content:after.content,opacity:after.opacity,height:after.height,background:after.backgroundImage}};
@@ -279,7 +285,7 @@ test('Dashboard returns from compact pinning without a generated layer covering 
      if(!checked&&cycle===0)await page.screenshot({path:join(v.runtime.directory,'..',theme+'-return.png'),clip:{x:280,y:120,width:1600,height:240}});
      await finishTransitions(page);await expect(checkbox).toBeVisible();assert.equal(await checkbox.isChecked(),checked);
      const normal=await measure();
-     assert.ok(Math.abs(pinned.buttonTop-pinned.gap)<1,'Pinned top spacing matches the existing action gap');
+     assert.ok(pinned.padding>0&&Math.abs(pinned.buttonTop-pinned.padding)<1,'Pinned top spacing matches the pinned bar padding token');
      assert.ok(pinned.buttonHeights.every(height=>height>=36),'Compact controls keep their existing target size');
      assert.ok(pinned.buttonTop>=5,'The complete focus outline remains inside the viewport');
      assert.ok(Math.abs(normal.metricsTop-initial.metricsTop)<1,'Returning restores the original content geometry');

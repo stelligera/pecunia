@@ -4,7 +4,7 @@
   flex-wrap:wrap;
   justify-content:space-between;
   align-items:center;
-  gap:12px;
+  gap:var(--action-gap);
   font-size:var(--font-small);
   color:var(--muted);
   margin:22px 0 13px
@@ -401,7 +401,9 @@ td.desc {
 /* Fixed headings keep the same decorative separator, without a resize cursor or hover state. */
 :is(#view-transactions,.planned-panel) table.table-managed-widths th:has(> .table-sort):not(.table-resizable-heading) { position:relative; }
 :is(#view-transactions,.planned-panel) table.table-managed-widths th:has(> .table-sort):not(.table-resizable-heading)::after { content:""; position:absolute; inset:25% 0 25% auto; border-inline-start:1px solid var(--line); }
-.table-column-width { position:absolute; inset-inline-end:12px; top:50%; transform:translateY(-50%); width:24px; height:24px; min-height:24px; padding:4px; background:transparent; color:var(--green); opacity:0; }
+/* A secondary action: muted like the other icon buttons, with their hover surface; focus uses the shared ring. */
+.table-column-width { position:absolute; inset-inline-end:12px; top:50%; transform:translateY(-50%); width:24px; height:24px; min-height:24px; padding:4px; background:transparent; color:var(--muted); opacity:0; }
+.table-column-width:hover { background:var(--icon-hover); }
 .table-resizable-heading:is(:hover,:focus-within) > .table-column-width { opacity:1; }
 @media (hover: none), (pointer: coarse) {
   .table-column-width { opacity:1; } }

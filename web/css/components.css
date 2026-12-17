@@ -7,10 +7,10 @@
 :root[data-theme="dark"] :is(.ui-icon,.button-icon) {
   fill:currentColor
 }
-:root[data-theme="dark"] input[type="file"]::file-selector-button {
-  background-color:var(--surface-secondary);
-  color:var(--ink);
-  border-color:var(--input-border)
+/* The native file button keeps its light system appearance in both themes; the field around it follows the
+   theme. color-scheme on the button alone leaves the file name and the field's own colours untouched. */
+input[type="file"]::file-selector-button {
+  color-scheme:light
 }
 button:disabled {
   opacity:.45;
@@ -18,7 +18,7 @@ button:disabled {
 }
 .primary,.secondary {
   padding:var(--button-padding-y) var(--button-padding-x);
-  border-radius:var(--button-radius);
+  border-radius:var(--control-radius);
   font-size:var(--button-font-size);
   font-weight:600;
   white-space:nowrap;
@@ -345,7 +345,8 @@ dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:
   justify-content:center;
   background:transparent;
   color:var(--muted);
-  border-radius:0 5px 5px 0
+  /* Inside the field's 1px border: the field's corner radius less that border. */
+  border-radius:0 calc(var(--control-radius) - 1px) calc(var(--control-radius) - 1px) 0
 }
 .date-picker-button:hover {
   background:var(--green-light);
@@ -773,7 +774,7 @@ input[type="range"][name="avatar_zoom"] {
   align-items:center;
   min-width:0;
   border:1px solid var(--input-border);
-  border-radius:6px;
+  border-radius:var(--control-radius);
   background:var(--input-bg)
 }
 /* The input keeps its native rectangle, including any autofill control. The eye

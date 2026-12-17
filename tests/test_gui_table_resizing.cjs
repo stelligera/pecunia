@@ -287,7 +287,7 @@ for(const language of ['it-IT','en-GB'])test('Independent column controls, three
   await expect(trigger.locator('use')).toHaveAttribute('href','/assets/arrow-right-up-box-line.svg');
   await page.locator('#filter-search').focus();await page.mouse.move(0,0);
   assert.ok(await page.evaluate(()=>matchMedia('(hover:none)').matches),'Touch emulation has no hover');await expect(trigger).toHaveCSS('opacity','1');
-  assert.equal(await trigger.evaluate(node=>getComputedStyle(node).color),await page.evaluate(()=>{const probe=document.createElement('span');probe.style.color='var(--green)';document.body.append(probe);const value=getComputedStyle(probe).color;probe.remove();return value;}),'The width icon uses the theme green');
+  assert.equal(await trigger.evaluate(node=>getComputedStyle(node).color),await page.evaluate(()=>{const probe=document.createElement('span');probe.style.color='var(--muted)';document.body.append(probe);const value=getComputedStyle(probe).color;probe.remove();return value;}),'The width icon uses the muted secondary-action colour');
   const original=await width(divider);
   await divider.click();assert.equal(await width(divider),original);await expect(page.locator('dialog[open],.table-width-popover')).toHaveCount(0);
   await page.evaluate(()=>{window.widthDialogs=0;window.widthObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeName==='DIALOG')window.widthDialogs++;});window.widthObserver.observe(document.body,{childList:true});});

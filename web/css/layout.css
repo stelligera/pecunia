@@ -480,10 +480,10 @@ body:has(> .definitive-access) > .startup-notice {
     margin-block:calc(var(--page-header-space-before) + var(--transaction-actions-leading,0px) - 1px) calc(var(--page-header-space-after) + var(--transaction-actions-natural-height,0px));
     pointer-events:none
   }
+  /* The anchor reserves the actions' normal flow slot, so the pinned bar needs no end margin of its own. */
   main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck] {
-    padding-block:10px;
-    /* The extra seven pixels below the buttons replace trailing margin, preserving the existing flow slot. */
-    margin-block-end:calc(var(--page-header-space-after) - 7px)
+    padding-block:var(--sticky-bar-padding-block);
+    margin-block-end:0
   }
   /* The action column keeps its natural width, so the title cannot cover its hit targets. Only the pinned
      backdrop spans the view; the anchor reserves the normal row height while the buttons compact. The view fills
@@ -577,13 +577,19 @@ body:has(> .definitive-access) > .startup-notice {
   main[data-roomy-viewport] #view-dashboard > .dashboard-sticky-controls[data-stuck] {
     display:flex;
     flex-direction:column;
-    gap:8px
+    padding-block-end:var(--sticky-bar-padding-block)
   }
   main[data-roomy-viewport] .dashboard-sticky-controls[data-stuck] > :is(.header-actions,.forecast-controls) {
     margin:0
   }
+  /* The space above the buttons belongs to .header-actions: layout.js pins the controls by that element's offset,
+     so padding on the controls themselves would be scrolled out of view. */
   main[data-roomy-viewport] .dashboard-sticky-controls[data-stuck] > .header-actions {
-    padding-block-start:10px
+    padding-block:var(--sticky-bar-padding-block) 0
+  }
+  /* Only a shown checkbox or forecast badge adds a row, eight pixels below the buttons; an empty row adds nothing. */
+  main[data-roomy-viewport] .dashboard-sticky-controls[data-stuck] > .forecast-controls > * {
+    margin-block-start:8px
   }
   /* Do not hide a checkbox underneath keyboard focus. Its normal state returns on upward scrolling. */
   .dashboard-sticky-controls[data-stuck] .forecast-controls > .check-label:not(:focus-within) { display:none; }

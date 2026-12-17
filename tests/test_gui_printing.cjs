@@ -108,9 +108,11 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']])test('Native 
     await page.evaluate(()=>window.scrollTo(0,900));await expect(page.locator('.transaction-sticky-actions')).toHaveAttribute('data-stuck');await settle(page);
     const g=await page.evaluate(()=>{
      const bar=document.querySelector('.transaction-sticky-actions').getBoundingClientRect(),button=document.querySelector('#print-movements').getBoundingClientRect(),head=document.querySelector('#view-transactions thead').getBoundingClientRect();
-     return {above:button.top-bar.top,below:bar.bottom-button.bottom,header:head.top,bottom:bar.bottom};
+     const padding=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-bar-padding-block'));
+     return {above:button.top-bar.top,below:bar.bottom-button.bottom,header:head.top,bottom:bar.bottom,padding};
     });
-    assert.equal(g.above,10);assert.equal(g.below,10);assert.equal(g.header,g.bottom);
+    assert.ok(g.padding>0,'The pinned bar padding token is defined');
+    assert.equal(g.above,g.padding);assert.equal(g.below,g.padding);assert.equal(g.header,g.bottom);
    }
   }
   await assertClean(page,v.observed);

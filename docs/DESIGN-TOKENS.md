@@ -7,7 +7,7 @@ values. The reference rules for the visual system are in [DESIGN.md](DESIGN.md#v
 
 ## What a token is
 
-A token is a named value written once, such as `--panel-gap:22px;`. Rules elsewhere use it by name, for example
+A token is a named value written once, such as `--panel-gap:24px;`. Rules elsewhere use it by name, for example
 `margin-top:var(--panel-gap)`, so changing the one line changes every place that means "the space between two
 panels", and nothing else. All sizes are CSS pixels (`px`). A CSS pixel is not a screen pixel: on a high-density
 screen or at 200 % zoom one CSS pixel covers several screen pixels, so the proportions stay the same.
@@ -33,32 +33,46 @@ Three kinds of space appear in the names:
 | `--content-max-width` | Widest the content of a screen can be (from the left edge of the panels to their right edge); on wider windows the content is centred beside the navigation | 1670 px | - | every screen |
 | `--page-header-space-before` | Space above a screen's title and its buttons | 35 px | 25 px up to 800 | every screen, including the pinned Movements header |
 | `--page-header-space-after` | Space between a screen's title row and its content | 28 px | - | every screen, the pinned Dashboard and Movements controls |
-| `--section-gap` | Space between the large blocks of the Dashboard (summary cards, deductions, balances, annual table, planned movements) | 24 px | - | Dashboard |
-| `--panel-gap` | Space between two panels one under another, and between the two Dashboard chart panels | 22 px | the chart panels use 16 px up to 1150 | Dashboard, Settings |
+| `--sticky-bar-padding-block` | Space above and below the buttons of a pinned bar | 15 px | - | the pinned Dashboard controls and Movements actions (the pinned table header follows below them) |
+| `--section-gap` | Space between the blocks of the Dashboard: summary, deductions, products, goals, annual summary, charts, planned and recent movements | 24 px | - | Dashboard |
+| `--panel-gap` | Space between the cards or panels inside one block, across and down: summary cards, product cards, goal panels, chart panels; and between Settings panels | 24 px | the summary cards use 10 px up to 800 px | Dashboard, Settings |
 | `--panel-padding` | Space inside a panel | 23 px | 20 px up to 1150 | all panels except those with their own padding: tables, the Movements filter panel, the import panel and, on very narrow windows, the Settings products and rules panels |
 | `--panel-radius` | Corner rounding of panels and Dashboard summary cards | 11 px | - | panels, summary cards, the pinned Movements table header |
 | `--panel-heading-gap` | Space between a panel's title and its content | 21 px | - | all panel titles |
-| `--control-radius` | Corner rounding of text fields, lists and the file picker | 6 px | - | all form fields |
-| `--action-gap` | Space between the buttons and lists of a screen's header and of the Movements action bars | 10 px | screen headers use 7 px up to 800 px, and the Movements header 8 px up to 600 px | screen headers, Movements selection and secondary actions |
-| `--table-header-padding-block` | Space above and below the text of a table heading | 15 px | - | data tables |
+| `--control-radius` | Corner rounding of text fields, lists, the file picker and ordinary buttons | 6 px | - | all form fields, the password and product picker fields, standard buttons (`.primary`, `.secondary`); the date picker button follows it inside the field border |
+| `--action-gap` | Space between the buttons and lists of an action bar | 10 px | screen headers use 7 px up to 800 px, and the Movements header 8 px up to 600 px | screen headers, Movements selection and secondary actions, Settings section and panel actions, import template actions, table toolbars |
+| `--table-header-padding-block` | Space above and below the text of a table heading | 12 px | - | data tables (the Movements, planned and other tables using the shared heading; tables with their own heading padding, such as the annual summary, import samples and exchange tables, keep it) |
 | `--table-cell-padding-block` | Space above and below the text of a table cell | 16 px | - | data tables |
 | `--table-cell-padding-inline` | Space left and right of the text in table headings and cells | 17 px | - | data tables |
 
-The same rule also holds earlier tokens: type sizes (`--font-*`), standard and compact buttons (`--button-*`, with
-`--button-radius` for button corners), the Settings section spacing (`--settings-section-*`) and the dialog spacing
+The same rule also holds earlier tokens: type sizes (`--font-*`), standard and compact buttons (`--button-*`; their
+corners use `--control-radius`), the Settings section spacing (`--settings-section-*`) and the dialog spacing
 scale (`--dialog-space-5` to `--dialog-space-25`). The colours are in the light and dark palettes that follow.
 
 Some sizes are deliberately not tokens: a value used by one component only stays in that component's rule, and two
-equal numbers with different purposes are kept apart so that changing one does not move the other.
+equal numbers with different purposes are kept apart so that changing one does not move the other. Shapes of their
+own keep their radius: icon buttons, menus, badges, notices, tooltips, round buttons and the product and rule
+headings.
+
+On the Dashboard, `--section-gap` separates blocks and `--panel-gap` separates the cards or panels inside a block,
+whatever the direction. The vertical space between two blocks is declared by only one of them, so the token is the
+distance you see, also when a block is hidden or the controls are pinned. Notices (16 px above them), the line above
+the summary cards and the compact summary cards (10 px up to 800 px, where three amounts share one narrow row)
+keep their own spacing.
+
+**Pinned bars.** `--sticky-bar-padding-block` sets the space above and below the pinned buttons; the pinned table
+header of Movements follows the bar's bottom edge, which the interface measures, so no other value needs changing.
+Up to about 20 px the pinned Movements bar stays within the space its normal row reserves; a larger value makes the
+content below move down by the excess when the bar pins.
 
 ## Trying a change, then keeping it
 
 1. In the browser window that shows Pecunia, right-click anywhere and choose **Inspect**.
 2. In the Elements panel select the `<html>` element. In the Styles pane find the `:root` rule from `foundation.css`.
-3. Click the value of a token, for example `--panel-gap: 22px`, type `23px` and press Enter. The page changes at
+3. Click the value of a token, for example `--panel-gap: 24px`, type `25px` and press Enter. The page changes at
    once; nothing is saved, and reloading the page restores it.
 4. To keep the change, open `web/css/foundation.css` in a text editor, change the same line to
-   `--panel-gap:23px;`, save, and reload Pecunia.
+   `--panel-gap:25px;`, save, and reload Pecunia.
 
 If the change should also apply to smaller windows, check the "Smaller windows" column: those values are separate
 lines in the responsive block of the same file.

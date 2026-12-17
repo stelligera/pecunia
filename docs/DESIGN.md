@@ -165,9 +165,20 @@ Conventions the sheets follow:
   corners, action gaps, table cell padding, dialog spacing, type sizes, button and settings-section geometry); the
   responsive values of the spacing tokens follow it in one block, and [DESIGN-TOKENS.md](DESIGN-TOKENS.md) explains
   how to change them. A value becomes a token only when several rules share its meaning; a value used by one
-  component stays in that component's rule. Every colour token has its light value in the light palette, and
+  component stays in that component's rule. Fields, selects and ordinary buttons share one corner radius; action
+  bars share one gap. On the Dashboard `--section-gap` separates blocks and `--panel-gap` the cards or panels inside
+  one block, in either direction; between two blocks only one of them declares the vertical space, because adjacent
+  margins collapse to the larger value and a second margin would override a smaller token. The pinned Dashboard and
+  Movements bars share `--sticky-bar-padding-block`; the pinned positions below them are measured, not offset.
+  Shared properties have one semantic name each, even when two of them hold the same number, so that a future
+  appearance setting could change one property without moving another; no such setting exists yet. Every colour token has its light value in the light palette, and
   `:root[data-theme="dark"]` overrides the roles it designs. Literal colours remain only where they must not follow
   the theme: print output, and the avatar's default white initials and its dark camera overlay.
+- **Native controls.** The native file button (`::file-selector-button`) keeps its light system appearance in both
+  themes through `color-scheme: light` on the button alone; the field, the file name and the dialog follow the
+  theme. In option pickers, hover and keyboard focus use the neutral `--picker-hover` surface and the selected
+  option the green `--picker-selected` tint with its check mark, also under the pointer. Secondary icon buttons in
+  table headings use `--muted` and the icon-button hover surface; sort indicators keep the heading text colour.
 - **Specificity.** A selector is as specific as the elements it must tell apart, not more; no attribute or ancestor
   is added only to win. `[hidden]`, the lock of the application shell and print isolation use `!important`, so no
   layout rule can show what they hide.
