@@ -1277,7 +1277,7 @@ test('Static startup notice: failed or held module, handled start failure, norma
   //    These are structural and computed-colour checks, not a WCAG qualification.
   for(const [name,options,styles] of [['no-css',{},false],['light',{},true],['forced-dark',{forcedColors:'active',colorScheme:'dark'},true]]){
    const page=await (await newContext({javaScriptEnabled:false,viewport:{width:320,height:568},...options})).newPage(),pageObserved=watch(page);
-   if(!styles)await page.route('**/style.css',route=>pageObserved.abortInjected(route));
+   if(!styles)await page.route('**/*.css',route=>pageObserved.abortInjected(route));
    await page.goto(new URL('/',instance.url).href);await startupNoticeShown(page);
    const layout=await page.locator('#startup-notice').evaluate(node=>{const box=node.getBoundingClientRect(),style=getComputedStyle(node.querySelector('p'));
     return {top:box.top,right:box.right,overflow:node.scrollWidth>node.clientWidth,fontSize:parseFloat(style.fontSize),bodyFontSize:parseFloat(getComputedStyle(document.documentElement).fontSize),color:style.color,background:getComputedStyle(document.body).backgroundColor};});

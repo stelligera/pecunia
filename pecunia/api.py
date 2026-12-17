@@ -56,7 +56,12 @@ SECURITY_HEADERS = {
 _WEB = Path(__file__).resolve().parent.parent / "web"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
-    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/css/foundation.css": ("css/foundation.css", "text/css; charset=utf-8"),
+    "/css/layout.css": ("css/layout.css", "text/css; charset=utf-8"),
+    "/css/components.css": ("css/components.css", "text/css; charset=utf-8"),
+    "/css/tables.css": ("css/tables.css", "text/css; charset=utf-8"),
+    "/css/screens.css": ("css/screens.css", "text/css; charset=utf-8"),
+    "/css/print.css": ("css/print.css", "text/css; charset=utf-8"),
     "/fonts/InterVariable.woff2": ("fonts/InterVariable.woff2", "font/woff2"),
     "/fonts/Literata[opsz,wght].woff2": ("fonts/Literata[opsz,wght].woff2", "font/woff2"),
     **{"/assets/" + name: ("assets/" + name, "image/svg+xml") for name in (

@@ -386,7 +386,9 @@ function checkAmountsInLocales(localization, ui, initializeUI, catalogs) {
   assert.equal(ui.formatMinor(10_010_000_000_000_300n).replace(/\s/g, ' '), '100.100.000.000.003,00 \u20ac');
   assert.throws(() => transactions.filteredTotals([{kind: 'income', amount_minor: Number.MAX_SAFE_INTEGER + 1}]));
   assert.throws(() => transactions.filteredTotals([{kind: 'expense', amount_minor: -100, account: 'Synthetic Checking', fiscal_deduction_enabled: true, fiscal_deduction_minor: Number.MAX_SAFE_INTEGER + 1}]));
-  const html = fs.readFileSync('web/index.html', 'utf8'), css = fs.readFileSync('web/style.css', 'utf8').replace(/\s/g, '');
+  // The style sheets are the ones index.html links, read in link order (the cascade order).
+  const html = fs.readFileSync('web/index.html', 'utf8');
+  const css = [...html.matchAll(/<link rel="stylesheet" href="\/([^"]+\.css)">/g)].map(match => fs.readFileSync('web/' + match[1], 'utf8')).join('').replace(/\s/g, '');
   assert.match(html, /href="#dashboard"/); assert.doesNotMatch(html, /href="#(?:riepilogo|movimenti|importa|impostazioni)"/);
   assert.ok(css.includes('@media(min-width:1600px){.annual-table{table-layout:fixed;width:100%;min-width:0}'));
   assert.ok(css.includes('.dashboard-grid{align-items:start}'));

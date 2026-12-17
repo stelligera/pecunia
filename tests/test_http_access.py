@@ -167,7 +167,10 @@ class HttpAccessTests(unittest.TestCase):
                 self.assertEqual(self.call(path, b"", token=False, headers={"Content-Length": "2"})[0], 405)
         for path in ("/img/arrow-down-s-line.svg", "/img/favicon.svg", "/assets/missing.svg", "/assets/database-2-line.svg", "/assets/focus-3-line.svg", "/assets/../README.md", "/assets/%2e%2e/README.md", "/select-chevron.svg", "/gui-preview.js", "/gui-preview.html", "/locales/fr.json",
                      "/engine-ui.js", "/engine-state.js", "/engine-accounting.js", "/engine-files.js",
-                     "/locales.js", "/api.js?token=synthetic", "/style.css/x", "/_old/app.py",
+                     "/locales.js", "/api.js?token=synthetic", "/_old/app.py",
+                     # the former single style sheet is gone; style sheets are served only by their exact names.
+                     "/style.css", "/style.css/x", "/css", "/css/", "/css/style.css", "/css/missing.css",
+                     "/css/layout.css/x", "/css/LAYOUT.css", "/css/%2e%2e/index.html", "/css/..%2fapi.js", "/web/css/layout.css",
                      "/.git/config", "/new/", "/tests/gui_runtime_worker.py",
                      # only the registry and the registered catalogues are served.
                      "/locales/es.json", "/locales/de.json", "/locales/IT.json", "/locales/it.JSON", "/locales/",
@@ -620,6 +623,16 @@ class HttpAccessTests(unittest.TestCase):
             for client in clients:
                 client.close()
         self.assertEqual(len(clients), burst)
+
+    def test_served_style_sheets_are_exactly_the_sheets_index_links(self):
+        sheets = {path.name for path in (api._WEB / "css").glob("*.css")}
+        routes = {path for path, (_, mime) in api.STATIC_FILES.items() if mime.startswith("text/css")}
+        self.assertEqual(routes, {"/css/" + name for name in sheets})
+        self.assertTrue(all(api.STATIC_FILES[route][0] == route.removeprefix("/") for route in routes))
+        html = (api._WEB / "index.html").read_text(encoding="utf-8")
+        linked = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
+        self.assertEqual(sorted(linked), sorted(routes))
+        self.assertEqual(len(linked), len(set(linked)))
 
     def test_the_windows_icon_is_a_build_input_and_is_not_served(self):
         self.assertTrue((api._WEB / 'assets' / 'pecunia.ico').is_file())

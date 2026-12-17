@@ -147,7 +147,7 @@ class PersistentConnectionTests(unittest.TestCase):
         session = f"X-Pecunia-Session: {access['session']['session_id']}"
         accepted = self.count_accepted_connections()
         sock = self.connect()
-        sequence = [("GET", "/", ()), ("GET", "/style.css", ()), ("GET", SVG, ()), ("GET", LOCALE, ()),
+        sequence = [("GET", "/", ()), ("GET", "/css/foundation.css", ()), ("GET", SVG, ()), ("GET", LOCALE, ()),
                     ("GET", "/api/public/bootstrap", (self.token_header(),)),
                     ("GET", "/api/state?year=2026", (self.token_header(), session)),
                     ("GET", "/api/public/avatar?profile_id=" + access["profile_id"], (self.token_header(),)),

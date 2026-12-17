@@ -409,7 +409,7 @@ in an archive describe checks made where the archive was produced, not checks ma
 
 ```text
 pecunia/                 engine package; schema.sql is the only DDL
-web/                     interface: index.html, style.css, ES modules, assets/, fonts/, locales/
+web/                     interface: index.html, css/ (style sheets), ES modules, assets/, fonts/, locales/
 tests/                   test modules, helpers, synthetic fixtures and gui_preview/ helpers
 scripts/                 dev.ps1, environment.ps1, check_repository.py, environment manifest and pins,
                          packaging and the private handoff tool

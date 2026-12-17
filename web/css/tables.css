@@ -1,0 +1,541 @@
+/* Tables: data tables, sorting, column resizing, cell text, pagination and the table regions of each screen. */
+.table-toolbar {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  font-size:var(--font-small);
+  color:var(--muted);
+  margin:22px 0 13px
+}
+.table-panel {
+  padding:0;
+  overflow:hidden
+}
+.table-scroll {
+  position:relative;
+  overflow:auto
+}
+table {
+  border-collapse:collapse;
+  width:100%;
+  font-size:var(--font-small)
+}
+th {
+  font-size:var(--font-small);
+  letter-spacing:.7px;
+  text-transform:uppercase;
+  color:var(--table-heading-text);
+  background:var(--table-heading-bg);
+  text-align:left;
+  padding:15px 17px;
+  border-bottom:1px solid var(--table-heading-border);
+  font-weight:600;
+  white-space:nowrap
+}
+td {
+  padding:16px 17px;
+  border-bottom:1px solid var(--cell-separator);
+  vertical-align:middle;
+  color:var(--table-body-text)
+}
+.table-sort {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:24px;
+  padding:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  letter-spacing:inherit;
+  text-transform:inherit;
+  white-space:inherit
+}
+.table-sort:hover {
+  text-decoration:underline
+}
+.table-sort-indicator {
+  display:inline-flex;
+  width:16px;
+  height:16px;
+  flex:none
+}
+/* A mask keeps the official glyph's geometry and follows the application theme, even when the OS theme differs. */
+.table-sort-indicator[data-direction] {
+  background-color:currentColor;
+  mask-position:center;
+  mask-size:contain;
+  mask-repeat:no-repeat
+}
+.table-sort-indicator[data-direction="ascending"] {
+  mask-image:url("/assets/arrow-up-s-line.svg")
+}
+.table-sort-indicator[data-direction="descending"] {
+  mask-image:url("/assets/arrow-down-s-line.svg")
+}
+@media (forced-colors:active) {
+  .table-sort-indicator[data-direction] {
+    forced-color-adjust:none;
+    background-color:CanvasText
+  }
+}
+th[aria-sort] .table-sort {
+  color:var(--ink)
+}
+.number {
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap
+}
+td.desc {
+  min-width:180px;
+  max-width:380px
+}
+.date-cell {
+  white-space:nowrap;
+  color:var(--muted);
+  font-size:var(--font-small)
+}
+.pagination {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:13px 16px;
+  font-size:var(--font-small);
+  color:var(--muted)
+}
+.preview-scroll thead {
+  position:sticky;
+  top:0;
+  z-index:1
+}
+.preview-scroll td {
+  padding:13px 12px
+}
+.preview-scroll td.desc {
+  min-width:240px
+}
+.annual-table {
+  font-size:var(--font-small)
+}
+.annual-table th,.annual-table td {
+  padding:13px 12px;
+  border-top-color:var(--table-heading-border);
+  border-bottom-color:var(--table-heading-border)
+}
+.annual-table thead th {
+  font-size:var(--font-small);
+  letter-spacing:.3px
+}
+.annual-table tbody th {
+  font-weight:500;
+  font-size:var(--font-small);
+  letter-spacing:0;
+  text-transform:none;
+  white-space:nowrap;
+  background:var(--surface);
+  color:var(--table-row-heading-text)
+}
+.annual-table th:first-child {
+  position:sticky;
+  left:0;
+  z-index:1;
+  box-shadow:3px 0 6px var(--sticky-shadow)
+}
+.annual-table thead th:first-child {
+  z-index:2;
+  background:var(--table-heading-bg)
+}
+.annual-table .annual-total {
+  background:var(--table-total-bg);
+  font-weight:650
+}
+.annual-table .current-month {
+  color:var(--table-current-text);
+  background:var(--table-current-bg)
+}
+.annual-table .strong-row td,.annual-table .strong-row th {
+  font-weight:650;
+  border-top-width:1px;
+  border-top-style:solid
+}
+.annual-table .sub-row {
+  padding-left:23px;
+  color:var(--muted);
+  font-size:var(--font-small)
+}
+.annual-table .margin-row td,.annual-table .margin-row th {
+  background:var(--budget-margin-bg);
+  font-weight:650
+}
+.annual-table td.over-budget {
+  color:var(--budget-over-text);
+  background:var(--budget-over-bg)
+}
+.annual-table td.status-cell {
+  font-size:var(--font-small);
+  white-space:nowrap
+}
+.annual-table .number {
+  font-size:var(--font-small)
+}
+@media(max-width:1150px) {  .table-panel {
+    padding:0
+  }
+}
+@media(max-width:480px) {  .table-toolbar {
+    align-items:flex-start;
+    flex-direction:column
+  }
+}
+.annual-table {
+  min-width:1120px
+}
+.annual-table th:first-child {
+  min-width:155px
+}
+.annual-table .status-cell {
+  white-space:normal;
+  line-height:1.4
+}
+@media(min-width:1600px) {
+  .annual-table {
+    table-layout:fixed;
+    width:100%;
+    min-width:0
+  }
+  .annual-table th:first-child {
+    width:155px;
+    min-width:0;
+    white-space:normal
+  }
+  .annual-table td,.annual-table th {
+    padding:12px 5px
+  }
+  .annual-table .number {
+    font-size:var(--font-small);
+    letter-spacing:-.2px
+  }
+  .annual-table td.status-cell {
+    font-size:var(--font-small)
+  }
+  .annual-table th.sub-row {
+    padding-left:12px;
+    font-size:var(--font-small)
+  }
+  .annual-table thead th {
+    font-size:var(--font-small)
+  }
+}
+/* Keep the annual total visible at 1440px with fourteen columns. Only the table scrolls horizontally. */
+@media(max-width:1599px) {
+  .annual-table {
+    min-width:1040px
+  }
+  .annual-table th,.annual-table td {
+    padding-left:8px;
+    padding-right:8px
+  }
+}
+.table-scroll:focus-visible {
+  outline:2px solid var(--green);
+  outline-offset:2px
+}
+.planned-panel table {
+  width:100%
+}
+.planned-panel td {
+  vertical-align:middle;
+  border-bottom-color:var(--line)
+}
+#planned-body>tr:last-child>td {
+  border-bottom:0
+}
+.planned-panel td.number {
+  font-weight:550
+}
+.table-toolbar {
+  flex-wrap:wrap
+}
+.table-toolbar>span {
+  flex:1;
+  min-width:240px
+}
+.custom-sample caption {
+  text-align:left;
+  font-size:var(--font-small);
+  color:var(--muted);
+  padding:12px
+}
+.custom-sample th,.custom-sample td {
+  padding:10px 12px;
+  max-width:260px;
+  min-width:120px;
+  overflow-wrap:anywhere;
+  font-size:var(--font-small)
+}
+.custom-sample th {
+  overflow:hidden
+}
+.bulk-cell {
+  width:38px
+}
+.bulk-cell input,#bulk-select-page {
+  width:16px;
+  height:16px;
+  padding:0;
+  accent-color:var(--green)
+}
+.exchange-config-table {
+  table-layout:fixed;
+  width:100%;
+  margin-top:0
+}
+.exchange-config-table th,.exchange-config-table td {
+  padding:8px 10px;
+  vertical-align:top;
+  text-align:left;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  border-bottom:1px solid var(--cell-separator);
+  background:transparent;
+  font-size:var(--font-small);
+  line-height:1.5;
+  letter-spacing:normal;
+  text-transform:none
+}
+.exchange-config-table th {
+  width:38%;
+  font-weight:600;
+  color:var(--muted)
+}
+.exchange-config-table td {
+  font-weight:400;
+  color:var(--ink)
+}
+#model-exchange-dialog .exchange-config-table th {
+  background:var(--table-heading-bg)
+}
+.exchange-config-table tr:last-child>th,.exchange-config-table tr:last-child>td {
+  border-bottom:0
+}
+.opening-summary .exchange-config-table :is(th,td) {
+  min-width:0;
+  max-width:none
+}
+.opening-summary .exchange-config-table thead th {
+  width:auto
+}
+.opening-summary .exchange-config-table thead th:first-child {
+  width:38%
+}
+.opening-summary .exchange-config-table :is(thead th:not(:first-child),td.number) {
+  text-align:right
+}
+/* Match the retained-transactions table's column and row heading backgrounds. */
+.opening-summary .exchange-config-table th,
+#import-transfer-matches .exchange-config-table th {
+  background:var(--table-heading-bg)
+}
+.planned-panel th:nth-child(2),.planned-panel td:nth-child(2) {
+  min-width:230px
+}
+.planned-panel table:not(.table-managed-widths) :is(th,td):last-child {
+  width:190px;
+  min-width:190px
+}
+#view-transactions table:has(>tbody#transactions-body) {
+  table-layout:fixed;
+  width:100%;
+  min-width:1080px
+}
+#view-transactions table:has(>tbody#transactions-body)>:is(thead,tbody)>tr>:is(th,td) {
+  border-bottom-color:var(--line)
+}
+#view-transactions table:has(>tbody#transactions-body) th:nth-child(1) {
+  width:var(--transaction-selection-width)
+}
+#view-transactions table:has(>tbody#transactions-body) th:nth-child(2) {
+  width:var(--transaction-date-width)
+}
+#view-transactions table:has(>tbody#transactions-body) th:nth-child(4) {
+  width:var(--transaction-category-width)
+}
+#view-transactions table:has(>tbody#transactions-body) th:nth-child(5) {
+  width:var(--transaction-product-width)
+}
+#view-transactions table:has(>tbody#transactions-body) th:nth-child(6) {
+  width:var(--transaction-kind-width)
+}
+#view-transactions table:has(>tbody#transactions-body) th:nth-child(7) {
+  width:var(--transaction-amount-width)
+}
+#view-transactions table:has(>tbody#transactions-body) th:nth-child(8) {
+  width:var(--transaction-actions-width)
+}
+#transactions-body td.desc {
+  min-width:0;
+  max-width:none
+}
+#transactions-body .category-pill,#transactions-body .kind-label,#transactions-body .deduction-badge {
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere
+}
+#transactions-body .category-pill {
+  box-sizing:border-box
+}
+#transactions-body .movement-actions {
+  justify-content:flex-start
+}
+:is(#transactions-body>tr:has([data-edit]),#planned-body>tr:has([data-plan-delete])) {
+  transition:background-color .15s ease
+}
+#transactions-body>tr:has([data-edit]):is(:hover,:focus-within),
+#planned-body>tr:has([data-plan-delete]):is(:hover,:has(:focus-visible)) {
+  background:var(--row-hover-bg)
+}
+[data-runtime] .table-scroll  {
+  max-inline-size: 100%;
+}
+:is(#custom-sample-table, #model-preview-sample-table)  {
+  table-layout: fixed;
+  min-width: 100%;
+}
+:is(#custom-sample-table, #model-preview-sample-table) :is(th, td)  {
+  min-width: 0;
+  max-width: none;
+}
+:is(#custom-sample-table, #model-preview-sample-table) th  {
+  position: relative;
+  padding-inline-end: 16px;
+}
+:is(#custom-sample-table, #model-preview-sample-table) .custom-sample-text  {
+  width: auto;
+  max-width: none;
+}
+/* Reserve disjoint targets: sort label, contextual button and divider never overlap.
+   The divider straddles the real boundary; its stacking layer keeps the adjacent heading from intercepting it. */
+.table-resizable-heading { position:relative; padding-inline-end:calc(24px + 12px + 8px); }
+.table-resizable-heading > :is(.import-column-resize,.table-fit-divider) { position:absolute; inset-block:1px; width:24px; inset-inline-end:-12px; z-index:1; padding:0; border-radius:0; color:inherit; }
+.table-resizable-heading > :is(.import-column-resize,.table-fit-divider)::after { content:""; position:absolute; inset:25% auto 25% 11px; border-inline-start:1px solid var(--line); }
+/* Fixed headings keep the same decorative separator, without a resize cursor or hover state. */
+:is(#view-transactions,.planned-panel) table.table-managed-widths th:has(> .table-sort):not(.table-resizable-heading) { position:relative; }
+:is(#view-transactions,.planned-panel) table.table-managed-widths th:has(> .table-sort):not(.table-resizable-heading)::after { content:""; position:absolute; inset:25% 0 25% auto; border-inline-start:1px solid var(--line); }
+.table-column-width { position:absolute; inset-inline-end:12px; top:50%; transform:translateY(-50%); width:24px; height:24px; min-height:24px; padding:4px; background:transparent; color:var(--green); opacity:0; }
+.table-resizable-heading:is(:hover,:focus-within) > .table-column-width { opacity:1; }
+@media (hover:none), (pointer:coarse) { .table-column-width { opacity:1; } }
+.table-column-width .ui-icon { display:block; width:16px; height:16px; }
+#table-column-width-dialog .table-column-fit { margin-inline-start:auto; }
+:is(#view-transactions,.planned-panel) table.table-managed-widths { table-layout:fixed; }
+.table-resizable-heading .table-sort { white-space:nowrap; }
+.table-sort > span:first-child { display:inline-block; }
+.table-managed-widths :is(.date-cell,.number) { white-space:nowrap; overflow-wrap:normal; }
+#view-transactions .table-toolbar .check-label { row-gap:0; }
+.table-toolbar:has(#planned-summary[hidden]) { display:none; }
+:is(#transactions-body,#planned-body) .table-cell-text { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; word-break:normal; }
+#transactions-body .table-text-cell, #planned-body .table-text-cell { max-width:0; }
+:is(#transactions-body,#planned-body) .table-cell-description { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; word-break:break-word; }
+#planned-body .planned-status.table-cell-text { display:inline-block; }
+:is(#transactions-body,#planned-body) .table-cell-text:not(.table-cell-description):not(.category-pill):not(.status-badge) { display:block; }
+.table-cell-text[role=button] { cursor:pointer; }
+.table-cell-text[role=button]:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.table-full-value { white-space:pre-wrap; overflow-wrap:anywhere; }
+/* Actions fits its widest rendered button group with the ordinary cell padding on both sides. */
+:is(#view-transactions,.planned-panel) table.table-managed-widths th:last-child { text-align:center; min-width:0; }
+:is(#transactions-body,#planned-body) td:last-child { text-align:center; min-width:0; }
+#transactions-body .movement-actions, #planned-body .planned-actions { width:max-content; margin-inline:auto; justify-content:center; }
+/* Keep the existing button targets; reduce only the spare space around planned actions. */
+.planned-panel table.table-managed-widths :is(th,td):last-child { padding-inline:12px; }
+#planned-body .planned-actions { gap:4px; }
+/* Amount headings put the indicator before the label, so the label ends exactly where the amounts end. */
+:is(#view-transactions,.planned-panel) table.table-managed-widths th.number > .table-sort { flex-direction:row-reverse; }
+/* Amount text and its heading share the same padding edge; dividers sit on the cell boundary. */
+#view-transactions table.table-managed-widths :is(th,td).number { padding-inline-end:17px; }
+/* A wider, symmetric inset gives planned Amount and Status the requested extra space. */
+.planned-panel table.table-managed-widths :is(th.number,td.number,th:has(> [data-table-sort=status]),td:has(> .planned-status)) { padding-inline:29px; }
+/* Status is centred: the label reserves the indicator's width before it too, so the label itself is centred. */
+.planned-panel table.table-managed-widths th:has(> [data-table-sort=status]) { text-align:center; }
+.planned-panel table.table-managed-widths th:has(> [data-table-sort=status]) > .table-sort { padding-inline-start:calc(16px + 6px); }
+#planned-body td:has(> .planned-status) { text-align:center; }
+/* A highlighted row already uses the neutral hover colour, so its neutral action hover takes the next neutral step. */
+:is(#transactions-body>tr:has([data-edit]):is(:hover,:focus-within),#planned-body>tr:has([data-plan-delete]):is(:hover,:has(:focus-visible))) .icon-button:not(.danger-text):hover { background:var(--badge-base-hover); }
+#planned-body .chart-empty { max-width:calc(100vw - 96px); }
+#import-categories-dialog .pagination { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px; }
+#import-categories-dialog .pagination > :first-child { justify-self: start; }
+#import-categories-dialog .pagination > :last-child { justify-self: end; }
+#import-transfer-matches .summary-table {
+  max-height:none
+}
+#import-transfer-matches .exchange-config-table :is(th,td) {
+  min-width:0;
+  max-width:none
+}
+#import-transfer-matches .exchange-config-table th {
+  width:auto
+}
+#import-transfer-matches .exchange-config-table thead th:first-child {
+  width:75%
+}
+#import-transfer-matches .exchange-config-table :is(thead th:last-child,td.number) {
+  text-align:right
+}
+#import-category-confirmation .table-scroll {
+  max-height:min(240px,30vh);
+  margin-block-start:10px;
+}
+#import-category-confirmation th { position:sticky; top:0; }
+#import-category-confirmation td { white-space:normal; overflow-wrap:anywhere; }
+
+@media (max-width: 600px) {
+  #import-categories-dialog .pagination { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #import-categories-dialog .pagination > span { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
+  #import-categories-dialog .pagination > button { grid-row: 2; }
+}
+.batch-deletion-dialog .deletion-effect-table { max-height:320px; }
+.deletion-effect-table table { width:100%; }
+.deletion-effect-table th { position:sticky; top:0; z-index:1; background:var(--table-heading-bg); }
+.deletion-effect-table :is(th,td):last-child { text-align:right; white-space:pre-wrap; font-variant-numeric:tabular-nums; }
+.deletion-effect-table td:nth-child(2) { white-space:normal; overflow-wrap:anywhere; }
+/* Retained rows keep native row headers, styled like the deletion table's dates. */
+.batch-deletion-dialog .summary-table tbody th {
+  position:static;
+  z-index:auto;
+  background:transparent;
+  color:var(--table-body-text);
+  font-weight:400;
+  letter-spacing:normal;
+  text-transform:none;
+  white-space:normal;
+  vertical-align:middle;
+  border-bottom:1px solid var(--cell-separator)
+}
+.batch-deletion-dialog .summary-table caption.sr-only { padding:0; }
+@media (min-width:1001px) {
+  /* Measured Inter desktop rows: 34.5px heading + 7 x 35px + 2px borders.
+     Multiline descriptions retain their natural height and native scrolling. */
+  .batch-deletion-dialog .deletion-effect-table { max-height:281.5px; }
+}
+
+/* Exact amounts retain their values and alignment across the two font families. */
+.number, .deletion-effect-amount { font-variant-numeric:tabular-nums; }
+/* Keep these compact groups readable at the qualified minimum viewport.
+   DOM and keyboard order stay unchanged; the page label is passive status text. */
+@media screen and (min-width:320px) and (max-width:600px) {  #view-transactions .pagination {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  #view-transactions .pagination > button {
+    grid-row:2;
+    min-width:0;
+    white-space:normal;
+    overflow-wrap:normal;
+  }
+}
+
+/* Align first-line checkboxes without an extra vertical grid gap. */
+.forecast-controls .check-label, #preview-panel .table-toolbar .check-label { row-gap:0; }
+#preview-panel .table-toolbar { align-items:center; }
+#preview-body td:last-child > :not(:first-child) { margin-top:8px; }

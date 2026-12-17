@@ -6,7 +6,13 @@
 
   <title>Pecunia</title>
 
-  <link rel="stylesheet" href="/style.css">
+  <!-- Style sheets in cascade order: at equal specificity a later sheet wins (docs/DESIGN.md). -->
+  <link rel="stylesheet" href="/css/foundation.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/tables.css">
+  <link rel="stylesheet" href="/css/screens.css">
+  <link rel="stylesheet" href="/css/print.css">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 
 
@@ -16,7 +22,7 @@
   <!-- Remix Icon 4.6.0 / Apache-2.0. Paths unchanged; standalone local SVG assets. See licenses/. -->
   <!-- Startup notice: static text for the time before the JavaScript start (app.js) shows a usable state. It needs
        no script, catalogue, font, image or style sheet, so a start that stops early or keeps waiting never leaves an
-       empty page. It does not declare an error: the start may still be running. style.css hides it as soon as the
+       empty page. It does not declare an error: the start may still be running. layout.css hides it as soon as the
        start shows a state; app.js removes it when the start ends. -->
   <div id="startup-notice" class="startup-notice">
     <p lang="it-IT"><strong>Avvio dell’applicazione…</strong> Se questa schermata persiste, prova a ricaricare la pagina.</p>

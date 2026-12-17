@@ -14,8 +14,8 @@ responsibilities are summarised in [ARCHITECTURE.md](ARCHITECTURE.md).
   differences, replacing a model) need a visible confirmation that names what will happen.
 - **Native first.** HTML elements (`<dialog>`, `<input type="date">`, `<select>`), CSS and browser APIs (`Intl`,
   `BigInt`, `fetch`) are used before any custom mechanism. There is no framework, bundler or build step.
-- **Separate layers.** Markup in `index.html`, visual rules in `style.css`, behaviour in ES modules. Untrusted text
-  is inserted with `textContent` or DOM APIs only.
+- **Separate layers.** Markup in `index.html`, visual rules in the style sheets of `css/`, behaviour in ES modules.
+  Untrusted text is inserted with `textContent` or DOM APIs only.
 
 ## Screens and navigation
 
@@ -119,7 +119,7 @@ navigation replaces the current history entry and remembers the canonical route 
 | --- | --- |
 | Typefaces | Literata (titles, wordmark) and Inter (text, controls, tables, charts), local variable WOFF2 files, `font-display: swap` |
 | Base sizes | Body 13 px, section 15 px, small 11.5 px, chart 11 px; page titles Literata 36 px (32 px on compact screens), dialog titles 24 px |
-| Colour | Semantic custom properties in `style.css` (`--ink`, `--paper`, `--surface`, `--green`, `--red`, roles for controls, tables and notices); separate light and dark values |
+| Colour | Semantic custom properties in `css/foundation.css` (`--ink`, `--paper`, `--surface`, `--green`, `--red`, roles for controls, tables and notices); separate light and dark values |
 | Themes | System, light, dark; `theme.js` applies the choice through `data-theme` |
 | Icons | Remix Icon 4.6.0 SVG files served locally (Apache-2.0) |
 | Logo | Two original Pecunia SVG files for light and dark themes, 38 by 38 CSS pixels, decorative (empty alternative text); the wordmark is "Pecunia" |
@@ -133,8 +133,25 @@ sidebar width is a single custom property (240 CSS px, 205 above 800 and up to 1
 vertically; the sidebar stays in view and scrolls on its own only when a short window cannot show all of it. At
 800 CSS px and below the sidebar becomes the first row and scrolls away with the page. Locking hides the whole
 shell. Under `forced-colors: active` the system palette is used; under
-`prefers-reduced-motion: reduce` transitions are removed. The print stylesheet prints only the recovery sheet
-(see [SECURITY-MODEL.md](SECURITY-MODEL.md)).
+`prefers-reduced-motion: reduce` transitions are removed. Printing shows only the recovery sheet or the movement
+print document (see [SECURITY-MODEL.md](SECURITY-MODEL.md)).
+
+The visual rules are six plain CSS files in `web/css/`, linked by `index.html` in this order, which is also their
+cascade order: a later sheet wins over an earlier one at equal specificity. There is no `@layer`, import or build
+step.
+
+| Sheet | Rules it holds |
+| --- | --- |
+| `foundation.css` | Local fonts, spacing and colour tokens, light and dark palettes, element defaults, document-wide states |
+| `layout.css` | Application shell, sidebar, main area, page headers, sticky Dashboard and Movements regions, startup notice, lock |
+| `components.css` | Shared buttons, fields, date pickers, notices, toast, tooltips, panels, the dialog shell and its transitions |
+| `tables.css` | Data tables, sorting, column resizing, cell text, pagination and the table regions of each screen |
+| `screens.css` | Rules of one screen or dialog only: Dashboard, Movements, Import, Settings, profiles, About and updates |
+| `print.css` | Movement print document, recovery sheet and print media rules |
+
+A rule goes in the sheet of the element it styles; a responsive or conditional rule stays in the same sheet as the
+rule it changes. Moving a rule to another sheet can change which rule wins, so compare the computed styles of the
+affected states before and after.
 
 ## Components
 
@@ -380,6 +397,7 @@ flowchart LR
 - Shared modules (`api.js`, `state.js`, `ui.js`, `theme.js`, `i18n.js`) never import area modules; composition
   belongs in `app.js`. `tests/test_frontend.cjs` checks the import graph.
 - A new static file needs an explicit entry in `STATIC_FILES` in `pecunia/api.py` with its MIME type. Paths are
-  never derived from URLs.
+  never derived from URLs. A new style sheet also needs its `<link>` in `index.html`, at its place in the cascade
+  order.
 - Change every catalogue together and run `scripts/dev.ps1 check`.
 - Keep labels, focus, keyboard alternatives and explicit consent; see [ACCESSIBILITY.md](ACCESSIBILITY.md).

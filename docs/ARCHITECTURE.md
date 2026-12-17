@@ -207,7 +207,7 @@ Details of tokens, expiry and revocation are in [SECURITY-MODEL.md](SECURITY-MOD
 
 ```text
 pecunia/        engine package (see "Engine modules")
-web/            interface: index.html, style.css, ES modules, assets/, fonts/, locales/
+web/            interface: index.html, css/ (style sheets), ES modules, assets/, fonts/, locales/
 tests/          unittest modules, Node and Playwright tests, synthetic fixtures, gui_preview/ helpers
 scripts/        dev.ps1 (checks and test runners), environment.ps1, check_repository.py, pins and manifest
 licenses/       third-party licence texts and attribution notices

@@ -1,0 +1,877 @@
+/* Components shared by several screens: buttons, fields, selects, date pickers, notices, toast, badges,
+   tooltips, panels and the dialog shell with its transitions. */
+/* Settings product-section toggle, kept here so .icon-button:hover still wins over its transparent background. */
+.product-section .product-section-toggle {
+  flex:0 0 auto;
+  min-width:32px;
+  min-height:32px;
+  padding:6px;
+  background:transparent;
+  border:0;
+  color:var(--ink)
+}
+/* Settings product-card buttons, kept here so button:disabled below still wins over their cursor. */
+.product-card-actions button {
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  width:auto;
+  padding:6px 10px;
+  min-height:var(--button-compact-min-height);
+  cursor:pointer;
+  touch-action:pan-y
+}
+:is(input,textarea)::placeholder {
+  color:var(--muted);
+  opacity:1
+}
+:root[data-theme="dark"] :is(.ui-icon,.button-icon) {
+  fill:currentColor
+}
+:root[data-theme="dark"] input[type="file"]::file-selector-button {
+  background-color:var(--surface-secondary);
+  color:var(--ink);
+  border-color:var(--input-border)
+}
+/* Disabled buttons; after the product-card button rule above, whose cursor it overrides. */
+button:disabled {
+  opacity:.45;
+  cursor:default
+}
+.primary,.secondary {
+  padding:var(--button-padding-y) var(--button-padding-x);
+  border-radius:var(--button-radius);
+  font-size:var(--button-font-size);
+  font-weight:600;
+  white-space:nowrap;
+  min-height:var(--button-min-height)
+}
+.primary {
+  background:var(--primary-bg);
+  color:var(--primary-text)
+}
+.primary:hover {
+  background:var(--primary-hover)
+}
+.secondary {
+  background:var(--surface);
+  color:var(--ink);
+  border:1px solid var(--button-border)
+}
+.secondary:hover {
+  background:var(--control-hover-bg)
+}
+.small {
+  font-size:var(--button-compact-font-size);
+  padding:var(--button-compact-padding-y) var(--button-compact-padding-x);
+  min-height:var(--button-compact-min-height)
+}
+.text-button {
+  background:none;
+  color:var(--green);
+  font-size:var(--font-small);
+  padding:9px
+}
+.text-button:hover {
+  text-decoration:underline
+}
+.muted {
+  color:var(--muted)
+}
+.small-text {
+  font-size:var(--font-small)
+}
+.panel {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:11px;
+  padding:23px
+}
+.panel-heading {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:21px
+}
+.panel-heading p {
+  font-size:var(--font-small);
+  color:var(--muted);
+  margin:0
+}
+.small-tag {
+  font-size:var(--font-small);
+  letter-spacing:1px;
+  color:var(--muted);
+  background:var(--surface-tag);
+  border-radius:4px;
+  padding:6px;
+  white-space:nowrap
+}
+.notice {
+  background:var(--info-bg);
+  border:1px solid var(--info-border);
+  border-radius:7px;
+  padding:13px 16px;
+  color:var(--info-text);
+  font-size:var(--font-small);
+  line-height:1.6;
+  margin:16px 0
+}
+.notice.danger {
+  color:var(--error-text);
+  background:var(--error-bg);
+  border-color:var(--error-border)
+}
+label,.date-field {
+  display:block;
+  font-size:var(--font-small);
+  color:var(--label-text);
+  font-weight:550
+}
+label input,label select,label textarea,.date-field input {
+  display:block;
+  margin-top:7px;
+  width:100%
+}
+.check-label {
+  /* Centre the control on the first text line; further lines grow the second row. */
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  grid-template-rows:1lh auto;
+  align-items:center;
+  gap:8px;
+  font-size:var(--font-small)
+}
+.check-label > span {
+  grid-column:2;
+  grid-row:1 / 3;
+  align-self:start;
+}
+.check-label input {
+  grid-column:1;
+  grid-row:1;
+  justify-self:start;
+  width:auto;
+  margin:0;
+  accent-color:var(--green)
+}
+.description-text {
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  word-break:break-word;
+  font-size:var(--font-small);
+  line-height:1.6
+}
+.sub-text {
+  display:block;
+  font-size:var(--font-small);
+  color:var(--muted);
+  margin-top:5px;
+  line-height:1.4;
+  word-break:break-word
+}
+.icon-button {
+  color:var(--muted);
+  background:none;
+  font-size:20px;
+  border-radius:4px
+}
+.icon-button:hover {
+  background:var(--icon-hover)
+}
+/* Import upload panel, kept here so the compact .panel padding at 1150 px still wins over its padding. */
+.upload-panel {
+  max-width:var(--modal-width);
+  margin:0 auto;
+  padding:30px
+}
+.file-types {
+  font-size:var(--font-small);
+  letter-spacing:1px;
+  margin-top:6px
+}
+/* Import drop zone input, kept here so input[type="file"] below still wins over its maximum width. */
+.dropzone input {
+  max-width:300px;
+  background:var(--surface);
+  font-size:var(--font-small);
+  font-weight:400
+}
+.status-label {
+  font-size:var(--font-small);
+  color:var(--status-label-text);
+  white-space:nowrap
+}
+.status-label.warning {
+  color:var(--status-warning-text)
+}
+dialog {
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:26px;
+  width:min(var(--modal-width,480px),calc(100% - 28px));
+  max-height:90vh;
+  color:var(--ink);
+  box-shadow:var(--shadow);
+  background:var(--dialog-bg)
+}
+dialog::backdrop {
+  background:transparent;
+  backdrop-filter:none
+}
+dialog.modal-backdrop::backdrop {
+  background:var(--dialog-overlay);
+  backdrop-filter:blur(2px)
+}
+.dialog-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  margin-bottom:25px
+}
+.dialog-header h2 {
+  font-family:var(--font-serif);
+  font-size:24px;
+  font-weight:600;
+  margin:8px 0 0
+}
+.eyebrow {
+  font-size:var(--font-small);
+  color:var(--muted);
+  letter-spacing:1.5px
+}
+.dialog-context {
+  display:block;
+  font-weight:400;
+  line-height:1.5;
+  text-transform:uppercase
+}
+.form-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px
+}
+.full {
+  grid-column:1/-1
+}
+.dialog-footer {
+  border-top:1px solid var(--line);
+  padding-top:var(--dialog-space-20);
+  margin-top:var(--dialog-space-20);
+  display:flex;
+  align-items:center
+}
+.danger-text {
+  color:var(--red)
+}
+
+.toast {
+  position:fixed;
+  bottom:26px;
+  left:calc(50% + 100px);
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:12px;
+  background:var(--toast-bg,var(--info-bg));
+  color:var(--toast-text,var(--info-text));
+  border:1px solid var(--toast-border,var(--info-border));
+  border-radius:8px;
+  padding:12px 14px;
+  box-shadow:var(--shadow);
+  z-index:100;
+  font-size:var(--font-small);
+  width:max-content;
+  max-width:min(620px,calc(100% - 232px));
+  text-align:left;
+}
+.toast[data-type=success] { --toast-bg:var(--success-bg); --toast-border:var(--success-border); --toast-text:var(--success-text); }
+.toast[data-type=error] { --toast-bg:var(--error-bg); --toast-border:var(--error-border); --toast-text:var(--error-text); }
+.toast[data-type=warning] { --toast-bg:var(--warning-bg); --toast-border:var(--warning-border); --toast-text:var(--warning-text); }
+#toast-message,.essential-message { flex:1; min-width:0; overflow-wrap:anywhere; white-space:pre-line; }
+#toast-icon,.essential-icon { display:flex; flex-shrink:0; }
+#toast-icon .ui-icon,.essential-icon .ui-icon { width:20px; height:20px; }
+.toast-close { flex-shrink:0; display:grid; place-items:center; background:transparent; color:inherit; border:0; padding:8px; min-width:36px; min-height:36px; }
+.toast-close:hover { background:transparent; color:inherit; }
+dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:0; width:calc(100% - 36px); max-width:none; margin:8px 18px; }
+@media (forced-colors:active) { .toast { background:Canvas; color:CanvasText; border-color:CanvasText; } }
+@media(max-width:1150px) {  .panel {
+    padding:20px
+  }
+  .small-tag {
+    display:none
+  }
+}
+@media(max-width:800px) {  .primary,.secondary {
+    font-size:var(--font-base);
+    padding:10px 12px
+  }
+  .toast {
+    left:50%;
+    max-width:calc(100% - 32px)
+  }
+}
+@media(max-width:480px) {  .form-grid {
+    gap:13px
+  }
+  .dialog-footer {
+    flex-wrap:wrap
+  }
+}
+#category-search::-webkit-search-cancel-button {
+  display:none
+}
+.field-label {
+  display:block;
+  font-size:var(--font-small);
+  color:var(--label-text);
+  font-weight:550
+}
+.picker-chevron {
+  position:absolute;
+  right:11px;
+  top:50%;
+  transform:translateY(-50%);
+  display:block;
+  width:14px;
+  height:14px;
+  color:var(--muted);
+  pointer-events:none
+}
+.picker-check {
+  flex-shrink:0;
+  color:var(--green)
+}
+
+.button-icon {
+  flex-shrink:0
+}
+.heading-with-icon {
+  display:flex;
+  align-items:center;
+  gap:8px
+}
+.eyebrow.heading-with-icon {
+  margin-bottom:8px
+}
+.date-input-wrap {
+  display:block;
+  position:relative;
+  margin-top:7px
+}
+.date-input-wrap input {
+  margin-top:0;
+  padding-right:40px
+}
+/* The button lies over the input, inside its 1px border. In a dialog the field often sits at a fractional pixel
+   position, and with display scaling (125-175%) an opaque button edge placed exactly on the border is rounded into
+   the border's pixel row, which then looks missing below the button. At rest the button is therefore transparent
+   (the input's own background shows through), and it stops 1px short of the top and bottom borders so that its
+   hover background keeps clear of them too. */
+.date-picker-button {
+  position:absolute;
+  right:1px;
+  top:2px;
+  bottom:2px;
+  width:35px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:transparent;
+  color:var(--muted);
+  border-radius:0 5px 5px 0
+}
+.date-picker-button:hover {
+  background:var(--green-light);
+  color:var(--green)
+}
+.date-input-wrap input::-webkit-calendar-picker-indicator {
+  opacity:0
+}
+.required-marker {
+  color:var(--red);
+  margin-left:2px
+}
+.picker-check {
+  width:14px
+}
+.picker-check .ui-icon {
+  width:14px;
+  height:14px
+}
+/* The dialog itself scrolls, so short table regions must not shrink their grid rows. */
+.dialog-shell:has(.opening-summary) > .dialog-scroll,
+.dialog-shell:has(.opening-summary) .definitive-form {
+  grid-auto-rows:max-content
+}
+/* Shared modal shell: fixed heading, inset scrollbar, room for focus outlines. */
+.modal-standard {
+  --modal-width:480px
+}
+.modal-medium {
+  --modal-width:640px
+}
+.modal-large {
+  --modal-width:800px
+}
+dialog.dialog-shell {
+  flex-direction:column;
+  padding:var(--dialog-space-20) 0 var(--dialog-space-5);
+  overflow:hidden;
+  max-height:calc(100% - 28px)
+}
+dialog.dialog-shell[open] {
+  display:flex
+}
+/* Native display/overlay transitions retain the top layer until visual exit.
+   Functional close events and secret cleanup are never delayed by this CSS. */
+@media (prefers-reduced-motion:no-preference) {
+  dialog.dialog-shell {
+    opacity:0;
+    transform:scale(.98);
+    transition:opacity 180ms ease-out,transform 180ms ease-out,
+      display 180ms allow-discrete,overlay 180ms allow-discrete
+  }
+  dialog.dialog-shell[open] { opacity:1; transform:none; }
+  /* A resumed parent may still have an interrupted entrance. The approved
+     inverse keyframe gives Back its own start, rather than reversing that entrance. */
+  dialog.dialog-shell[open][data-modal-direction=back]:not([hidden]) {
+    transition:display 180ms allow-discrete,overlay 180ms allow-discrete;
+    animation:modal-step-back 180ms ease-out
+  }
+  dialog[data-modal-immediate],dialog[role=alertdialog] { transition:none; }
+  /* The hidden attribute pauses a parent for the next step, or ends a step on
+     Back or replacement, at once. Transitions outrank even [hidden]'s
+     !important display:none. Disable that transition so the suspended dialog
+     cannot remain rendered beneath the next step. */
+  dialog.dialog-shell[hidden] { transition:none; }
+  @starting-style {
+    dialog.dialog-shell[open] { opacity:0; transform:scale(.98); }
+    dialog.dialog-shell[open][data-modal-direction=forward] {
+      opacity:.8; transform:translateX(min(24px,3vw))
+    }
+  }
+}
+@keyframes modal-step-back {
+  from { transform:translateX(max(-24px,-3vw)); opacity:.8 }
+  to { transform:translateX(0); opacity:1 }
+}
+.dialog-shell>.dialog-header {
+  flex-shrink:0;
+  align-items:flex-start;
+  padding-top:0;
+  padding-bottom:var(--dialog-space-5);
+  margin-bottom:var(--dialog-space-5)
+}
+.dialog-shell>.dialog-header>div,.dialog-shell>.dialog-header>h2 {
+  min-width:0;
+  overflow-wrap:anywhere
+}
+.dialog-shell>.dialog-header>.icon-button {
+  margin-left:auto;
+  flex-shrink:0;
+  align-self:flex-start
+}
+.dialog-shell>.dialog-scroll {
+  min-height:0;
+  max-height:none;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding-top:var(--dialog-space-10);
+  padding-bottom:var(--dialog-space-20)
+}
+.dialog-shell button {
+  white-space:normal
+}
+.field-validation {
+  display:block;
+  margin-top:8px;
+  padding:8px 11px;
+  border:1px solid var(--error-border);
+  border-radius:7px;
+  background:var(--error-bg);
+  color:var(--error-text);
+  font-size:var(--font-small);
+  line-height:1.5;
+  letter-spacing:normal;
+  overflow-wrap:anywhere
+}
+[aria-invalid="true"] {
+  border-color:var(--red)
+}
+#delete-confirm-message {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin-top:0
+}
+.danger-action {
+  background:var(--danger-button-bg)
+}
+.danger-action:hover {
+  background:var(--danger-button-hover)
+}
+/* Shared light-theme action, notice and status conventions. */
+.button-with-icon {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px
+}
+.button-with-icon>.ui-icon,.icon-button>.ui-icon {
+  width:var(--button-icon-size);
+  height:var(--button-icon-size);
+  flex:0 0 var(--button-icon-size)
+}
+.button-with-icon>span {
+  min-width:0;
+  overflow-wrap:anywhere
+}
+.danger-action,.secondary.danger-action {
+  background:var(--danger-button-bg);
+  border-color:var(--danger-button-bg);
+  color:var(--danger-button-text)
+}
+.danger-action:hover,.secondary.danger-action:hover {
+  background:var(--danger-button-hover);
+  border-color:var(--danger-button-hover)
+}
+.dialog-footer {
+  justify-content:flex-end;
+  gap:var(--dialog-space-10)
+}
+.dialog-footer:has(>.secondary:first-child) {
+  justify-content:space-between
+}
+#delete-confirm-dialog .dialog-footer {
+  justify-content:space-between
+}
+.status-badge {
+  display:inline-flex;
+  align-items:center;
+  align-self:flex-start;
+  padding:4px 9px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--status-neutral-bg);
+  color:var(--ink);
+  font-size:var(--font-small);
+  line-height:1.5;
+  font-weight:600
+}
+.status-badge[data-status=passed],.status-badge[data-status=verified] {
+  background:var(--success-bg);
+  border-color:var(--success-badge-border);
+  color:var(--success-text)
+}
+.status-badge[data-status=warning],.status-badge[data-status=mismatch] {
+  background:var(--warning-bg);
+  border-color:var(--warning-border);
+  color:var(--warning-text)
+}
+.status-badge[data-status=error] {
+  background:var(--error-badge-bg);
+  border-color:var(--error-badge-border);
+  color:var(--error-badge-text)
+}
+.status-badge[data-status=not_executable],.status-badge[data-status=cancelled] {
+  background:var(--status-inactive-bg);
+  color:var(--status-inactive-text)
+}
+.dialog-scroll>.notice[role=alert] {
+  margin:0 0 18px
+}
+.dialog-footer:has(>[data-cancel-via]) {
+  justify-content:space-between;
+  flex-wrap:wrap
+}
+
+.dialog-footer:has(>[data-cancel-via])>.primary {
+  margin-left:auto
+}
+/* Semantic message colours and native file controls. */
+.notice.info {
+  background:var(--info-bg);
+  border-color:var(--info-border);
+  color:var(--info-text)
+}
+.notice.success {
+  background:var(--success-bg);
+  border-color:var(--success-border);
+  color:var(--success-text)
+}
+.notice.warning,.notice.note {
+  background:var(--warning-bg);
+  border-color:var(--warning-border);
+  color:var(--warning-text)
+}
+.notice.danger,.notice.error {
+  background:var(--error-bg);
+  border-color:var(--error-border);
+  color:var(--error-text)
+}
+.notice:is(.info,.success,.warning,.note,.danger,.error) .muted {
+  color:inherit
+}
+
+.status-badge[data-status="info"] {
+  background:var(--info-bg);
+  border-color:var(--info-border);
+  color:var(--info-text)
+}
+input[type="file"] {
+  appearance:auto;
+  position:static;
+  opacity:1;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:40px;
+  padding:8px 10px;
+  border:1px solid var(--control-border);
+  border-radius:6px;
+  background:var(--input-bg);
+  box-shadow:none;
+  line-height:normal
+}
+.dialog-shell>.dialog-header>.icon-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:34px;
+  height:34px;
+  min-width:34px;
+  min-height:34px;
+  padding:9px;
+  line-height:1;
+  margin-top:0;
+  margin-bottom:0
+}
+.dialog-shell>.dialog-header>.icon-button>.ui-icon {
+  display:block;
+  margin:0
+}
+/* Consistent icon targets, including planned movements and removable split rows. */
+.icon-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  min-width:34px;
+  min-height:34px;
+  padding:8px;
+  line-height:1
+}
+.icon-button>.ui-icon {
+  display:block;
+  fill:currentColor;
+  stroke:none;
+  margin:0
+}
+.icon-button:has(>.ui-icon>use[href="/assets/delete-bin-line.svg"]) {
+  color:var(--red)
+}
+.icon-button:has(>.ui-icon>use[href="/assets/delete-bin-line.svg"]):is(:hover,:focus-visible) {
+  background:var(--destructive-hover);
+  color:var(--red)
+}
+/* Match modal insets while keeping real scrollbar space on both sides. */
+
+.dialog-shell {
+  --dialog-inline-padding:var(--dialog-space-20)
+}
+.dialog-aligned,.definitive-onboarding-dialog  {
+  --dialog-edge-inset: clamp(20px, 4vw, 40px);
+}
+dialog.dialog-aligned  {
+  padding-block:calc(var(--dialog-edge-inset) + var(--dialog-space-10)) max(var(--dialog-space-10), calc(var(--dialog-edge-inset) - var(--dialog-space-20)));
+}
+.dialog-shell>.dialog-header {
+  padding-inline:var(--dialog-inline-padding);
+  overflow-y:hidden;
+  scrollbar-gutter:stable both-edges
+}
+.dialog-aligned > .dialog-header > .icon-button,
+.definitive-onboarding-dialog > .dialog-header > .icon-button  {
+  position: absolute;
+  inset: 12px 12px auto auto;
+}
+@media (max-width: 875px)  {
+  .dialog-aligned > .dialog-header  {
+    padding-inline-end: max(var(--dialog-inline-padding), 47px);
+  }
+}
+.dialog-shell>.dialog-header>.icon-button:focus-visible {
+  outline-offset:-3px
+}
+.dialog-shell>.dialog-scroll {
+  margin-right:0;
+  padding-inline:var(--dialog-inline-padding);
+  scrollbar-gutter:stable both-edges
+}
+/* Restyle the native indicator itself; unsupported engines retain their own icon. */
+@supports selector(input::-webkit-calendar-picker-indicator) {
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    box-sizing:border-box;
+    opacity:1;
+    width:16px;
+    height:16px;
+    padding:0;
+    margin:0;
+    cursor:pointer
+  }
+  .date-input-wrap input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity:0
+  }
+}
+.dialog-shell > .dialog-scroll,
+.dialog-shell .definitive-form {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  gap:var(--dialog-space-15);
+  min-width:0;
+}
+.dialog-shell > .dialog-scroll > :is(p,h3,ul,.notice),
+.dialog-shell .definitive-form > :is(p,h3,ul,.notice) {
+  margin-block:0;
+}
+/* Keep standalone commands at their natural width and let the stack space
+   the crop surface without its former additional bottom margin. */
+.dialog-shell > .dialog-scroll > button {
+  justify-self:start;
+  max-width:100%;
+}
+/* The intro-to-content distance is 25px, including the stack's 15px gap. */
+.dialog-shell > .dialog-scroll > .definitive-onboarding-copy,
+#planned-match-form > .small-text:first-child {
+  margin-block-end:calc(var(--dialog-space-25) - var(--dialog-space-15));
+}
+/* The last content block and the footer separator are 20px apart in both
+   direct-body and nested-form dialogs. The footer retains its own padding. */
+.dialog-shell > .dialog-scroll > .dialog-footer,
+.dialog-shell .definitive-form > .dialog-footer {
+  margin-block-start:calc(var(--dialog-space-20) - var(--dialog-space-15));
+}
+.dialog-shell .form-grid {
+  gap:var(--dialog-space-15);
+}
+.dialog-shell label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea) {
+  margin-block-start:var(--dialog-space-10);
+}
+.dialog-shell .notice {
+  padding:var(--dialog-space-15);
+}
+.dialog-shell .check-label {
+  gap:var(--dialog-space-10);
+}
+@supports (appearance: base-select) and selector(select::picker(select))  {  @media (forced-colors: none)  {
+    .definitive-annual-select::picker-icon  {
+      content: none;
+    }
+  }
+}
+/* Print only the recovery sheet, using the existing colour tokens. */
+.password-group { display:grid; gap:var(--dialog-space-10); min-width:0; }
+.password-label { display:flex; align-items:center; gap:0; }
+.password-label label { margin:0; }
+.password-help { width:24px; height:24px; min-height:24px; padding:3px; margin-inline-start:-4px; }
+.password-help, .password-help:hover, .password-help:active { background:transparent; color:inherit; border-color:transparent; }
+.password-rules-tooltip {
+  position:fixed; inset:auto; margin:0; padding:10px 12px;
+  width:min(260px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:visible;
+  border:0; border-radius:4px;
+  background:#223a32; color:#fff;
+  font-size:var(--font-small); line-height:1.5;
+}
+.password-rules-tooltip::after { content:""; position:absolute; left:var(--arrow-left); top:100%; margin-left:-6px; border:6px solid transparent; border-top-color:#223a32; }
+.password-rules-tooltip[data-placement="below"]::after { top:auto; bottom:100%; border-top-color:transparent; border-bottom-color:#223a32; }
+/* The invisible bridge lets the pointer cross the six-pixel gap without dismissing the tooltip. */
+.password-rules-tooltip::before { content:""; position:absolute; left:0; right:0; top:100%; height:8px; }
+.password-rules-tooltip[data-placement="below"]::before { top:auto; bottom:100%; }
+.password-feedback { margin:0; }
+.password-strength { display:flex; gap:4px; height:6px; }
+.password-strength span { flex:1; background:var(--surface-track); border:1px solid var(--line); border-radius:3px; }
+.password-strength[data-level="1"] span:first-child { background:var(--red); }
+.password-strength[data-level="2"] span:nth-child(-n+2) { background:var(--warning-text); }
+.password-strength[data-level="3"] span:nth-child(-n+3),
+.password-strength[data-level="4"] span { background:var(--primary-bg); }
+.password-strength[data-invalid="true"] span { background:var(--red); }
+
+/* Hover changes only editable field borders; focus and validation keep priority. */
+:is(input:not([type]),input[type="text"],input[type="password"],input[type="search"],input[type="number"],input[type="email"],input[type="url"],input[type="tel"],input[type="date"],input[type="file"],select,textarea):not(:disabled):not([readonly]):not(:focus):not([aria-invalid="true"]):not(:user-invalid):hover { border-color:var(--muted); }
+
+.dialog-shell [data-reload-settings] { width:100%; justify-content:center; }
+input[type="range"][name="avatar_zoom"] {
+  accent-color:var(--primary-bg);
+}
+
+/* Native indicators and system-colored boundaries survive Windows contrast themes. */
+@media (forced-colors:active) {  .primary {
+    color:ButtonText; background:ButtonFace; border-color:ButtonText;
+    outline:1px solid ButtonText; outline-offset:-1px; box-shadow:none;
+  }
+  .primary:not(:disabled):hover, .primary:not(:disabled):active {
+    color:HighlightText; background:Highlight; border-color:Highlight; outline-color:Highlight;
+  }
+  .primary:focus-visible { outline:2px solid Highlight; outline-offset:2px; }
+  .primary:disabled { color:GrayText; border-color:GrayText; outline-color:GrayText; opacity:1; }
+}
+
+.password-control {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  border:1px solid var(--input-border);
+  border-radius:6px;
+  background:var(--input-bg)
+}
+/* The input keeps its native rectangle, including any autofill control. The eye
+   occupies a separate flex item, so it needs no overlay or empty end slot. */
+.password-control > input {
+  flex:1;
+  min-width:0;
+  width:100%;
+  border:0;
+  background:transparent
+}
+.password-control > button { flex:none; width:32px; height:32px; padding:6px; }
+.password-control > button:is(:hover,:active) { background:none; }
+.password-control:has(> input:not(:disabled):not([readonly]):not(:focus):not([aria-invalid="true"]):not(:user-invalid):hover) {
+  border-color:var(--muted)
+}
+.password-control:has(> input:is([aria-invalid="true"],:user-invalid)) {
+  border-color:var(--red)
+}
+.password-control:focus-within {
+  outline:2px solid var(--focus-ring);
+  outline-offset:3px
+}
+/* Input focus uses the shared field outline; the button retains its own ring. */
+.password-control > input:focus-visible { outline:none; }
+.password-control > button:focus-visible { outline-offset:-2px; }
+/* A short viewport needs one scroll surface, including the title. Normal dialog
+   geometry and print layout stay on their existing paths. Footer actions scroll
+   too, so no sticky element can cover the available input area. */
+@media screen and (max-height:480px) {
+  dialog.dialog-shell[open],dialog.dialog-shell[data-modal-exiting] {
+    display:block;
+    overflow-y:auto;
+  }
+  dialog.dialog-shell > .dialog-scroll {
+    overflow:visible;
+    max-height:none;
+    flex:none;
+  }
+}
+/* Keep these compact groups readable at the qualified minimum viewport.
+   DOM and keyboard order stay unchanged; the page label is passive status text. */
+@media screen and (min-width:320px) and (max-width:600px) {  #annual-title { justify-content:flex-start; }
+}
+@media (forced-colors:active) {
+  .password-control { border-color:CanvasText; background:Canvas; }
+  .password-control:focus-within { outline-color:Highlight; }
+}
