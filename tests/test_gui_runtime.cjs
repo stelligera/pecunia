@@ -1206,20 +1206,37 @@ test('Two real simultaneous tabs open a sole plain profile once without invalida
 // Static startup screen (web/index.html). It covers the time before the JavaScript start shows a usable state,
 // so a start that stops early (a module that never loads) or is still waiting never leaves an empty page. With the
 // style sheets it shows the logo and a loading bar, its bilingual text being for assistive technologies; without
-// them the text itself is shown.
+// them the text itself is shown. A bilingual hint appears below the bar when the start takes more than 15 seconds;
+// the tests drive that CSS animation with the Web Animations API instead of waiting.
 // Interceptions below only fail or hold requests; the runtime, admission and profile opening stay real.
 const STARTUP_IT='Avvio dell’applicazione… Se questa schermata persiste, prova a ricaricare la pagina.';
 const STARTUP_EN='Starting the application… If this screen persists, try reloading the page.';
+const STARTUP_HINT_IT='L’avvio sta richiedendo più tempo del previsto. Se l’attesa persiste, prova a ricaricare la pagina.';
+const STARTUP_HINT_EN='Starting is taking longer than expected. If the wait continues, try reloading the page.';
 async function startupNoticeShown(page){
  const notice=page.locator('#startup-notice');
  await expect(notice).toBeVisible();
  // A loading bar is part of the screen: hidden from assistive technologies, which read the text instead.
  await expect(notice.locator('progress')).toHaveAttribute('aria-hidden','true');
- await expect(notice.locator('p[lang="it-IT"]')).toHaveText(STARTUP_IT);
- await expect(notice.locator('p[lang="en-GB"]')).toHaveText(STARTUP_EN);
+ await expect(notice.locator('.sr-only > p[lang="it-IT"]')).toHaveText(STARTUP_IT);
+ await expect(notice.locator('.sr-only > p[lang="en-GB"]')).toHaveText(STARTUP_EN);
+ await expect(notice.locator('.startup-hint > p[lang="it-IT"]')).toHaveText(STARTUP_HINT_IT);
+ await expect(notice.locator('.startup-hint > p[lang="en-GB"]')).toHaveText(STARTUP_HINT_EN);
  // A starting application is not an error and is not announced: no live region, no alert, no focus taken.
  assert.equal(await notice.evaluate(node=>node.closest('[role],[aria-live]')===null),true);
  assert.equal(await page.evaluate(()=>document.activeElement===document.body),true);
+}
+// Moves the start screen's hint animation to a time in milliseconds (no wall-clock wait) and reports whether the
+// hint is visible and where the logo and the bar are.
+async function startupHintAt(page,time){
+ return page.locator('#startup-notice').evaluate((node,time)=>{
+  const animation=document.getAnimations().find(item=>item.animationName==='startup-hint-reveal');
+  animation.pause();animation.currentTime=time;
+  const hint=node.querySelector('.startup-hint'),bar=node.querySelector('progress').getBoundingClientRect(),box=hint.getBoundingClientRect();
+  const logo=[...node.querySelectorAll('img')].find(element=>getComputedStyle(element).display!=='none')?.getBoundingClientRect();
+  return {delay:animation.effect.getTiming().delay,visible:getComputedStyle(hint).visibility==='visible',hintTop:box.top,barBottom:bar.bottom,
+   logo:logo&&[logo.left,logo.top].join(),bar:[bar.left,bar.top,bar.width].join()};
+ },time);
 }
 function contrastRatio(foreground,background){
  const luminance=color=>{const [r,g,b]=color.match(/\d+(\.\d+)?/g).slice(0,3).map(Number).map(value=>{value/=255;return value<=0.03928?value/12.92:((value+0.055)/1.055)**2.4;});return 0.2126*r+0.7152*g+0.0722*b;};
@@ -1257,6 +1274,12 @@ test('Static startup notice: failed or held module, handled start failure, norma
   await held.route('**/api/public/bootstrap',async route=>{if(++bootstrapCalls===1){bootstrapEntered();await bootstrapReleased;}await route.continue();});
   await held.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));const loading=held.goto(heldUrl);
   await moduleArrived;await startupNoticeShown(held);
+  // The hint waits 15 seconds, then appears below the bar without moving the logo or the bar; it is not announced
+  // (no role or live region) and goes with the screen.
+  const early=await startupHintAt(held,14999),late=await startupHintAt(held,15000);
+  assert.equal(early.delay,15000);assert.equal(early.visible,false,'No hint during a normal start');
+  assert.equal(late.visible,true,'Hint after 15 seconds');assert.ok(late.hintTop>=late.barBottom,'Hint below the loading bar');
+  assert.deepEqual([late.logo,late.bar],[early.logo,early.bar],'The hint moves neither the logo nor the bar');
   releaseModule();await bootstrapArrived;
   await expect(held.locator('html')).toHaveAttribute('data-i18n-pending','');await startupNoticeShown(held);
   releaseBootstrap();await loading;await ready(held,'Synthetic USD');await expect(held.locator('#startup-notice')).toHaveCount(0);
@@ -1294,7 +1317,12 @@ test('Static startup notice: failed or held module, handled start failure, norma
     // Readable size: never smaller than the page's own body text (the browser default without the style sheet).
     assert.ok(layout.textShown,name+': without style sheets the text itself is shown');
     assert.ok(layout.fontSize>=layout.bodyFontSize,name+': text not smaller than the body text');
+    // No animation without style sheets: the hint is shown at once, after the status text.
+    await expect(page.locator('#startup-notice .startup-hint')).toBeVisible();
    }else{
+    assert.equal((await startupHintAt(page,0)).visible,false,name+': no hint at the start');
+    const hint=await startupHintAt(page,15000);
+    assert.ok(hint.visible&&hint.hintTop>=hint.barBottom,name+': the delayed hint appears below the bar');
     await expect(page.locator('main')).toBeHidden();await expect(page.locator('.sidebar')).toBeHidden();
     assert.ok(!layout.textShown,name+': no visible text during a normal start');
     assert.ok(layout.shown.length>=1&&layout.shown.every(rect=>rect.top>=0&&rect.bottom<=568&&Math.abs((rect.left+rect.right)/2-160)<1),name+': logo and bar on the first screen, centred');

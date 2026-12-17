@@ -63,16 +63,17 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']])test('Natural
    await expect(checkbox).toBeHidden();await expect(checkbox).toBeChecked();
    assert.ok(Math.abs((await bounds(controls.locator('.header-actions'))).top)<1,'Actual controls pin at the viewport top');
    assert.ok((await bounds(page.locator('#dashboard-group'))).top>=5,'The focused selector outline fits inside the viewport');
-   // Compact: one button row, the forecast status 8 px below it and the pinned padding above and below, nothing more.
+   // Compact: one button row and the pinned padding above and below, nothing more. The forecast badge stays with the
+   // checkbox in the ordinary controls; the outlined summary cards keep showing that planned movements are included.
    const parts=await controls.evaluate(e=>{
     const padding=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-bar-padding-block'));
-    const button=e.querySelector('.header-actions > button').getBoundingClientRect().height,note=document.querySelector('#forecast-note').getBoundingClientRect().height;
-    return {height:e.getBoundingClientRect().height,limit:button+8+note+2*padding+1};
+    const button=e.querySelector('.header-actions > button').getBoundingClientRect().height;
+    return {height:e.getBoundingClientRect().height,limit:button+2*padding+1};
    });
-   assert.ok(parts.height<=parts.limit,'Pinned dashboard stays compact, including its forecast status');
+   assert.ok(parts.height<=parts.limit,'Pinned dashboard stays compact, without the forecast badge');
+   await expect(page.locator('#forecast-note')).toBeHidden();await expect(page.locator('body')).toHaveClass(/forecast-active/);
    assert.ok(Math.abs((await bounds(page.locator('#metrics'))).top+await page.evaluate(()=>scrollY)-documentCard)<1,'Compaction preserves card flow position');
    assert.equal(await page.locator('#metrics').textContent(),metrics,'Scrolling never changes authoritative figures');
-   await expect(page.locator('#forecast-note')).toBeVisible();
   }
   await shot(v,'dashboard-sticky');
   // Extra pinned top spacing offsets the button-height reduction, so the whole action row need not shrink.
@@ -80,8 +81,9 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']])test('Natural
   assert.ok(compactButtonHeights.every((height,index)=>height<normalButtonHeights[index]),'Pinned buttons are measurably more compact');
   assert.match(await controls.evaluate(e=>getComputedStyle(e,'::after').backgroundImage),/linear-gradient/);
   await scroll(page,0);await expect(controls).not.toHaveAttribute('data-stuck');await expect(checkbox).toBeVisible();await expect(checkbox).toBeChecked();
+  await expect(page.locator('#forecast-note')).toBeVisible();
   await checkbox.focus();await scroll(page,600);await expect(controls).toHaveAttribute('data-stuck');
-  await expect(checkbox).toBeFocused();await expect(checkbox).toBeVisible();
+  await expect(checkbox).toBeFocused();await expect(checkbox).toBeVisible();await expect(page.locator('#forecast-note')).toBeVisible();
   await page.keyboard.press('Space');await expect(checkbox).not.toBeChecked();
   await page.keyboard.press('Tab');
   observations.push(await page.evaluate(()=>({stage:'forecast-focus-after-tab',focus:document.activeElement.id,scrollY,

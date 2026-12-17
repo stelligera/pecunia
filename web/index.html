@@ -23,8 +23,9 @@
   <!-- Startup screen: the logo and a loading bar for the time before the JavaScript start (app.js) shows a usable
        state. It needs no script, catalogue or font, so a start that stops early or keeps waiting never leaves an empty
        page. The bilingual text is for screen readers (and for a page without style sheets, where it is visible); it
-       does not declare an error: the start may still be running. layout.css hides the screen as soon as the start
-       shows a state; app.js removes it when the start ends. -->
+       does not declare an error: the start may still be running. The hint below it becomes visible only when the
+       start takes more than 15 seconds (layout.css; no script or timer). layout.css hides the screen as soon as the
+       start shows a state; app.js removes it when the start ends. -->
   <div id="startup-notice" class="startup-notice">
     <img class="brand-logo brand-logo-light" src="/assets/logo-light.svg" width="64" height="64" alt="">
     <img class="brand-logo brand-logo-dark" src="/assets/logo-dark.svg" width="64" height="64" alt="">
@@ -32,6 +33,10 @@
     <div class="sr-only">
       <p lang="it-IT"><strong>Avvio dell’applicazione…</strong> Se questa schermata persiste, prova a ricaricare la pagina.</p>
       <p lang="en-GB"><strong>Starting the application…</strong> If this screen persists, try reloading the page.</p>
+    </div>
+    <div class="startup-hint">
+      <p lang="it-IT">L’avvio sta richiedendo più tempo del previsto. Se l’attesa persiste, prova a ricaricare la pagina.</p>
+      <p lang="en-GB">Starting is taking longer than expected. If the wait continues, try reloading the page.</p>
     </div>
   </div>
 
@@ -249,7 +254,7 @@
               <thead>
                 <tr>
                   <th scope="col"><button type="button" class="table-sort" data-table-sort="date"><span data-i18n="plans.fields.planned_date">Data prevista</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
-                  <th scope="col"><button type="button" class="table-sort" data-table-sort="description"><span data-i18n="common.fields.transaction">Movimento</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
+                  <th scope="col"><button type="button" class="table-sort" data-table-sort="description"><span data-i18n="common.fields.description">Descrizione</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
                   <th scope="col"><button type="button" class="table-sort" data-table-sort="product"><span data-i18n="common.fields.product">Prodotto</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
                   <th scope="col" class="number"><button type="button" class="table-sort" data-table-sort="amount"><span data-i18n="common.fields.amount">Importo</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
                   <th scope="col"><button type="button" class="table-sort" data-table-sort="status"><span data-i18n="common.fields.status">Stato</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>

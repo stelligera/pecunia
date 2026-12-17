@@ -63,13 +63,17 @@ scale (`--dialog-space-5` to `--dialog-space-25`). The colours are in the light 
 Some sizes are deliberately not tokens: a value used by one component only stays in that component's rule, and two
 equal numbers with different purposes are kept apart so that changing one does not move the other. Shapes of their
 own keep their radius: icon buttons, menus, badges, notifications, tooltips, round buttons and the product and rule
-headings. The start screen sets its logo size (64 px, as in the About dialog), the space below the logo (24 px) and
-the bar width (twice the logo) as local properties of `.startup-notice` in `layout.css`.
+headings. The start screen sets its logo size (64 px, as in the About dialog), the space below the logo (24 px),
+the bar width (twice the logo) and the wait before its "taking longer than expected" hint (`--startup-hint-delay`,
+15 s) as local properties of `.startup-notice` in `layout.css`.
 
 On the Dashboard, `--section-gap` separates blocks and `--panel-gap` separates the cards or panels inside a block,
 whatever the direction. The vertical space between two blocks is declared by only one of them, so the token is the
-distance you see, also when a block is hidden or the controls are pinned. Notices (16 px above them) and the line
-above the summary cards keep their own spacing.
+distance you see, also when a block is hidden or the controls are pinned. The forecast warning below the controls
+and the notice about movements to classify are blocks too: `--section-gap` separates them from their neighbours
+(message boxes elsewhere keep 16 px). The space between the controls and the first block, and the line above the
+summary cards, keep their own spacing. The summary cards keep `--panel-gap` between them also when a long amount
+moves the last card to a second line.
 
 **Pinned bars.** `--sticky-bar-padding-block` sets the space above and below the pinned buttons; the pinned table
 header of Movements follows the bar's bottom edge, which the interface measures, so no other value needs changing.

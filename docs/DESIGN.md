@@ -91,7 +91,15 @@ navigation replaces the current history entry and remembers the canonical route 
   An automatic check found a new version shows one information notification per tab. See
   [UPDATES.md](UPDATES.md).
 - The sidebar footer shows the product name and version (`APP_VERSION`).
-- Planned movements live in the dashboard panel "Upcoming income and expenses"; their editors are dialogs.
+- Planned movements live in the dashboard panel "Upcoming income and expenses"; their editors are dialogs. Its
+  table names the description column "Description", as the Movements table does.
+- The three Dashboard summary cards share one row with equal widths. A formatted amount never breaks inside and a
+  card never becomes narrower than it, so a long amount moves the last card to a second line at full width instead
+  of being cut; when the main area is at most 640 px wide every card has its own line, and only there a figure too
+  long for the whole width may wrap. The amounts and their format are unchanged.
+- The "Include planned movements" row is always as tall as its forecast badge, so checking it moves nothing below;
+  in a narrow window the badge may wrap to a line of its own. The notices about the forecast and about movements to
+  classify are Dashboard blocks spaced like the others (`--section-gap`).
 - Transaction deletion previews reuse the import-batch deletion table and aligned native balance and total deltas.
   Selection, surviving counterparts, affected plans and the unticked deletion consent retain their existing meaning.
   The named, focusable table scrolls with native keyboard controls. Sections are 20 px apart, with 25 px before
@@ -115,7 +123,13 @@ navigation replaces the current history entry and remembers the canonical route 
   missing; the bar is hidden from them. It needs no script, catalogue or font and disappears when the interface
   shows a usable state, or when an already detected start failure shows its own message. There is no timer, minimum
   duration or automatic reload. Before the theme is known it uses the light palette; in forced colours the logo is
-  a silhouette in the system text colour.
+  a silhouette in the system text colour. When the start takes more than 15 seconds, a bilingual hint ("Starting is
+  taking longer than expected. If the wait continues, try reloading the page.") appears below the bar, without
+  motion and without moving the logo or the bar; a CSS animation delay reveals it, so normal starts never show it
+  and nothing in the start changes. It is in both languages because no language is known reliably before the
+  catalogues load. Screen readers can read it once shown, but it is not announced (no script, no live region); the
+  status text above already gives the same advice from the start. Without style sheets it is shown at once. It is a
+  usability aid, not a remedy for a start that does not complete.
 
 ## Visual system
 
@@ -275,8 +289,9 @@ One floating notification area shows feedback:
   room of a 1500 px window without zoom; a container query on `main`, so CSS zoom and a narrower main count) and
   the usable-height guard holds, Grid aligns the greeting with the summary/period/actions. The blocks below the
   controls stay in one block-flow container, so their spacing is the same pinned or not. IntersectionObserver detects when the controls actually
-  pin, using a stable flow reference. Only then they compact and hide the include-planned checkbox; its value,
-  listeners and forecast status remain intact. A focused checkbox stays visible until focus leaves it. Scrolling
+  pin, using a stable flow reference. Only then they compact and hide the include-planned checkbox and its forecast
+  badge; the checkbox value, listeners, the forecast and the outlined summary cards remain intact. A focused
+  checkbox stays visible, with its badge, until focus leaves it. Scrolling
   up restores its normal appearance and selected value. An inert layout reserve prevents card jumps during
   compaction. Opaque theme surfaces and a subtle bottom gradient separate pinned controls from content.
   Pinned dashboard and Movements controls have 10 px of top space, matching their action gap. The gradient uses existing green

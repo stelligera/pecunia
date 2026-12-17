@@ -353,30 +353,53 @@ main {
    shows a state. The unlocked application or an access or stopped page hides it at once, also while the start is
    still finishing (for example the automatic backup at opening); app.js then removes it, so a later lock never shows
    it again. Its text is never translated, so it stays while the catalogues hide the body (data-i18n-pending). The
-   logo has the About dialog's size; the bar is twice as wide. */
+   logo has the About dialog's size; the bar is twice as wide.
+   Two equal outer rows centre the logo and the bar; the delayed hint sits in the lower one, so its appearance moves
+   neither. A window too low for the hint scrolls the screen instead of cutting it. */
 .startup-notice {
   --startup-logo-size:64px;
   --startup-gap:24px;
+  --startup-hint-delay:15s;
   position:fixed;
   inset:0;
   display:grid;
-  place-content:center;
+  grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr);
   justify-items:center;
   gap:var(--startup-gap);
-  padding:18px
+  padding:18px;
+  overflow:auto
 }
 .startup-notice > .brand-logo {
+  grid-row:2;
   width:var(--startup-logo-size);
   height:var(--startup-logo-size)
 }
 .startup-notice > progress {
+  grid-row:3;
   inline-size:calc(2 * var(--startup-logo-size))
 }
+/* A usability aid for a start that keeps waiting, not a timeout: nothing in the start changes. The hint becomes
+   visible (and readable by screen readers) after --startup-hint-delay, without motion, and goes with the screen.
+   Without style sheets it is visible at once, below the bilingual status. */
+.startup-notice > .startup-hint {
+  grid-row:4;
+  align-self:start;
+  max-inline-size:36rem;
+  margin:0;
+  color:var(--muted);
+  font-size:var(--font-small);
+  text-align:center;
+  visibility:hidden;
+  animation:startup-hint-reveal 0s var(--startup-hint-delay) forwards
+}
+.startup-hint > p { margin:0; }
+.startup-hint > p + p { margin-block-start:6px; }
+@keyframes startup-hint-reveal { to { visibility:visible; } }
 /* Forced colours: the logo silhouette in the system text colour, as the sidebar does with its link colour. */
 @media (forced-colors: active) {
   .startup-notice > .brand-logo { display:none; }
   .startup-notice::before {
-    content:""; width:var(--startup-logo-size); height:var(--startup-logo-size);
+    content:""; grid-row:2; width:var(--startup-logo-size); height:var(--startup-logo-size);
     background-color:CanvasText;
     mask:url("/assets/logo-light.svg") center / contain no-repeat;
     forced-color-adjust:none
@@ -616,7 +639,10 @@ body:has(> .definitive-access) > .startup-notice {
   }
   /* Do not hide a checkbox underneath keyboard focus. Its normal state returns on upward scrolling. */
   .dashboard-sticky-controls[data-stuck] .forecast-controls > .check-label:not(:focus-within) { display:none; }
-  main[data-roomy-viewport] #dashboard-scope-note { margin-block-start:0; }
+  /* The forecast badge belongs to the checkbox: the pinned bar leaves both out, and shows the badge again with the
+     focused checkbox, so a change made there is still seen and announced. The checkbox state and the forecast are
+     unchanged; the outlined summary cards still show that planned movements are included. */
+  .dashboard-sticky-controls[data-stuck] .forecast-controls:not(:focus-within) > #forecast-note { display:none; }
 }
 }
 /* html is outside main, so no container query reaches it. layout.js sets the clearance to 0 whenever the Dashboard
