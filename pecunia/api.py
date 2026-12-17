@@ -129,7 +129,7 @@ STATIC_FILES = {
     **{"/" + name: (name, "text/javascript; charset=utf-8") for name in (
         "app.js", "api.js", "state.js", "profiles.js", "dashboard.js",
         "transactions.js", "plans.js", "tables.js", "settings.js", "imports.js", "exports.js",
-        "backups.js", "ui.js", "theme.js", "i18n.js", "about.js",
+        "backups.js", "ui.js", "layout.js", "theme.js", "i18n.js", "about.js",
     )},
     # The language registry and exactly one catalogue per registered code (pecunia.languages). The codes are
     # validated letters, so each name is a fixed file of web/locales/; no other locale file is ever served.

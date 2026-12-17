@@ -456,6 +456,9 @@ body:has(> .definitive-access) > .startup-notice {
   flex-wrap:wrap;
   margin-block-end:28px
 }
+/* Pinned Movements and Dashboard layouts. layout.js sets main[data-roomy-viewport] from the CSS-zoomed viewport
+   (ROOMY_MIN_VIEWPORT_WIDTH and ROOMY_MIN_VIEWPORT_HEIGHT there); these conditions repeat 1000 x 800 for the
+   viewport the browser reports, which also keeps the pinned layout out of print. Change both together. */
 @media (width >= 1000px) and (height >= 800px) {
   main[data-roomy-viewport] #view-transactions:not([hidden]) {
     display:grid;
@@ -502,19 +505,20 @@ body:has(> .definitive-access) > .startup-notice {
     margin-block-end:calc(28px - 7px)
   }
   /* The action column keeps its natural width, so the title cannot cover its hit targets. Only the pinned
-     backdrop spans the view; the anchor reserves the normal row height while the buttons compact. */
+     backdrop spans the view; the anchor reserves the normal row height while the buttons compact. The view fills
+     main's content box, and main is an inline-size container, so 100cqi is the view's width. */
   main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck]::before {
     content:"";
     position:absolute;
     inset:0 0 0 auto;
-    width:var(--transaction-sticky-width);
+    width:100cqi;
     z-index:-1;
     background:var(--paper);
     pointer-events:none
   }
   main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck]::after {
     left:auto;
-    width:var(--transaction-sticky-width)
+    width:100cqi
   }
   /* Even an unneeded overflow:auto ancestor captures document-relative sticky. Release both only on fit. */
   main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits],
@@ -540,6 +544,8 @@ body:has(> .definitive-access) > .startup-notice {
     scroll-padding-block-start:var(--transaction-focus-clearance,0px)
   }
 }
+/* The Dashboard also needs a 1500 px viewport. Only this media query checks it, so the width is not adjusted
+   for CSS zoom. */
 @media (width >= 1500px) and (height >= 800px) {
   main[data-roomy-viewport] #view-dashboard:not([hidden]) {
     display:grid;

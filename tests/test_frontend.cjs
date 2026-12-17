@@ -257,7 +257,7 @@ function checkAmountsInLocales(localization, ui, initializeUI, catalogs) {
   }
 }
 (async () => {
-  const modules =['app','api','state','profiles','dashboard','transactions','plans','tables','settings','imports','exports','backups','about','ui','theme','i18n'];
+  const modules =['app','api','state','profiles','dashboard','transactions','plans','tables','settings','imports','exports','backups','about','ui','layout','theme','i18n'];
   assert.deepEqual(fs.readdirSync('web').filter(name => name.endsWith('.js')).sort(), modules.map(name => name + '.js').sort());
   const graph = new Map();
   for (const name of modules) {

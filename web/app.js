@@ -3,6 +3,10 @@ import {localError,
 }
 from './ui.js';
 import {
+  bindViewportLayout
+}
+from './layout.js';
+import {
   I18n, initializeI18n, languageRegistry, t
 }
 from './i18n.js';
@@ -172,6 +176,7 @@ async function start() {
   initializeBackups({
     profilesChanged, loseSession, broadcastFile: broadcastFiles
   });
+  bindViewportLayout();
   bindUiEvents();
   bindSettingsEvents();
   bindDashboardEvents();

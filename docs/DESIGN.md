@@ -249,6 +249,11 @@ One floating notification area shows feedback:
   short layouts and high CSS zoom release pinning; controls occupying over 40% of usable height also release it.
   Padding and font transitions last 180 ms and respect reduced motion. No header or focus target is duplicated,
   no scroll listener or scroll synchronisation is used, and other screens retain their existing layouts.
+- `layout.js` decides the roomy state (`main[data-roomy-viewport]`) from the viewport after any CSS zoom, with the
+  thresholds above as named constants. The `@media` conditions of `css/layout.css` repeat 1000 x 800 for the viewport
+  the browser reports, which also keeps the pinned layout out of the browser's own print; change both sides together.
+  The Dashboard's 1500 px is checked by its media query only. The pinned Movements backdrop spans the view with
+  `100cqi` of `main`, an inline-size container.
 
 - Every control has a visible label. Invalid fields get `aria-invalid` and a described error.
 - Dates use native date inputs bounded to the engine's range (1900-01-01 to 2199-12-31; a plan confirmation ends
@@ -410,8 +415,8 @@ flowchart LR
 - Find the owning module in [ARCHITECTURE.md](ARCHITECTURE.md). Bind events once in the area's initialisation;
   reuse the transport, state and dialog helpers. Do not add global variables, a second financial model or
   observers that override another module.
-- Shared modules (`api.js`, `state.js`, `ui.js`, `theme.js`, `i18n.js`) never import area modules; composition
-  belongs in `app.js`. `tests/test_frontend.cjs` checks the import graph.
+- Shared modules (`api.js`, `state.js`, `ui.js`, `layout.js`, `theme.js`, `i18n.js`) never import area modules;
+  composition belongs in `app.js`. `tests/test_frontend.cjs` checks the import graph.
 - A new static file needs an explicit entry in `STATIC_FILES` in `pecunia/api.py` with its MIME type. Paths are
   never derived from URLs. A new style sheet also needs its `<link>` in `index.html`, at its place in the cascade
   order.

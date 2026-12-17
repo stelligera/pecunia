@@ -171,6 +171,8 @@ class HttpAccessTests(unittest.TestCase):
                      # the former single style sheet is gone; style sheets are served only by their exact names.
                      "/style.css", "/style.css/x", "/css", "/css/", "/css/style.css", "/css/missing.css",
                      "/css/layout.css/x", "/css/LAYOUT.css", "/css/%2e%2e/index.html", "/css/..%2fapi.js", "/web/css/layout.css",
+                     # modules are served only by their exact names at the root.
+                     "/layout.js/x", "/LAYOUT.js", "/Layout.js", "/web/layout.js", "/css/layout.js", "/layout.mjs",
                      "/.git/config", "/new/", "/tests/gui_runtime_worker.py",
                      # only the registry and the registered catalogues are served.
                      "/locales/es.json", "/locales/de.json", "/locales/IT.json", "/locales/it.JSON", "/locales/",
@@ -633,6 +635,12 @@ class HttpAccessTests(unittest.TestCase):
         linked = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
         self.assertEqual(sorted(linked), sorted(routes))
         self.assertEqual(len(linked), len(set(linked)))
+
+    def test_served_modules_are_exactly_the_modules_of_the_web_folder(self):
+        modules = {path.name for path in api._WEB.glob("*.js")}
+        routes = {path for path, (_, mime) in api.STATIC_FILES.items() if mime.startswith("text/javascript")}
+        self.assertEqual(routes, {"/" + name for name in modules})
+        self.assertTrue(all(api.STATIC_FILES[route][0] == route.removeprefix("/") for route in routes))
 
     def test_the_windows_icon_is_a_build_input_and_is_not_served(self):
         self.assertTrue((api._WEB / 'assets' / 'pecunia.ico').is_file())

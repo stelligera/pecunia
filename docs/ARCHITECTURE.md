@@ -90,6 +90,7 @@ of responsibility; [DESIGN.md](DESIGN.md) describes them in detail.
 | `dashboard.js`, `transactions.js`, `plans.js`, `settings.js`, `imports.js`, `exports.js`, `backups.js` | One functional area each |
 | `about.js` | About dialog, licence texts and the update dialog |
 | `ui.js` | Shared dialogs, controls, focus, exact amount parsing and formatting |
+| `layout.js` | Measurements the page layout needs from JavaScript: the roomy-viewport state and the sticky geometry of the Dashboard controls and Movements actions and header |
 | `tables.js` | Shared native sorting, column sizing and auto-fit controls; each functional area supplies domain keys and displayed values |
 | `theme.js`, `i18n.js` | Theme preference; language registry, catalogues and `Intl` conventions |
 
