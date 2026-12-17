@@ -1,5 +1,5 @@
 /* Layout: the application shell, sidebar, main area, page headers and the sticky Dashboard and Movements
-   regions, with their viewport breakpoints; startup notice and lock placement. */
+   regions, with their viewport breakpoints; start screen and lock placement. */
 /* The open profile's layout: one grid with the navigation column and the main area. --nav-width is the only
    definition of the navigation width. The document stays the only vertical scroller of the page, so no overflow
    is set here or on main: an overflow ancestor would capture the sticky Dashboard and Movements controls. */
@@ -349,15 +349,38 @@ main {
     max-width:100%
   }
 }
-/* Startup notice (index.html): shown only until the start shows a state. The unlocked application or an access or
-   stopped page hides it at once, also while the start is still finishing (for example the automatic backup at
-   opening); app.js then removes it, so a later lock never shows it again. It is bilingual and never translated, so
-   it stays visible while the catalogues hide the body until the language is known (data-i18n-pending). */
+/* Startup screen (index.html): the logo with a loading bar below, centred in the window, shown only until the start
+   shows a state. The unlocked application or an access or stopped page hides it at once, also while the start is
+   still finishing (for example the automatic backup at opening); app.js then removes it, so a later lock never shows
+   it again. Its text is never translated, so it stays while the catalogues hide the body (data-i18n-pending). The
+   logo has the About dialog's size; the bar is twice as wide. */
 .startup-notice {
-  max-width:480px;
-  margin:clamp(16px, 4vw, 48px) auto;
-  padding-inline:18px;
-  line-height:1.6
+  --startup-logo-size:64px;
+  --startup-gap:24px;
+  position:fixed;
+  inset:0;
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  gap:var(--startup-gap);
+  padding:18px
+}
+.startup-notice > .brand-logo {
+  width:var(--startup-logo-size);
+  height:var(--startup-logo-size)
+}
+.startup-notice > progress {
+  inline-size:calc(2 * var(--startup-logo-size))
+}
+/* Forced colours: the logo silhouette in the system text colour, as the sidebar does with its link colour. */
+@media (forced-colors: active) {
+  .startup-notice > .brand-logo { display:none; }
+  .startup-notice::before {
+    content:""; width:var(--startup-logo-size); height:var(--startup-logo-size);
+    background-color:CanvasText;
+    mask:url("/assets/logo-light.svg") center / contain no-repeat;
+    forced-color-adjust:none
+  }
 }
 html[data-i18n-pending] body > .startup-notice {
   visibility:visible

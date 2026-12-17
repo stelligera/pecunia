@@ -67,6 +67,16 @@
   --table-header-padding-block:12px;
   --table-cell-padding-block:16px;
   --table-cell-padding-inline:17px;
+  /* Semantic messages: the type icon of toasts and permanent boxes, and the space between icon and text. */
+  --message-icon-size:20px;
+  --message-icon-gap:12px;
+  /* Permanent message boxes (.notice): inner space and corner radius. */
+  --notice-padding-block:13px;
+  --notice-padding-inline:16px;
+  --notice-radius:7px;
+  /* Loading and progress bars (<progress>). 3px rounds a 6px bar fully; change both together to keep a pill. */
+  --loader-height:6px;
+  --loader-radius:3px;
   font-family:var(--font-sans);
   font-optical-sizing:auto;
   color:var(--ink);
@@ -238,6 +248,9 @@
   /* Hover is a neutral surface, selection a green tint: the two must stay distinguishable in both themes. */
   --picker-hover: var(--surface-secondary);
   --picker-selected: #eef3ea;
+  /* Loading bars: neutral track, Pecunia green indicator. Both follow the theme through their sources. */
+  --loader-track: var(--line);
+  --loader-fill: var(--green);
 
   --status-neutral-bg: var(--surface-track);
   --success-bg: #e8f0e9;

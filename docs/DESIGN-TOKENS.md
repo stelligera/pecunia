@@ -35,7 +35,7 @@ Three kinds of space appear in the names:
 | `--page-header-space-after` | Space between a screen's title row and its content | 28 px | - | every screen, the pinned Dashboard and Movements controls |
 | `--sticky-bar-padding-block` | Space above and below the buttons of a pinned bar | 15 px | - | the pinned Dashboard controls and Movements actions (the pinned table header follows below them) |
 | `--section-gap` | Space between the blocks of the Dashboard: summary, deductions, products, goals, annual summary, charts, planned and recent movements | 24 px | - | Dashboard |
-| `--panel-gap` | Space between the cards or panels inside one block, across and down: summary cards, product cards, goal panels, chart panels; and between Settings panels | 24 px | the summary cards use 10 px up to 800 px | Dashboard, Settings |
+| `--panel-gap` | Space between the cards or panels inside one block, across and down: summary cards, product cards, goal panels, chart panels; and between Settings panels | 24 px | - | Dashboard, Settings |
 | `--panel-padding` | Space inside a panel | 23 px | 20 px up to 1150 | all panels except those with their own padding: tables, the Movements filter panel, the import panel and, on very narrow windows, the Settings products and rules panels |
 | `--panel-radius` | Corner rounding of panels and Dashboard summary cards | 11 px | - | panels, summary cards, the pinned Movements table header |
 | `--panel-heading-gap` | Space between a panel's title and its content | 21 px | - | all panel titles |
@@ -44,6 +44,17 @@ Three kinds of space appear in the names:
 | `--table-header-padding-block` | Space above and below the text of a table heading | 12 px | - | data tables (the Movements, planned and other tables using the shared heading; tables with their own heading padding, such as the annual summary, import samples and exchange tables, keep it) |
 | `--table-cell-padding-block` | Space above and below the text of a table cell | 16 px | - | data tables |
 | `--table-cell-padding-inline` | Space left and right of the text in table headings and cells | 17 px | - | data tables |
+| `--message-icon-size` | Size of the type icon of a message | 20 px | - | notifications (toasts) and permanent message boxes |
+| `--message-icon-gap` | Space between a message's icon and its text | 12 px | - | notifications (toasts) and permanent message boxes |
+| `--notice-padding-block` | Space above and below the content of a message box | 13 px | 15 px inside dialogs | permanent message boxes (`.notice`); the icon follows it |
+| `--notice-padding-inline` | Space left and right of a message box's content (the icon sits in the left space) | 16 px | 15 px inside dialogs | permanent message boxes |
+| `--notice-radius` | Corner rounding of a message box | 7 px | - | permanent message boxes (notifications keep their own 8 px) |
+| `--loader-height` | Thickness of a loading or progress bar | 6 px | - | every `<progress>`: the start screen, the update check and the update download |
+| `--loader-radius` | Corner rounding of a loading bar | 3 px | - | every `<progress>`; half the height makes the ends fully round, so change it with `--loader-height` |
+
+The loading bar colours are palette roles: `--loader-track` (the neutral track, from `--line`) and `--loader-fill`
+(the indicator, from `--green`); both follow the theme. The message box colours are the existing `--info-*`,
+`--success-*`, `--warning-*` and `--error-*` roles, shared with the notifications.
 
 The same rule also holds earlier tokens: type sizes (`--font-*`), standard and compact buttons (`--button-*`; their
 corners use `--control-radius`), the Settings section spacing (`--settings-section-*`) and the dialog spacing
@@ -51,14 +62,14 @@ scale (`--dialog-space-5` to `--dialog-space-25`). The colours are in the light 
 
 Some sizes are deliberately not tokens: a value used by one component only stays in that component's rule, and two
 equal numbers with different purposes are kept apart so that changing one does not move the other. Shapes of their
-own keep their radius: icon buttons, menus, badges, notices, tooltips, round buttons and the product and rule
-headings.
+own keep their radius: icon buttons, menus, badges, notifications, tooltips, round buttons and the product and rule
+headings. The start screen sets its logo size (64 px, as in the About dialog), the space below the logo (24 px) and
+the bar width (twice the logo) as local properties of `.startup-notice` in `layout.css`.
 
 On the Dashboard, `--section-gap` separates blocks and `--panel-gap` separates the cards or panels inside a block,
 whatever the direction. The vertical space between two blocks is declared by only one of them, so the token is the
-distance you see, also when a block is hidden or the controls are pinned. Notices (16 px above them), the line above
-the summary cards and the compact summary cards (10 px up to 800 px, where three amounts share one narrow row)
-keep their own spacing.
+distance you see, also when a block is hidden or the controls are pinned. Notices (16 px above them) and the line
+above the summary cards keep their own spacing.
 
 **Pinned bars.** `--sticky-bar-padding-block` sets the space above and below the pinned buttons; the pinned table
 header of Movements follows the bar's bottom edge, which the interface measures, so no other value needs changing.

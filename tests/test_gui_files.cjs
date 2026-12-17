@@ -1604,7 +1604,9 @@ test('Import consent: mixed native IDs, single dynamic checkbox and independent 
   await expect(dialog.locator('[data-movement-id="'+twins[2].id+'"] [data-modified-movement]')).toHaveCount(0);
   await expect(dialog.locator('input[type=checkbox]')).toHaveCount(1);
   await expect(dialog.locator('.import-modified-warning')).toHaveAttribute('role','note');
-  await expect(dialog.locator('.import-modified-warning use')).toHaveAttribute('href','/assets/alert-line.svg');
+  // The warning icon is the shared warning box's own (generated, decorative), drawn once.
+  assert.match(await dialog.locator('.import-modified-warning').evaluate(node=>getComputedStyle(node,'::before').maskImage),/\/assets\/alert-line\.svg/);
+  await expect(dialog.locator('.import-modified-warning svg')).toHaveCount(0);
   await dialog.locator('.import-modified-warning').scrollIntoViewIfNeeded();
   await shot(page,'consent-edited-it-disabled');
   await dialog.locator('[name=consent]').check();

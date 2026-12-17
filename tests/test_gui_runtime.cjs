@@ -1203,14 +1203,18 @@ test('Two real simultaneous tabs open a sole plain profile once without invalida
  }finally{await context.close();await instance.stop();}
 });
 
-// Static startup notice (web/index.html). It covers the time before the JavaScript start shows a usable state,
-// so a start that stops early (a module that never loads) or is still waiting never leaves an empty page.
+// Static startup screen (web/index.html). It covers the time before the JavaScript start shows a usable state,
+// so a start that stops early (a module that never loads) or is still waiting never leaves an empty page. With the
+// style sheets it shows the logo and a loading bar, its bilingual text being for assistive technologies; without
+// them the text itself is shown.
 // Interceptions below only fail or hold requests; the runtime, admission and profile opening stay real.
 const STARTUP_IT='Avvio dell’applicazione… Se questa schermata persiste, prova a ricaricare la pagina.';
 const STARTUP_EN='Starting the application… If this screen persists, try reloading the page.';
 async function startupNoticeShown(page){
  const notice=page.locator('#startup-notice');
  await expect(notice).toBeVisible();
+ // A loading bar is part of the screen: hidden from assistive technologies, which read the text instead.
+ await expect(notice.locator('progress')).toHaveAttribute('aria-hidden','true');
  await expect(notice.locator('p[lang="it-IT"]')).toHaveText(STARTUP_IT);
  await expect(notice.locator('p[lang="en-GB"]')).toHaveText(STARTUP_EN);
  // A starting application is not an error and is not announced: no live region, no alert, no focus taken.
@@ -1273,20 +1277,28 @@ test('Static startup notice: failed or held module, handled start failure, norma
   assert.deepEqual(unauthorizedObserved.errors,[]);
 
   // 5. Without JavaScript, at a compact width (320 CSS px, the reflow width of 1280 px at 400% zoom): without the
-  //    style sheet the native HTML text is readable; with it, also in forced colours, the notice is the only content.
+  //    style sheet the native HTML text is readable; with it, also in forced colours, the logo and the loading bar
+  //    are the only content, centred, and the text stays available to assistive technologies only.
   //    These are structural and computed-colour checks, not a WCAG qualification.
   for(const [name,options,styles] of [['no-css',{},false],['light',{},true],['forced-dark',{forcedColors:'active',colorScheme:'dark'},true]]){
    const page=await (await newContext({javaScriptEnabled:false,viewport:{width:320,height:568},...options})).newPage(),pageObserved=watch(page);
    if(!styles)await page.route('**/*.css',route=>pageObserved.abortInjected(route));
    await page.goto(new URL('/',instance.url).href);await startupNoticeShown(page);
-   const layout=await page.locator('#startup-notice').evaluate(node=>{const box=node.getBoundingClientRect(),style=getComputedStyle(node.querySelector('p'));
-    return {top:box.top,right:box.right,overflow:node.scrollWidth>node.clientWidth,fontSize:parseFloat(style.fontSize),bodyFontSize:parseFloat(getComputedStyle(document.documentElement).fontSize),color:style.color,background:getComputedStyle(document.body).backgroundColor};});
-   assert.ok(layout.top<568&&layout.right<=320&&!layout.overflow,name+': the notice is on the first screen without horizontal scrolling');
-   // Readable size: never smaller than the page's own body text (the approved typography, or the browser default).
-   assert.ok(layout.fontSize>=layout.bodyFontSize,name+': text not smaller than the body text');
-   if(styles){
+   const layout=await page.locator('#startup-notice').evaluate(node=>{const box=node.getBoundingClientRect(),text=node.querySelector('p'),style=getComputedStyle(text),bar=node.querySelector('progress');
+    const shown=[...node.querySelectorAll('img,progress')].filter(element=>element.getClientRects().length&&getComputedStyle(element).display!=='none').map(element=>element.getBoundingClientRect());
+    return {top:box.top,right:box.right,overflow:node.scrollWidth>node.clientWidth,fontSize:parseFloat(style.fontSize),bodyFontSize:parseFloat(getComputedStyle(document.documentElement).fontSize),
+     textShown:text.getBoundingClientRect().width>1,shown:shown.map(rect=>({left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom})),
+     barColor:getComputedStyle(bar).color,background:getComputedStyle(document.body).backgroundColor};});
+   assert.ok(layout.top<568&&layout.right<=320&&!layout.overflow,name+': the screen is on the first screen without horizontal scrolling');
+   if(!styles){
+    // Readable size: never smaller than the page's own body text (the browser default without the style sheet).
+    assert.ok(layout.textShown,name+': without style sheets the text itself is shown');
+    assert.ok(layout.fontSize>=layout.bodyFontSize,name+': text not smaller than the body text');
+   }else{
     await expect(page.locator('main')).toBeHidden();await expect(page.locator('.sidebar')).toBeHidden();
-    if(name==='light')assert.ok(contrastRatio(layout.color,layout.background)>=4.5,name+': text contrast at least 4.5:1');
+    assert.ok(!layout.textShown,name+': no visible text during a normal start');
+    assert.ok(layout.shown.length>=1&&layout.shown.every(rect=>rect.top>=0&&rect.bottom<=568&&Math.abs((rect.left+rect.right)/2-160)<1),name+': logo and bar on the first screen, centred');
+    if(name==='light')assert.ok(contrastRatio(layout.barColor,layout.background)>=3,name+': loading indicator contrast at least 3:1');
    }
    assert.deepEqual(pageObserved.errors,[]);
   }

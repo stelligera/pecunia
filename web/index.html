@@ -20,13 +20,19 @@
 <script type="module" src="/app.js"></script></head>
 <body class="definitive-locked">
   <!-- Remix Icon 4.6.0 / Apache-2.0. Paths unchanged; standalone local SVG assets. See licenses/. -->
-  <!-- Startup notice: static text for the time before the JavaScript start (app.js) shows a usable state. It needs
-       no script, catalogue, font, image or style sheet, so a start that stops early or keeps waiting never leaves an
-       empty page. It does not declare an error: the start may still be running. layout.css hides it as soon as the
-       start shows a state; app.js removes it when the start ends. -->
+  <!-- Startup screen: the logo and a loading bar for the time before the JavaScript start (app.js) shows a usable
+       state. It needs no script, catalogue or font, so a start that stops early or keeps waiting never leaves an empty
+       page. The bilingual text is for screen readers (and for a page without style sheets, where it is visible); it
+       does not declare an error: the start may still be running. layout.css hides the screen as soon as the start
+       shows a state; app.js removes it when the start ends. -->
   <div id="startup-notice" class="startup-notice">
-    <p lang="it-IT"><strong>Avvio dell’applicazione…</strong> Se questa schermata persiste, prova a ricaricare la pagina.</p>
-    <p lang="en-GB"><strong>Starting the application…</strong> If this screen persists, try reloading the page.</p>
+    <img class="brand-logo brand-logo-light" src="/assets/logo-light.svg" width="64" height="64" alt="">
+    <img class="brand-logo brand-logo-dark" src="/assets/logo-dark.svg" width="64" height="64" alt="">
+    <progress aria-hidden="true"></progress>
+    <div class="sr-only">
+      <p lang="it-IT"><strong>Avvio dell’applicazione…</strong> Se questa schermata persiste, prova a ricaricare la pagina.</p>
+      <p lang="en-GB"><strong>Starting the application…</strong> If this screen persists, try reloading the page.</p>
+    </div>
   </div>
 
   <!-- The application shell is the only layout container of the open profile: a CSS grid with the navigation
@@ -670,7 +676,7 @@
         <div id="preview-destination" class="import-destination" role="status"></div>
         <div id="preview-summary" class="preview-summary"></div>
         <div id="preview-errors" class="notice danger" hidden=""></div>
-        <div class="notice" data-i18n="imports.preview.categories_note">Puoi modificare le categorie proposte. I movimenti già presenti o simili sono deselezionati. Controllali prima di includerli nell’importazione.</div>
+        <div class="notice info" data-i18n="imports.preview.categories_note">Puoi modificare le categorie proposte. I movimenti già presenti o simili sono deselezionati. Controllali prima di includerli nell’importazione.</div>
         <div class="table-toolbar">
           <label class="check-label">
             <input id="select-new" type="checkbox" checked="">
@@ -1353,7 +1359,7 @@
           </button>
         </div>
         <div id="model-preview-warning" class="notice warning" role="status" hidden=""></div>
-        <p class="notice" data-i18n="models.sample.real_file">Questo campione proviene dal file scelto. La prova del modello non salva movimenti.</p>
+        <p class="notice info" data-i18n="models.sample.real_file">Questo campione proviene dal file scelto. La prova del modello non salva movimenti.</p>
         <div class="table-scroll custom-sample">
           <table id="model-preview-sample-table">
             <caption data-i18n="imports.preview.title">Anteprima del file</caption>

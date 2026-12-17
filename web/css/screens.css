@@ -805,10 +805,6 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   }
 }
 @media (width <= 800px) {
-  /* Compact density: three summary amounts share one row down to 481 px, then one column. */
-  .metrics {
-    gap:10px
-  }
   .metric {
     padding:16px 12px
   }
@@ -2344,9 +2340,10 @@ body.forecast-active #view-dashboard .metrics {
 #import-category-confirmation summary .ui-icon { transform: rotate(-90deg); }
 #import-category-confirmation[open] summary .ui-icon { transform: none; }
 @media (width >= 1001px) {
-  /* Measured Inter desktop header plus seven ordinary two-line rows (509.89px).
+  /* Measured Inter desktop header plus seven ordinary two-line rows: 479.9 px plus the heading's own padding above
+     and below, so the box still ends at the seventh row when --table-header-padding-block changes.
      Variable-height content and other viewports retain native scrolling. */
-  #preview-panel .preview-scroll { max-height: 509.9px; }
+  #preview-panel .preview-scroll { max-height: calc(479.9px + 2 * var(--table-header-padding-block)); }
 }
 
 /* Import history shares the existing table palette and native local scrolling. */
@@ -2359,8 +2356,6 @@ body.forecast-active #view-dashboard .metrics {
 /* Import history and its informed consent; other tables/notices keep their styles. */
 .import-history-table :is(th,td):nth-child(3) { text-align:center; }
 .import-history-table tbody tr:last-child > td { border-bottom:0; }
-.import-modified-warning { display:flex; align-items:flex-start; gap:10px; }
-.import-modified-warning > .ui-icon { flex:none; margin-top:5px; }
 .import-modified-warning p { margin:5px 0 0; }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */

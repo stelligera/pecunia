@@ -156,8 +156,8 @@ async function openBatch(id,fromView){
       keptTable.querySelector('caption').classList.add('sr-only');
     }
     if(coherent&&requiresModifiedConsent){
+      // The shared warning box draws its own icon (components.css).
       const warning=text('div','','notice warning import-modified-warning'),copy=text('div');warning.setAttribute('role','note');
-      I18n.applyHTML(warning,remixIcon('alert-line'));
       copy.append(text('strong',I18n.present('imports.batches.modified_count',{count:preview.modified_movements.length})),text('p',I18n.present('imports.batches.modified_warning')));
       warning.append(copy);parent.append(warning);
     }
