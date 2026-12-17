@@ -46,10 +46,46 @@
   --settings-section-gap:18px;
   --settings-section-copy-gap:8px;
   --settings-section-separation:20px;
+  /* Page and panel spacing, in CSS px (see docs/DESIGN-TOKENS.md). The responsive values are set just below. */
+  --page-padding-block-start:26px;
+  --page-padding-inline:46px;
+  --page-padding-block-end:64px;
+  --page-header-space-before:35px;
+  --page-header-space-after:28px;
+  --section-gap:24px;
+  --panel-gap:22px;
+  --panel-padding:23px;
+  --panel-radius:11px;
+  --panel-heading-gap:21px;
+  /* Form fields and groups of action buttons. */
+  --control-radius:6px;
+  --action-gap:10px;
+  /* Data table cells. */
+  --table-header-padding-block:15px;
+  --table-cell-padding-block:16px;
+  --table-cell-padding-inline:17px;
   font-family:var(--font-sans);
   font-optical-sizing:auto;
   color:var(--ink);
   font-size:var(--font-body)
+}
+/* Responsive values of the spacing tokens. The breakpoints are those of css/layout.css and css/components.css. */
+@media (width >= 1500px) {
+  :root { --page-padding-inline:65px; }
+}
+@media (width <= 1150px) {
+  :root { --page-padding-inline:25px; --panel-padding:20px; }
+}
+@media (width <= 800px) {
+  :root {
+    --page-padding-block-start:20px;
+    --page-padding-inline:20px;
+    --page-padding-block-end:40px;
+    --page-header-space-before:25px
+  }
+}
+@media (width <= 480px) {
+  :root { --page-padding-block-start:16px; --page-padding-inline:16px; }
 }
 /* Theme palettes: exact approved light values; independently designed dark roles. Every colour token is set in
    the light palette; the dark palette overrides the roles it designs. */
@@ -423,7 +459,7 @@ p {
 input,select,textarea {
   border:1px solid var(--input-border);
   background:var(--input-bg);
-  border-radius:6px;
+  border-radius:var(--control-radius);
   padding:10px 11px;
   color:var(--ink);
   min-width:0

@@ -62,15 +62,15 @@ button:disabled {
 .panel {
   background:var(--surface);
   border:1px solid var(--line);
-  border-radius:11px;
-  padding:23px
+  border-radius:var(--panel-radius);
+  padding:var(--panel-padding)
 }
 .panel-heading {
   display:flex;
   align-items:flex-start;
   justify-content:space-between;
   gap:10px;
-  margin-bottom:21px
+  margin-bottom:var(--panel-heading-gap)
 }
 .panel-heading p {
   font-size:var(--font-small);
@@ -267,9 +267,6 @@ dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:
 @media (forced-colors: active) {
   .toast { background:Canvas; color:CanvasText; border-color:CanvasText; } }
 @media (width <= 1150px) {
-  .panel {
-    padding:20px
-  }
   .small-tag {
     display:none
   }
@@ -605,7 +602,7 @@ input[type="file"] {
   min-height:40px;
   padding:8px 10px;
   border:1px solid var(--control-border);
-  border-radius:6px;
+  border-radius:var(--control-radius);
   background:var(--input-bg);
   box-shadow:none;
   line-height:normal

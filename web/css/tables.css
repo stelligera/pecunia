@@ -30,13 +30,13 @@ th {
   color:var(--table-heading-text);
   background:var(--table-heading-bg);
   text-align:left;
-  padding:15px 17px;
+  padding:var(--table-header-padding-block) var(--table-cell-padding-inline);
   border-bottom:1px solid var(--table-heading-border);
   font-weight:600;
   white-space:nowrap
 }
 td {
-  padding:16px 17px;
+  padding:var(--table-cell-padding-block) var(--table-cell-padding-inline);
   border-bottom:1px solid var(--cell-separator);
   vertical-align:middle;
   color:var(--table-body-text)
@@ -431,7 +431,7 @@ td.desc {
 /* Amount headings put the indicator before the label, so the label ends exactly where the amounts end. */
 :is(#view-transactions,.planned-panel) table.table-managed-widths th.number > .table-sort { flex-direction:row-reverse; }
 /* Amount text and its heading share the same padding edge; dividers sit on the cell boundary. */
-#view-transactions table.table-managed-widths :is(th,td).number { padding-inline-end:17px; }
+#view-transactions table.table-managed-widths :is(th,td).number { padding-inline-end:var(--table-cell-padding-inline); }
 /* A wider, symmetric inset gives planned Amount and Status the requested extra space. */
 .planned-panel table.table-managed-widths :is(th.number,td.number,th:has(> [data-table-sort=status]),td:has(> .planned-status)) { padding-inline:29px; }
 /* Status is centred: the label reserves the indicator's width before it too, so the label itself is centred. */

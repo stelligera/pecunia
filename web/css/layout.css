@@ -128,13 +128,13 @@
   color:var(--green)
 }
 main {
-  padding:26px 46px 0;
+  padding:var(--page-padding-block-start) var(--page-padding-inline) 0;
   max-width:1800px;
   container-type: inline-size
 }
 /* Keep consistent spacing between panels, navigation and the bottom edge. */
 .view {
-  padding-bottom:64px
+  padding-bottom:var(--page-padding-block-end)
 }
 .topline {
   display:flex;
@@ -158,7 +158,7 @@ main {
   align-items:flex-end;
   justify-content:space-between;
   gap:20px;
-  margin:35px 0 28px
+  margin:var(--page-header-space-before) 0 var(--page-header-space-after)
 }
 .page-header p {
   color:var(--muted);
@@ -168,7 +168,7 @@ main {
 .header-actions {
   display:flex;
   align-items:center;
-  gap:10px;
+  gap:var(--action-gap);
   flex-shrink:0;
   padding-bottom:3px
 }
@@ -178,12 +178,6 @@ main {
   position:static; transform:none; width:100%; max-width:none;
   margin:0; box-shadow:none;
 }
-@media (width >= 1500px) {
-  main {
-    padding-left:65px;
-    padding-right:65px
-  }
-}
 @media (width <= 1150px) {
   .app-shell {
     --nav-width:205px
@@ -191,10 +185,6 @@ main {
   .sidebar {
     padding-left:15px;
     padding-right:15px
-  }
-  main {
-    padding-left:25px;
-    padding-right:25px
   }
   .page-header {
     align-items:flex-start
@@ -250,17 +240,14 @@ main {
   .nav-count {
     display:none
   }
+  /* Compact windows add end padding to main as well as the view's own end space (preserved as it was). */
   main {
-    padding:20px
-  }
-  .view {
-    padding-bottom:40px
+    padding-block-end:20px
   }
   .topline {
     padding-bottom:18px
   }
   .page-header {
-    margin-top:25px;
     gap:10px
   }
   .header-actions {
@@ -277,7 +264,7 @@ main {
 }
 @media (width <= 480px) {
   main {
-    padding:16px
+    padding-block-end:16px
   }
   .topline {
     flex-wrap:wrap;
@@ -448,13 +435,13 @@ body:has(> .definitive-access) > .startup-notice {
 .dashboard-sticky-controls > .header-actions {
   justify-content:flex-end;
   flex-wrap:wrap;
-  margin-block-end:28px
+  margin-block-end:var(--page-header-space-after)
 }
 .dashboard-sticky-reserve,.transaction-sticky-anchor { display:none; }
 #view-transactions > .transaction-sticky-actions {
   justify-content:flex-end;
   flex-wrap:wrap;
-  margin-block-end:28px
+  margin-block-end:var(--page-header-space-after)
 }
 /* Pinned Movements and Dashboard layouts. layout.js sets main[data-roomy-viewport] from the CSS-zoomed viewport
    (ROOMY_MIN_VIEWPORT_WIDTH and ROOMY_MIN_VIEWPORT_HEIGHT there); these conditions repeat 1000 x 800 for the
@@ -472,7 +459,7 @@ body:has(> .definitive-access) > .startup-notice {
   main[data-roomy-viewport] #view-transactions > .page-header { display:contents; }
   main[data-roomy-viewport] #view-transactions > .page-header > div:first-child {
     grid-area:1 / 1;
-    margin-block:35px 28px;
+    margin-block:var(--page-header-space-before) var(--page-header-space-after);
     align-self:start;
     position:relative;
     z-index:5
@@ -484,7 +471,7 @@ body:has(> .definitive-access) > .startup-notice {
     max-width:100%;
     position:sticky;
     top:0;
-    margin-block:calc(35px + var(--transaction-actions-leading,0px)) 28px;
+    margin-block:calc(var(--page-header-space-before) + var(--transaction-actions-leading,0px)) var(--page-header-space-after);
     /* The existing focus outline extends five pixels beyond a control. Keep it inside the pinned viewport. */
     padding-block-start:6px;
     z-index:4;
@@ -496,13 +483,13 @@ body:has(> .definitive-access) > .startup-notice {
     align-self:start;
     width:1px;
     height:1px;
-    margin-block:calc(35px + var(--transaction-actions-leading,0px) - 1px) calc(28px + var(--transaction-actions-natural-height,0px));
+    margin-block:calc(var(--page-header-space-before) + var(--transaction-actions-leading,0px) - 1px) calc(var(--page-header-space-after) + var(--transaction-actions-natural-height,0px));
     pointer-events:none
   }
   main[data-roomy-viewport] #view-transactions > .transaction-sticky-actions[data-stuck] {
     padding-block:10px;
     /* The extra seven pixels below the buttons replace trailing margin, preserving the existing flow slot. */
-    margin-block-end:calc(28px - 7px)
+    margin-block-end:calc(var(--page-header-space-after) - 7px)
   }
   /* The action column keeps its natural width, so the title cannot cover its hit targets. Only the pinned
      backdrop spans the view; the anchor reserves the normal row height while the buttons compact. The view fills
@@ -531,14 +518,14 @@ body:has(> .definitive-access) > .startup-notice {
     z-index:3
   }
   /* The panel cannot clip a document-sticky header. Round its visible cell backgrounds instead, using the
-     panel's existing 11 px radius; the optional selection column may be the first visible cell. */
+     panel's radius; the optional selection column may be the first visible cell. */
   /* Only the ordinary header has rounded corners; its own observed sticky state restores square corners. */
   main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] thead:not([data-stuck]) th:first-child,
   main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] thead:not([data-stuck]) th[hidden]:first-child + th {
-    border-top-left-radius:11px
+    border-top-left-radius:var(--panel-radius)
   }
   main[data-roomy-viewport] #view-transactions > .table-panel[data-table-fits] thead:not([data-stuck]) th:last-child {
-    border-top-right-radius:11px
+    border-top-right-radius:var(--panel-radius)
   }
   html:has(main[data-roomy-viewport] #view-transactions:not([hidden])) {
     scroll-padding-block-start:var(--transaction-focus-clearance,0px)
@@ -559,7 +546,7 @@ body:has(> .definitive-access) > .startup-notice {
   main[data-roomy-viewport] #view-dashboard > .page-header > div:first-child {
     grid-area:1 / 1;
     align-self:end;
-    margin-block:43px 28px;
+    margin-block:43px var(--page-header-space-after);
     position:relative;
     z-index:5
   }
@@ -585,7 +572,7 @@ body:has(> .definitive-access) > .startup-notice {
   main[data-roomy-viewport] .dashboard-sticky-controls > .header-actions {
     grid-area:1 / 2;
     align-self:end;
-    margin-block:0 28px;
+    margin-block:0 var(--page-header-space-after);
     padding-block-start:6px
   }
   main[data-roomy-viewport] .dashboard-sticky-controls > .forecast-controls {

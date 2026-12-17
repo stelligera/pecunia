@@ -22,6 +22,7 @@ documents link to it.
 | [UPDATES.md](UPDATES.md) | Developer, reviewer | Reference | About facts, update checks, release manifest, signing key, installer contract |
 | [BACKUP-AND-RECOVERY.md](BACKUP-AND-RECOVERY.md) | Developer, reviewer | Explanation | Backup format, automatic backups, restore, crash recovery |
 | [DESIGN.md](DESIGN.md) | Developer | Reference | Interface screens, visual system, components, localisation |
+| [DESIGN-TOKENS.md](DESIGN-TOKENS.md) | Maintainer, designer | How-to | Changing spacing and shapes through the design tokens |
 | [ACCESSIBILITY.md](ACCESSIBILITY.md) | Developer, reviewer | Reference | WCAG goal, verified scope, limits, rules |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Developer | How-to | Environment, commands, conventions |
 | [TESTING.md](TESTING.md) | Developer | How-to | Test layers, choosing tests, writing tests, status |
@@ -34,7 +35,7 @@ documents link to it.
 ```mermaid
 flowchart LR
   accTitle: How the documents relate
-  accDescr: The README leads users to the getting started tutorial, the user guide and the known limitations, and leads developers to the architecture overview. The architecture overview leads to the reference documents for the database, financial engine, API, security, updates, backup, design and accessibility. Development and testing guides support all technical work.
+  accDescr: The README leads users to the getting started tutorial, the user guide and the known limitations, and leads developers to the architecture overview. The architecture overview leads to the reference documents for the database, financial engine, API, security, updates, backup, design and accessibility; the design document leads to the design-token guide. Development and testing guides support all technical work.
   R["README.md"] --> GS["GETTING-STARTED"]
   R --> UG["USER-GUIDE"]
   R --> KL["KNOWN-LIMITATIONS"]
@@ -47,6 +48,7 @@ flowchart LR
   AR --> BR["BACKUP-AND-RECOVERY"]
   AR --> DE["DESIGN"]
   DE --> AC["ACCESSIBILITY"]
+  DE --> DT["DESIGN-TOKENS"]
   AR --> DV["DEVELOPMENT"]
   DV --> TE["TESTING"]
 ```

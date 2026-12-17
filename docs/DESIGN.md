@@ -158,8 +158,11 @@ Conventions the sheets follow:
 - **Conditions** use range syntax with inclusive bounds: `@media (width <= 800px)`, `(width >= 1500px)`,
   `(width > 1150px)` and, for the compact groups, `screen and (320px <= width <= 600px)`. Container queries use the
   same form, for example `@container products-panel (width <= 600px)`.
-- **Tokens.** One `:root` rule holds the scales shared by both themes (dialog spacing, type sizes, button and
-  settings-section geometry). Every colour token has its light value in the light palette, and
+- **Tokens.** One `:root` rule holds the scales shared by both themes (page and panel spacing, panel and control
+  corners, action gaps, table cell padding, dialog spacing, type sizes, button and settings-section geometry); the
+  responsive values of the spacing tokens follow it in one block, and [DESIGN-TOKENS.md](DESIGN-TOKENS.md) explains
+  how to change them. A value becomes a token only when several rules share its meaning; a value used by one
+  component stays in that component's rule. Every colour token has its light value in the light palette, and
   `:root[data-theme="dark"]` overrides the roles it designs. Literal colours remain only where they must not follow
   the theme: print output, and the avatar's default white initials and its dark camera overlay.
 - **Specificity.** A selector is as specific as the elements it must tell apart, not more; no attribute or ancestor

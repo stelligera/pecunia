@@ -457,12 +457,12 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   display:grid;
   grid-template-columns:repeat(3,1fr);
   gap:18px;
-  margin-bottom:24px
+  margin-bottom:var(--section-gap)
 }
 .metric {
   background:var(--surface);
   border:1px solid var(--line);
-  border-radius:11px;
+  border-radius:var(--panel-radius);
   padding:22px 23px;
   position:relative;
   overflow:hidden
@@ -501,8 +501,8 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 .dashboard-grid {
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:22px;
-  margin-bottom:22px;
+  gap:var(--panel-gap);
+  margin-bottom:var(--panel-gap);
   align-items:start
 }
 .category-row {
@@ -607,7 +607,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   font-weight:700
 }
 .recent-panel {
-  margin-top:22px
+  margin-top:var(--panel-gap)
 }
 .recent-row {
   display:flex;
@@ -789,8 +789,8 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   margin:12px 0 0
 }
 .annual-panel {
-  margin-top:22px;
-  margin-bottom:24px
+  margin-top:var(--panel-gap);
+  margin-bottom:var(--section-gap)
 }
 @media (width >= 1500px) {
   .dashboard-grid {
@@ -895,7 +895,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
   gap:16px;
-  margin-bottom:24px
+  margin-bottom:var(--section-gap)
 }
 .balance-card {
   padding:17px 21px;
@@ -1372,7 +1372,7 @@ body.forecast-active #view-dashboard .metrics {
   align-items:center;
   gap:20px;
   padding:17px 21px;
-  margin:-6px 0 24px;
+  margin:-6px 0 var(--section-gap);
   background:var(--deduction-surface);
   border:1px solid var(--deduction-border);
   border-radius:10px
@@ -1417,7 +1417,7 @@ body.forecast-active #view-dashboard .metrics {
   max-height:390px
 }
 .planned-panel {
-  margin-top:24px
+  margin-top:var(--section-gap)
 }
 .planned-description {
   display:block;
@@ -1553,7 +1553,7 @@ body.forecast-active #view-dashboard .metrics {
   display:flex;
   flex-wrap:wrap;
   align-items:center;
-  gap:10px;
+  gap:var(--action-gap);
   margin:14px 0
 }
 .bulk-toolbar button {
@@ -1663,7 +1663,7 @@ body.forecast-active #view-dashboard .metrics {
 
 .movement-secondary-actions {
   display:flex;
-  gap:10px;
+  gap:var(--action-gap);
   flex-wrap:wrap;
   margin-top:20px;
   padding-top:14px;
@@ -2619,7 +2619,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
   opacity:1
 }
 .settings-panel {
-  margin-top:22px
+  margin-top:var(--panel-gap)
 }
 /* Below 375px, give group titles their own row and put buttons on the next row to avoid splitting words.
    overflow-wrap:anywhere remains available for a word longer than the whole row. */
