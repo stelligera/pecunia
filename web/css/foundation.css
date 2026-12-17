@@ -50,6 +50,8 @@
   --page-padding-block-start:26px;
   --page-padding-inline:46px;
   --page-padding-block-end:64px;
+  /* Widest the page content can be (panels edge to edge, side padding not included); wider windows centre it. */
+  --content-max-width:1670px;
   --page-header-space-before:35px;
   --page-header-space-after:28px;
   --section-gap:24px;
@@ -80,12 +82,12 @@
   :root {
     --page-padding-block-start:20px;
     --page-padding-inline:20px;
-    --page-padding-block-end:40px;
+    --page-padding-block-end:60px;
     --page-header-space-before:25px
   }
 }
 @media (width <= 480px) {
-  :root { --page-padding-block-start:16px; --page-padding-inline:16px; }
+  :root { --page-padding-block-start:16px; --page-padding-inline:16px; --page-padding-block-end:56px; }
 }
 /* Theme palettes: exact approved light values; independently designed dark roles. Every colour token is set in
    the light palette; the dark palette overrides the roles it designs. */

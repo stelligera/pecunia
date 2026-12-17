@@ -72,9 +72,12 @@ function bindViewportLayout(){
       reserve.style.height='0px';
       reserve.style.height=controls.getBoundingClientRect().height/scale+'px';
     }
-    const leading=getComputedStyle(controls).position==='sticky'?controls.querySelector('.header-actions').offsetTop:0;
+    // CSS pins the controls only when main is wide enough (a container query). The clearance is the page's scroll
+    // padding, which that query cannot reach, so it is 0 whenever the controls are not pinned.
+    const pinned=getComputedStyle(controls).position==='sticky';
+    const leading=pinned?controls.querySelector('.header-actions').offsetTop:0;
     document.documentElement.style.setProperty('--dashboard-sticky-inset',-leading+'px');
-    document.documentElement.style.setProperty('--dashboard-sticky-clearance',controls.getBoundingClientRect().height/scale-leading+18+'px');
+    document.documentElement.style.setProperty('--dashboard-sticky-clearance',(pinned?controls.getBoundingClientRect().height/scale-leading+18:0)+'px');
   }
   // Observe dimensions, not scroll position. CSS zoom can reduce usable space without changing media queries.
   const update=()=>{

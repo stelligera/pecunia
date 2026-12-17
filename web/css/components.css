@@ -816,7 +816,7 @@ input[type="range"][name="avatar_zoom"] {
 }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   #annual-title { justify-content:flex-start; }
 }
 @media (forced-colors: active) {

@@ -129,149 +129,153 @@
           <span id="forecast-note" class="status-badge" data-status="info" aria-live="polite" hidden=""></span>
         </div>
       </div>
-      <div id="forecast-warning" class="notice warning" role="status" hidden=""></div>
-      <div id="dashboard-empty" class="empty-card" hidden="">
-        <div class="empty-symbol">
-          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-            <use href="/assets/upload-2-line.svg"></use>
-          </svg>
-        </div>
-        <h2 data-i18n="dashboard.intro.transactions_title">Partiamo dai tuoi movimenti</h2>
-        <p><span data-i18n="dashboard.intro.transactions_description">Carica un file Excel o CSV, controlla i dati e scegli quali movimenti importare.</span><br><span data-i18n="dashboard.intro.edit_after_import">Potrai modificare i movimenti anche dopo l’importazione.</span></p>
-        <button class="primary button-with-icon" data-go="import">
-          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-            <use href="/assets/upload-2-line.svg"></use>
-          </svg>
-          <span data-i18n="imports.title">Importa movimenti</span>
-        </button>
-      </div>
-      <p id="dashboard-scope-note" class="small-text muted"></p>
-      <div class="metrics" id="metrics"></div>
-      <div id="deduction-summary" class="deduction-summary" aria-live="polite"></div>
-      <div id="account-balances" class="account-balances" aria-live="polite"></div>
-      <div id="savings-panels"><article id="savings-panel" class="panel savings-panel" aria-live="polite"></article></div>
-      <article class="panel annual-panel">
-        <div class="panel-heading">
-          <div>
-            <h2 class="heading-with-icon">
-              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                <use href="/assets/calendar-2-line.svg"></use>
-              </svg>
-              <span id="annual-title" data-i18n="dashboard.annual.title">Mese per mese</span>
-            </h2>
-            <p id="annual-description" data-i18n="dashboard.metrics.description">Entrate, uscite nette e saldo periodico.</p>
-          </div>
-          <label class="annual-scope" for="annual-account">
-            <span data-i18n="common.actions.show">Visualizza</span>
-            <select id="annual-account"><option value="Conto corrente" data-i18n="products.types.checking">Conto corrente</option></select>
-          </label>
-        </div>
-        <div class="table-scroll" role="region" aria-labelledby="annual-title" tabindex="0">
-          <table id="annual-table" class="annual-table"></table>
-        </div>
-        <p class="small-text muted" data-i18n="dashboard.annual.legend">“-” indica un mese senza movimenti caricati. I valori del mese in corso sono provvisori. Ricariche e trasferimenti sono inclusi nelle entrate e nelle uscite dei rispettivi prodotti.</p>
-      </article>
-      <div class="dashboard-grid" id="dashboard-charts">
-        <article class="panel categories-panel" id="categories-panel">
-          <div class="panel-heading">
-            <div>
-              <h2 class="heading-with-icon">
-                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                  <use href="/assets/pie-chart-2-line.svg"></use>
-                </svg>
-                <span data-i18n="dashboard.categories.title">Come spendi</span>
-              </h2>
-              <p data-i18n="dashboard.categories.description">Le categorie che incidono di più sulle tue uscite.</p>
-            </div>
-            <span class="small-tag" data-i18n="dashboard.categories.eyebrow">PER CATEGORIA</span>
-          </div>
-          <div class="categories-viewport" id="categories-viewport"><div id="category-chart"></div></div>
-          <button class="button-with-icon secondary small category-toggle" id="toggle-categories" aria-expanded="false" aria-controls="categories-viewport" hidden="">
+      <!-- Everything below the header controls stays in normal block flow, also when the pinned Dashboard is a grid,
+           so the vertical margins between these blocks collapse as they do in a narrow window. -->
+      <div class="dashboard-content">
+        <div id="forecast-warning" class="notice warning" role="status" hidden=""></div>
+        <div id="dashboard-empty" class="empty-card" hidden="">
+          <div class="empty-symbol">
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-              <use href="/assets/arrow-right-s-line.svg"></use>
+              <use href="/assets/upload-2-line.svg"></use>
             </svg>
-            <span data-i18n="dashboard.categories.show_all">Mostra tutte le categorie</span>
+          </div>
+          <h2 data-i18n="dashboard.intro.transactions_title">Partiamo dai tuoi movimenti</h2>
+          <p><span data-i18n="dashboard.intro.transactions_description">Carica un file Excel o CSV, controlla i dati e scegli quali movimenti importare.</span><br><span data-i18n="dashboard.intro.edit_after_import">Potrai modificare i movimenti anche dopo l’importazione.</span></p>
+          <button class="primary button-with-icon" data-go="import">
+            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              <use href="/assets/upload-2-line.svg"></use>
+            </svg>
+            <span data-i18n="imports.title">Importa movimenti</span>
           </button>
-        </article>
-        <article class="panel trend-panel">
+        </div>
+        <p id="dashboard-scope-note" class="small-text muted"></p>
+        <div class="metrics" id="metrics"></div>
+        <div id="deduction-summary" class="deduction-summary" aria-live="polite"></div>
+        <div id="account-balances" class="account-balances" aria-live="polite"></div>
+        <div id="savings-panels"><article id="savings-panel" class="panel savings-panel" aria-live="polite"></article></div>
+        <article class="panel annual-panel">
           <div class="panel-heading">
             <div>
               <h2 class="heading-with-icon">
                 <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                  <use href="/assets/line-chart-line.svg"></use>
+                  <use href="/assets/calendar-2-line.svg"></use>
                 </svg>
-                <span data-i18n="dashboard.annual.your_year">Il tuo anno</span>
+                <span id="annual-title" data-i18n="dashboard.annual.title">Mese per mese</span>
               </h2>
-              <p id="trend-caption" data-i18n="dashboard.chart.description">Come cambiano entrate e uscite, mese dopo mese.</p>
+              <p id="annual-description" data-i18n="dashboard.metrics.description">Entrate, uscite nette e saldo periodico.</p>
             </div>
+            <label class="annual-scope" for="annual-account">
+              <span data-i18n="common.actions.show">Visualizza</span>
+              <select id="annual-account"><option value="Conto corrente" data-i18n="products.types.checking">Conto corrente</option></select>
+            </label>
           </div>
-          <div class="legend">
-            <span><i class="income-dot"></i> <span data-i18n="dashboard.metrics.income">Entrate</span></span>
-            <span><i class="expense-dot"></i> <span data-i18n="dashboard.metrics.expenses">Uscite</span></span>
-            <span>
-              <i class="deduction-dot"></i>
-              <span data-i18n="dashboard.deductions.title">Detrazioni fiscali</span>
-            </span>
+          <div class="table-scroll" role="region" aria-labelledby="annual-title" tabindex="0">
+            <table id="annual-table" class="annual-table"></table>
           </div>
-          <div id="month-chart" class="month-chart"></div>
+          <p class="small-text muted" data-i18n="dashboard.annual.legend">“-” indica un mese senza movimenti caricati. I valori del mese in corso sono provvisori. Ricariche e trasferimenti sono inclusi nelle entrate e nelle uscite dei rispettivi prodotti.</p>
         </article>
-      </div>
-      <article class="panel planned-panel">
-        <div class="panel-heading">
-          <div>
-            <h2 class="heading-with-icon">
+        <div class="dashboard-grid" id="dashboard-charts">
+          <article class="panel categories-panel" id="categories-panel">
+            <div class="panel-heading">
+              <div>
+                <h2 class="heading-with-icon">
+                  <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                    <use href="/assets/pie-chart-2-line.svg"></use>
+                  </svg>
+                  <span data-i18n="dashboard.categories.title">Come spendi</span>
+                </h2>
+                <p data-i18n="dashboard.categories.description">Le categorie che incidono di più sulle tue uscite.</p>
+              </div>
+              <span class="small-tag" data-i18n="dashboard.categories.eyebrow">PER CATEGORIA</span>
+            </div>
+            <div class="categories-viewport" id="categories-viewport"><div id="category-chart"></div></div>
+            <button class="button-with-icon secondary small category-toggle" id="toggle-categories" aria-expanded="false" aria-controls="categories-viewport" hidden="">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/arrow-right-s-line.svg"></use>
+              </svg>
+              <span data-i18n="dashboard.categories.show_all">Mostra tutte le categorie</span>
+            </button>
+          </article>
+          <article class="panel trend-panel">
+            <div class="panel-heading">
+              <div>
+                <h2 class="heading-with-icon">
+                  <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                    <use href="/assets/line-chart-line.svg"></use>
+                  </svg>
+                  <span data-i18n="dashboard.annual.your_year">Il tuo anno</span>
+                </h2>
+                <p id="trend-caption" data-i18n="dashboard.chart.description">Come cambiano entrate e uscite, mese dopo mese.</p>
+              </div>
+            </div>
+            <div class="legend">
+              <span><i class="income-dot"></i> <span data-i18n="dashboard.metrics.income">Entrate</span></span>
+              <span><i class="expense-dot"></i> <span data-i18n="dashboard.metrics.expenses">Uscite</span></span>
+              <span>
+                <i class="deduction-dot"></i>
+                <span data-i18n="dashboard.deductions.title">Detrazioni fiscali</span>
+              </span>
+            </div>
+            <div id="month-chart" class="month-chart"></div>
+          </article>
+        </div>
+        <article class="panel planned-panel">
+          <div class="panel-heading">
+            <div>
+              <h2 class="heading-with-icon">
+                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                  <use href="/assets/calendar-schedule-line.svg"></use>
+                </svg>
+                <span data-i18n="plans.upcoming">Le prossime entrate e spese</span>
+              </h2>
+              <p data-i18n="plans.description">I movimenti previsti per i tuoi prodotti.</p>
+            </div>
+            <button type="button" id="new-plan" class="secondary button-with-icon">
               <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
                 <use href="/assets/calendar-schedule-line.svg"></use>
               </svg>
-              <span data-i18n="plans.upcoming">Le prossime entrate e spese</span>
-            </h2>
-            <p data-i18n="plans.description">I movimenti previsti per i tuoi prodotti.</p>
+              <span data-i18n="plans.editor.new_title">Nuovo movimento previsto</span>
+            </button>
           </div>
-          <button type="button" id="new-plan" class="secondary button-with-icon">
-            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-              <use href="/assets/calendar-schedule-line.svg"></use>
-            </svg>
-            <span data-i18n="plans.editor.new_title">Nuovo movimento previsto</span>
-          </button>
-        </div>
-        <div class="table-toolbar"><span id="planned-summary" class="small-text muted"></span></div>
-        <div class="table-scroll planned-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col"><button type="button" class="table-sort" data-table-sort="date"><span data-i18n="plans.fields.planned_date">Data prevista</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
-                <th scope="col"><button type="button" class="table-sort" data-table-sort="description"><span data-i18n="common.fields.transaction">Movimento</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
-                <th scope="col"><button type="button" class="table-sort" data-table-sort="product"><span data-i18n="common.fields.product">Prodotto</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
-                <th scope="col" class="number"><button type="button" class="table-sort" data-table-sort="amount"><span data-i18n="common.fields.amount">Importo</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
-                <th scope="col"><button type="button" class="table-sort" data-table-sort="status"><span data-i18n="common.fields.status">Stato</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
-                <th data-i18n="common.fields.actions">Azioni</th>
-              </tr>
-            </thead>
-            <tbody id="planned-body"></tbody>
-          </table>
-        </div>
-      </article>
-      <div id="review-notice" class="notice warning" hidden=""></div>
-      <article class="panel recent-panel">
-        <div class="panel-heading">
-          <div>
-            <h2 class="heading-with-icon">
+          <div class="table-toolbar"><span id="planned-summary" class="small-text muted"></span></div>
+          <div class="table-scroll planned-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col"><button type="button" class="table-sort" data-table-sort="date"><span data-i18n="plans.fields.planned_date">Data prevista</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
+                  <th scope="col"><button type="button" class="table-sort" data-table-sort="description"><span data-i18n="common.fields.transaction">Movimento</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
+                  <th scope="col"><button type="button" class="table-sort" data-table-sort="product"><span data-i18n="common.fields.product">Prodotto</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
+                  <th scope="col" class="number"><button type="button" class="table-sort" data-table-sort="amount"><span data-i18n="common.fields.amount">Importo</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
+                  <th scope="col"><button type="button" class="table-sort" data-table-sort="status"><span data-i18n="common.fields.status">Stato</span><span class="table-sort-action sr-only" data-i18n="common.sort.ascending">Ordina in ordine crescente</span><span class="table-sort-indicator" aria-hidden="true"></span></button></th>
+                  <th data-i18n="common.fields.actions">Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="planned-body"></tbody>
+            </table>
+          </div>
+        </article>
+        <div id="review-notice" class="notice warning" hidden=""></div>
+        <article class="panel recent-panel">
+          <div class="panel-heading">
+            <div>
+              <h2 class="heading-with-icon">
+                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                  <use href="/assets/history-line.svg"></use>
+                </svg>
+                <span data-i18n="dashboard.recent.title">Gli ultimi movimenti</span>
+              </h2>
+              <p data-i18n="dashboard.recent.description">I movimenti più recenti del periodo selezionato.</p>
+            </div>
+            <button class="button-with-icon secondary" data-go="transactions">
               <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                <use href="/assets/history-line.svg"></use>
+                <use href="/assets/list-check-2.svg"></use>
               </svg>
-              <span data-i18n="dashboard.recent.title">Gli ultimi movimenti</span>
-            </h2>
-            <p data-i18n="dashboard.recent.description">I movimenti più recenti del periodo selezionato.</p>
+              <span data-i18n="dashboard.recent.view_all">Vedi tutti i movimenti</span>
+            </button>
           </div>
-          <button class="button-with-icon secondary" data-go="transactions">
-            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-              <use href="/assets/list-check-2.svg"></use>
-            </svg>
-            <span data-i18n="dashboard.recent.view_all">Vedi tutti i movimenti</span>
-          </button>
-        </div>
-        <div id="recent-list"></div>
-      </article>
+          <div id="recent-list"></div>
+        </article>
+      </div>
     </section>
     <section id="view-transactions" class="view" hidden="">
       <header class="page-header">

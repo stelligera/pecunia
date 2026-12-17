@@ -127,9 +127,12 @@ navigation replaces the current history entry and remembers the canonical route 
 
 Licences and checksums of fonts and icons are listed in [`licenses/README.md`](../licenses/README.md).
 
-Layout adapts with CSS media queries from wide desktop screens to narrow windows of 320 CSS pixels, and supports
-browser zoom up to 400 %. One CSS grid, the application shell, holds the sidebar column and the main area; the
-sidebar width is a single custom property (240 CSS px, 205 above 800 and up to 1150). The page itself scrolls
+Layout adapts with CSS media queries from wide desktop screens to narrow windows of 320 CSS pixels, the narrowest
+width that is qualified, and supports browser zoom up to 400 %. Below 320 CSS px no rule stops applying: the
+compact layout continues and adapts as far as the content allows, without a minimum page width. One CSS grid, the
+application shell, holds the sidebar column and the main area; the sidebar width is a single custom property
+(240 CSS px, 205 above 800 and up to 1150). The main area is centred in the space beside the sidebar; its content
+is at most `--content-max-width` wide, and it owns the page's side and end space (`--page-padding-*`). The page itself scrolls
 vertically; the sidebar stays in view and scrolls on its own only when a short window cannot show all of it. At
 800 CSS px and below the sidebar becomes the first row and scrolls away with the page. Locking hides the whole
 shell. Under `forced-colors: active` the system palette is used; under
@@ -156,8 +159,8 @@ affected states before and after.
 Conventions the sheets follow:
 
 - **Conditions** use range syntax with inclusive bounds: `@media (width <= 800px)`, `(width >= 1500px)`,
-  `(width > 1150px)` and, for the compact groups, `screen and (320px <= width <= 600px)`. Container queries use the
-  same form, for example `@container products-panel (width <= 600px)`.
+  `(width > 1150px)` and, for the compact groups, `screen and (width <= 600px)`. Container queries use the same
+  form, for example `@container products-panel (width <= 600px)`; `main` is the container named `page`.
 - **Tokens.** One `:root` rule holds the scales shared by both themes (page and panel spacing, panel and control
   corners, action gaps, table cell padding, dialog spacing, type sizes, button and settings-section geometry); the
   responsive values of the spacing tokens follow it in one block, and [DESIGN-TOKENS.md](DESIGN-TOKENS.md) explains
@@ -239,8 +242,10 @@ One floating notification area shows feedback:
   corners while the header itself is pinned. The existing observer mechanism detects this separate threshold
   through the stable action anchor and restores the radius on return. No scroll ancestor is clipped; collapsed
   borders, column widths, dividers and the ordinary flow slot stay unchanged.
-- Dashboard also keeps natural document scrolling. At 1500 CSS px and above with the usable-height guard, Grid
-  aligns the greeting with the summary/period/actions. IntersectionObserver detects when the controls actually
+- Dashboard also keeps natural document scrolling. When the main area's content is at least 1130 CSS px wide (the
+  room of a 1500 px window without zoom; a container query on `main`, so CSS zoom and a narrower main count) and
+  the usable-height guard holds, Grid aligns the greeting with the summary/period/actions. The blocks below the
+  controls stay in one block-flow container, so their spacing is the same pinned or not. IntersectionObserver detects when the controls actually
   pin, using a stable flow reference. Only then they compact and hide the include-planned checkbox; its value,
   listeners and forecast status remain intact. A focused checkbox stays visible until focus leaves it. Scrolling
   up restores its normal appearance and selected value. An inert layout reserve prevents card jumps during
@@ -255,8 +260,9 @@ One floating notification area shows feedback:
 - `layout.js` decides the roomy state (`main[data-roomy-viewport]`) from the viewport after any CSS zoom, with the
   thresholds above as named constants. The `@media` conditions of `css/layout.css` repeat 1000 x 800 for the viewport
   the browser reports, which also keeps the pinned layout out of the browser's own print; change both sides together.
-  The Dashboard's 1500 px is checked by its media query only. The pinned Movements backdrop spans the view with
-  `100cqi` of `main`, an inline-size container.
+  The Dashboard's width condition is the container query above; its document scroll padding is set on `html`,
+  which no container query reaches, so `layout.js` sets that clearance to 0 whenever the controls are not pinned.
+  The pinned Movements backdrop spans the view with `100cqi` of `main`.
 
 - Every control has a visible label. Invalid fields get `aria-invalid` and a described error.
 - Dates use native date inputs bounded to the engine's range (1900-01-01 to 2199-12-31; a plan confirmation ends

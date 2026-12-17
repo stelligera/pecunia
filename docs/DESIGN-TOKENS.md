@@ -29,7 +29,8 @@ Three kinds of space appear in the names:
 | --- | --- | --- | --- | --- |
 | `--page-padding-inline` | Left and right space of the main area | 46 px | 65 px from 1500 px wide; 25 px up to 1150; 20 px up to 800; 16 px up to 480 | every screen |
 | `--page-padding-block-start` | Space above the page title row | 26 px | 20 px up to 800; 16 px up to 480 | every screen |
-| `--page-padding-block-end` | Space below the last panel of a screen | 64 px | 40 px up to 800 | every screen |
+| `--page-padding-block-end` | Space below the last panel of a screen | 64 px | 60 px up to 800; 56 px up to 480 | every screen |
+| `--content-max-width` | Widest the content of a screen can be (from the left edge of the panels to their right edge); on wider windows the content is centred beside the navigation | 1670 px | - | every screen |
 | `--page-header-space-before` | Space above a screen's title and its buttons | 35 px | 25 px up to 800 | every screen, including the pinned Movements header |
 | `--page-header-space-after` | Space between a screen's title row and its content | 28 px | - | every screen, the pinned Dashboard and Movements controls |
 | `--section-gap` | Space between the large blocks of the Dashboard (summary cards, deductions, balances, annual table, planned movements) | 24 px | - | Dashboard |
@@ -73,3 +74,5 @@ lines in the responsive block of the same file.
 - **Pinned headers.** `--page-header-space-before` and `--page-header-space-after` also place the pinned controls
   of the Dashboard and Movements. After changing them, scroll those screens on a large window and check that the
   controls stay aligned with the title.
+- **Content width and the pinned Dashboard.** The Dashboard pins its controls beside the title only when the content
+  is at least 1130 px wide. A `--content-max-width` below 1130 px would keep it in normal flow on every window.

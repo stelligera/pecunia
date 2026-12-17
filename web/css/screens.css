@@ -439,7 +439,7 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 [data-crop-move="down"] .ui-icon { transform:rotate(90deg); }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   .definitive-profile-layout > .header-actions {
     display:flex;
     flex-direction:column;
@@ -1232,7 +1232,7 @@ body.forecast-active #view-dashboard .metrics {
 }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   /* Two rows keep all twelve labels and the common bar scale readable. */
   #month-chart {
     display:grid;
@@ -1762,7 +1762,7 @@ body.forecast-active #view-dashboard .metrics {
 .deletion-edited-marker { margin-inline-start:5px; font-size:var(--font-small); font-weight:600; color:var(--warning-text); }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   #view-transactions #page-label {
     grid-column:1 / -1;
     grid-row:1;
@@ -1770,10 +1770,8 @@ body.forecast-active #view-dashboard .metrics {
   }
   #edit-form .deduction-fields { grid-template-columns:minmax(0,1fr); }
   #edit-form .deduction-copy { grid-column:1; grid-row:auto; width:100%; text-align:center; justify-content:center; }
-}
-/* The planned editor keeps its stacked footer below 320px as well (for example at 400% zoom in a narrower window).
-   Without it the footer falls back to a wrapped row: Cancel at its own width beside a stretched Save. */
-@media screen and (width <= 600px) {
+  /* The planned editor stacks its footer; without it the footer falls back to a wrapped row: Cancel at its own
+     width beside a stretched Save. */
   #planned-form .dialog-footer {
     flex-direction:column;
     align-items:stretch;
@@ -2369,7 +2367,7 @@ body.forecast-active #view-dashboard .metrics {
 .import-modified-warning p { margin:5px 0 0; }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   #view-import .custom-template-save { grid-template-columns:minmax(0,1fr); }
 }
 
@@ -3552,7 +3550,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 .backup-default-folder code { overflow-wrap:anywhere; }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   #view-settings .product-card header { flex-wrap:wrap; }
   #view-settings :is(.product-card-actions,.product-card-buttons) {
     flex-direction:column;
@@ -3654,7 +3652,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   /* Shared action containers stack only their main actions, never inline icons. */
   #view-settings :is(.settings-section-actions,.badge-panel-actions,.model-header-actions,.model-exchange-actions),
   .filter-selection-actions,

@@ -501,7 +501,7 @@ td.desc {
 .number, .deletion-effect-amount { font-variant-numeric:tabular-nums; }
 /* Keep these compact groups readable at the qualified minimum viewport.
    DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (320px <= width <= 600px) {
+@media screen and (width <= 600px) {
   #view-transactions .pagination {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
