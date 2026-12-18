@@ -450,13 +450,12 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   gap:var(--panel-gap);
   margin-bottom:var(--section-gap)
 }
-/* Three equal cards in a row. An amount never breaks inside (the formatted figure has no break opportunity), and a
-   card never gets narrower than its content's minimum: overflow:hidden would otherwise make that minimum 0 and cut
-   the figure. When the three no longer fit, the last card moves to a second line, at full width; in a narrow main
-   area every card has its own line (container query below). */
+/* Equal cards keep a whole amount while it fits the row, then wrap as cards before the amount needs internal
+   breaks. fit-content caps that intrinsic minimum at the available row width; it must not widen the page. */
 .metric {
   flex:1 1 0;
-  min-inline-size:min-content;
+  min-inline-size:fit-content;
+  max-inline-size:100%;
   background:var(--surface);
   border:1px solid var(--line);
   border-radius:var(--panel-radius);
@@ -475,6 +474,9 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   align-items:center;
   justify-content:space-between
 }
+/* Captions follow a card's width rather than deciding its monetary minimum. Inline-size containment retains their
+   natural height and wrapping, while the amount determines whether the card needs a row of its own. */
+.metric-label,.metric-caption { contain:inline-size; }
 .metric-icon {
   display:grid;
   place-items:center;
@@ -490,9 +492,10 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   font-weight:550;
   margin:13px 0 9px;
   font-variant-numeric:tabular-nums;
-  /* One line: browsers may break after a leading minus sign (-€12,345,678.90), which would part sign and figure. */
-  white-space:nowrap
+  white-space:normal;
+  overflow-wrap:normal
 }
+.money-piece { white-space:nowrap; }
 .metric-caption {
   font-size:var(--font-small);
   color:var(--muted)
@@ -716,9 +719,20 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   font-size:19px
 }
 .savings-panel .panel-heading > div {
-  flex:1;
+  flex:1 1 16rem;
   min-width:0
 }
+.savings-panel .panel-heading { flex-wrap:wrap; }
+/* Language and parameter spans remain ordinary text, not separate flex items. Long valid product names must fit
+   the goal's actual content width, including when CSS zoom does not change the viewport media queries. */
+.savings-panel .eyebrow {
+  display:block;
+  text-wrap:pretty;
+  overflow-wrap:anywhere
+}
+.savings-panel .eyebrow .ui-icon { vertical-align:middle; margin-inline-end:8px; }
+.savings-panel :is(h2,.panel-heading p) { overflow-wrap:anywhere; }
+.savings-panel .budget-status { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
 .savings-panel .panel-heading p {
   font-size:var(--font-small);
   max-width:none;
@@ -846,25 +860,25 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
 }
 @media (width <= 480px) {
   .metric {
-    display:grid;
-    grid-template-columns:1fr auto;
+    display:flex;
+    flex-wrap:wrap;
     align-items:center;
+    column-gap:12px;
     padding:17px 20px
   }
+  .metric-label { flex:1 1 auto; }
   .metric-value {
-    grid-column:2;
-    grid-row:1/3;
+    flex:0 1 auto;
+    max-inline-size:100%;
     margin:0;
     font-size:26px
   }
   .metric-caption {
+    flex-basis:100%;
     margin-top:7px
   }
   .metric-label {
     font-size:var(--font-small)
-  }
-  .savings-panel .panel-heading {
-    flex-direction:column
   }
   .budget-figures strong {
     font-size:21px
@@ -880,12 +894,15 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   min-width:0
 }
 .account-balances {
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  display:flex;
+  flex-wrap:wrap;
   gap:var(--panel-gap);
   margin-bottom:var(--section-gap)
 }
 .balance-card {
+  flex:1 1 210px;
+  min-inline-size:fit-content;
+  max-inline-size:100%;
   padding:17px 21px;
   background:var(--surface);
   border:1px solid var(--line);
@@ -900,8 +917,13 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   font-size:25px;
   font-weight:550;
   font-variant-numeric:tabular-nums;
-  margin:11px 0
+  margin:11px 0;
+  white-space:normal;
+  overflow-wrap:normal
 }
+/* Product names and metadata already wrap inside their cards. Only the complete amount should enlarge the card
+   before it falls back to safe group boundaries at full row width. */
+.balance-card-heading,.balance-card > p { contain:inline-size; }
 .balance-card p {
   font-size:var(--font-small);
   margin:3px 0;
@@ -1218,8 +1240,7 @@ body.forecast-active #view-dashboard .metrics {
   .dashboard-grid  {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* One summary card per line. A figure too long even for the whole width may wrap here, as a last resort
-     (overflow-wrap in layout.css). */
+  /* One summary card per line. Oversized figures use the same safe group boundaries as wider cards. */
   .metrics > .metric  {
     flex-basis: 100%;
   }
@@ -1249,12 +1270,6 @@ body.forecast-active #view-dashboard .metrics {
     row-gap:16px;
   }
   .dashboard-grid > .trend-panel { height:auto; }
-  #savings-panel .eyebrow {
-    /* Inline language/parameter spans must wrap as text, not separate flex items. */
-    display:block;
-    text-wrap:pretty;
-  }
-  #savings-panel .eyebrow .ui-icon { vertical-align:middle; margin-inline-end:8px; }
   .annual-panel > .panel-heading > div { width:100%; text-align:left; }
   /* The enriched native select uses a sizing reference in grid column 2.
      Stack that real grid too; flex-direction alone cannot move its label. */
@@ -1316,8 +1331,7 @@ body.forecast-active #view-dashboard .metrics {
   padding:18px;
   border:1px solid var(--line);
   border-radius:10px;
-  flex-wrap:wrap;
-  --filter-control-height:40px
+  flex-wrap:wrap
 }
 .filter-panel label,.filter-panel .date-field {
   flex:1;
@@ -1400,7 +1414,9 @@ body.forecast-active #view-dashboard .metrics {
 }
 .deduction-summary-value {
   font-size:22px;
-  white-space:nowrap;
+  min-inline-size:0;
+  max-inline-size:100%;
+  white-space:normal;
   font-variant-numeric:tabular-nums
 }
 .deduction-fields {
@@ -1760,11 +1776,10 @@ body.forecast-active #view-dashboard .metrics {
   padding:var(--dialog-space-20) 0;
   background:var(--dialog-bg)
 }
-/* Filter fields share the existing 40px action-control height. */
+/* Filter fields share the ordinary control minimum; larger native text must still grow their height. */
 .filter-panel input:not([type="checkbox"]):not([type="radio"]),.filter-panel select {
   box-sizing:border-box;
-  height:var(--filter-control-height);
-  min-height:var(--filter-control-height)
+  min-height:var(--control-min-height)
 }
 .match-results>.match-option:last-child {
   margin-bottom:0
@@ -2123,24 +2138,33 @@ body.forecast-active #view-dashboard .metrics {
 :is(.import-options,.custom-source-options,.custom-template-save,.custom-field-grid) {
   gap:16px
 }
-.custom-source-options,.custom-template-save {
+.custom-template-save {
   display:flex;
   align-items:flex-end;
   flex-wrap:wrap;
   margin:20px 0
 }
-/* The fields of a row line up at the top: captions on one line and controls on the next, and a reason shown under
-   one control only lengthens that field, pushing the next row down, never lifting the other captions. The
-   "Read columns again" button keeps to the bottom of the row, beside the controls when no reason is shown. */
+/* Share caption, control and reason tracks, so long captions and errors never move the read action away from
+   its controls. Each item spans all three tracks; automatic placement keeps DOM order when the group wraps. */
 .custom-source-options {
-  align-items:flex-start
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+  align-items:start;
+  margin:20px 0
 }
-.custom-source-options > button {
-  align-self:flex-end
+.custom-source-options > :is(label,.source-read-action) {
+  display:grid;
+  grid-template-rows:subgrid;
+  grid-row:span 3;
+  row-gap:0;
+  min-width:0
 }
-.custom-source-options label {
-  flex:1;
-  min-width:160px
+.source-read-action > button {
+  grid-row:2;
+  align-self:end;
+  justify-self:start;
+  max-width:100%;
+  white-space:normal
 }
 /* The note that explains the shared asterisk of income and expense, right under those fields. */
 .required-hint {

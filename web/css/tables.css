@@ -422,10 +422,11 @@ td.desc {
 /* The sample box shows the heading and at most seven whole rows, then scrolls. Every row is one line of text (the
    cell text never wraps), so the height is exact: eight lines of 1lh (the box has the cells' font size and line
    height), the heading and cell paddings, one 1 px divider under each of the eight rows and the box's own two border
-   pixels. It follows the padding tokens and text enlargement; with fewer rows the box is as tall as its content. */
+   pixels. It follows the padding tokens and text enlargement; with fewer rows the box is as tall as its content.
+   The shared table resize cycle adds only the measured horizontal scrollbar chrome, never a platform constant. */
 .custom-sample:has(> :is(#custom-sample-table, #model-preview-sample-table))  {
   font-size: var(--font-small);
-  max-block-size: calc(2 * var(--table-header-padding-block) + 14 * var(--table-cell-padding-block) + 8lh + 8px + 2px);
+  max-block-size: calc(2 * var(--table-header-padding-block) + 14 * var(--table-cell-padding-block) + 8lh + 8px + 2px + var(--sample-scrollbar-height,0px));
   border-radius: var(--panel-radius);
 }
 /* The sample's title sits above its scrolling box, so it never takes the place of a row, and goes with the box. */

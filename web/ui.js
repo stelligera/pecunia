@@ -73,17 +73,19 @@ function passwordControl(control,{allowReveal=true}={}){
   wrapper.append(toggle);render();return wrapper;
 }
 function field(key,control,values,{allowReveal=true}={}){
+  const caption=translated('span',key,'',values);
+  caption.setAttribute('data-field-caption','');
   if(control.type==='password'){
     if(!control.id)control.id='password-'+crypto.randomUUID();
     const group=text('div','','password-group'),label=text('label');label.htmlFor=control.id;
-    label.append(translated('span',key,'',values));group.append(label,passwordControl(control,{allowReveal}));
+    label.append(caption);group.append(label,passwordControl(control,{allowReveal}));
     return group;
   }
   const e=text('label');
   if(control.type==='checkbox'){
     e.className='check-label definitive-choice';
-    e.append(control,translated('span',key,'',values));
-  }else e.append(translated('span',key,'',values),control);
+    e.append(control,caption);
+  }else e.append(caption,control);
   return e;
 }
 function input(type,name,required=true){
@@ -579,7 +581,8 @@ function check(key,name){
     type:'checkbox',name
   });
   const label=text('label','','check-label definitive-choice');
-  label.append(input,text('span',I18n.present(key)));
+  const caption=text('span',I18n.present(key));caption.setAttribute('data-field-caption','');
+  label.append(input,caption);
   return {
     input,label
   };
@@ -673,6 +676,17 @@ function formatMinor(value){
 function money(value){
   safeMinor(value);
   return formatMinor(value);
+}
+// Presentation only: keep the one authoritative formatted string, adding optional breaks after its existing
+// group separators or currency spacing. Each digit group, decimal tail and sign prefix stays intact. No digits,
+// spaces or currency characters are inserted or removed: DOM text and selection retain the exact original string.
+// Native clipboard whitespace normalisation remains the browser's responsibility, as for an unsegmented amount.
+function moneyMarkup(value){
+  const groups=money(value).split(moneySymbols.group);
+  return groups.flatMap((group,index)=>{
+    const text=group+(index<groups.length-1?moneySymbols.group:'');
+    return text.split(/(?<=\s)/u).filter(Boolean);
+  }).map(piece=>'<span class="money-piece">'+esc(piece)+'</span>').join('<wbr>');
 }
 function remixIcon(name){
   return `<svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="/assets/${esc(name)}.svg"></use></svg>`;
@@ -963,13 +977,20 @@ function fieldValidationMessage(field){
 }
 // Shows the localised reason beside a field that failed native validation, without moving focus: the invalid
 // event handler adds focus for a refused submission; a filter calls this when focus leaves it.
+// A nested label includes its error in the native name. Use its explicit caption while the reason is present;
+// existing author-supplied names and labels outside the error container need no change.
 function showFieldValidation(field){
   let error=fieldValidation.get(field);
   if(!error){
     const message=document.createElement("span");message.className="field-validation";message.id="field-validation-"+(++fieldValidationSequence);message.setAttribute("role","alert");
     error={
-      message,description:field.getAttribute("aria-describedby"),invalid:field.getAttribute("aria-invalid")
+      message,description:field.getAttribute("aria-describedby"),invalid:field.getAttribute("aria-invalid"),captionReference:null
     };fieldValidation.set(field,error);
+    const caption=field.closest('label')?.querySelector(':scope > [data-field-caption]');
+    if(caption&&!field.hasAttribute('aria-labelledby')&&!field.hasAttribute('aria-label')){
+      caption.id||=message.id+'-caption';
+      error.captionReference=caption.id;field.setAttribute('aria-labelledby',caption.id);
+    }
     (field.closest("label,.date-field")||field.parentElement).append(message);
     field.setAttribute("aria-describedby",[error.description,message.id].filter(Boolean).join(" "));field.setAttribute("aria-invalid","true");
   }
@@ -979,6 +1000,8 @@ function clearFieldValidation(field){
   const error=fieldValidation.get(field);
   if(!error)return;
   error.message.remove();
+  // Only release the name installed here; another owner may have supplied a new name since validation.
+  if(error.captionReference&&field.getAttribute('aria-labelledby')===error.captionReference)field.removeAttribute('aria-labelledby');
   for(const [name,value] of [["aria-describedby",error.description],["aria-invalid",error.invalid]]){
     if(value===null)field.removeAttribute(name);
     else field.setAttribute(name,value);
@@ -1400,5 +1423,5 @@ export {
   closeDialogsImmediately,
   clearFieldValidation,
   showFieldValidation,
-  summaryTable, passwordControl, concealPassword, updateStickyFooter, clearToast, displayText, notifyError, nativeTrim, nativeLength, validateEditorText, $, accountingModal, action, actionMarkup, alertAt, ask, badgeSortKey, bindUiEvents, check, clearError, clearSharedView, confirmContextLoss, confirmDeletion, consentForm, currencyLabel, currentView, download, effectRows, errorMessage, esc, field, fileDialog, fileError, localError, fillProductSelect, fillSelect, fmtDate, footer, form, formatAmountInput, formatMinor, groupOptions, guarded, handleDialogCancel, hasFiscalDeduction, heading, initializeUI, input, list, modal, monetary, money, monthNames, movementLabel, openNativeDate, operation, options, parseAmount, pending, positiveAmount, productFor, productGroupLabel, productIcon, productSupports, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setMonetaryContext, setView, showProductSettings, updatePageTitle, showNotice, showError, showProblem, text, toast, typeDefinition
+  summaryTable, passwordControl, concealPassword, updateStickyFooter, clearToast, displayText, notifyError, nativeTrim, nativeLength, validateEditorText, $, accountingModal, action, actionMarkup, alertAt, ask, badgeSortKey, bindUiEvents, check, clearError, clearSharedView, confirmContextLoss, confirmDeletion, consentForm, currencyLabel, currentView, download, effectRows, errorMessage, esc, field, fileDialog, fileError, localError, fillProductSelect, fillSelect, fmtDate, footer, form, formatAmountInput, formatMinor, groupOptions, guarded, handleDialogCancel, hasFiscalDeduction, heading, initializeUI, input, list, modal, monetary, money, moneyMarkup, monthNames, movementLabel, openNativeDate, operation, options, parseAmount, pending, positiveAmount, productFor, productGroupLabel, productIcon, productSupports, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setMonetaryContext, setView, showProductSettings, updatePageTitle, showNotice, showError, showProblem, text, toast, typeDefinition
 };

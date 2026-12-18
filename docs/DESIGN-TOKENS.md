@@ -10,7 +10,10 @@ values. The reference rules for the visual system are in [DESIGN.md](DESIGN.md#v
 A token is a named value written once, such as `--panel-gap:24px;`. Rules elsewhere use it by name, for example
 `margin-top:var(--panel-gap)`, so changing the one line changes every place that means "the space between two
 panels", and nothing else. All sizes are CSS pixels (`px`). A CSS pixel is not a screen pixel: on a high-density
-screen or at 200 % zoom one CSS pixel covers several screen pixels, so the proportions stay the same.
+screen or at 200 % zoom one CSS pixel covers several screen pixels. Browser zoom changes the reported CSS viewport;
+CSS `zoom` changes an element's layout scale and does not make viewport media queries equivalent to a narrower
+window. Resizing the viewport and enlarging text alone are separate checks. Changing device pixel ratio is not a
+substitute for real browser zoom.
 
 Three kinds of space appear in the names:
 
@@ -40,7 +43,7 @@ Three kinds of space appear in the names:
 | `--panel-radius` | Corner rounding of panels and Dashboard summary cards | 11 px | - | panels, summary cards, the pinned Movements table header |
 | `--panel-heading-gap` | Space between a panel's title and its content | 21 px | - | all panel titles |
 | `--control-radius` | Corner rounding of text fields, lists, the file picker and ordinary buttons | 6 px | - | all form fields, the password and product picker fields, standard buttons (`.primary`, `.secondary`); the date picker button follows it inside the field border |
-| `--control-min-height` | Smallest height of an ordinary control, so a field and the button beside it line up | 40 px | - | labelled single-line fields and lists, the date fields, standard buttons (`.primary`, `.secondary`); compact buttons (`.small`) keep `--button-compact-min-height`; a minimum, so larger text still grows the control |
+| `--control-min-height` | Smallest height of an ordinary control, so a field and the button beside it line up | 40 px | - | labelled single-line fields and lists, ordinary filters, date fields, standard buttons (`.primary`, `.secondary`) and the deduction copy action; compact buttons (`.small`) keep `--button-compact-min-height`; a minimum, so larger text still grows the control |
 | `--action-gap` | Space between the buttons and lists of an action bar | 10 px | screen headers use 7 px up to 800 px, and the Movements header 8 px up to 600 px | screen headers, Movements selection and secondary actions, Settings section and panel actions, import mapping actions and review footer, table toolbars |
 | `--table-header-padding-block` | Space above and below the text of a table heading | 12 px | - | data tables (the Movements, planned and other tables using the shared heading, the file samples of the import screen and model editor, and the effect tables of the deletion and transfer-unlinking dialogs; tables with their own heading padding, such as the annual summary, the model test sample and exchange tables, keep it) |
 | `--table-cell-padding-block` | Space above and below the text of a table cell | 16 px | - | data tables, including the import file samples |
@@ -91,7 +94,10 @@ it is the import form's own spacing and the model editor dialog uses the dialog 
 cards follow `--panel-gap`, the action rows `--action-gap`, the row problem box the message box tokens, and the
 review table heading `--table-header-padding-block`. The file sample uses the three table padding tokens and
 `--panel-radius`; its box height is derived from them (heading, seven rows of one line each, `1lh` per line), so
-changing a table padding token changes the sample's height and it still ends at a whole row.
+changing a table padding token changes the sample's height and it still ends at a whole row. The two source
+samples add the measured horizontal scrollbar block space through the local `--sample-scrollbar-height` property.
+This is a runtime measurement, not an appearance token: overlay chrome contributes zero, classic chrome contributes
+its actual size in unscaled CSS units. It is not applied to review or deletion tables with variable-height rows.
 
 ## Trying a change, then keeping it
 

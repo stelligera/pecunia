@@ -249,7 +249,7 @@
   --destructive-hover: #f8e9e4;
   /* Hover is a neutral surface, selection a green tint: the two must stay distinguishable in both themes. */
   --picker-hover: var(--surface-secondary);
-  --picker-selected: #eef3ea;
+  --picker-selected: var(--green-light);
   /* Loading bars: neutral track, Pecunia green indicator. Both follow the theme through their sources. */
   --loader-track: var(--line);
   --loader-fill: var(--green);

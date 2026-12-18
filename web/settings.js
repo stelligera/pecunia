@@ -1145,8 +1145,8 @@ function openOpeningEditor(id){
     <p class="notice info opening-note" role="status">${I18n.html(value.enabled?'products.opening.present_note':'products.opening.absent_note')}</p>
     <label class="check-label"><input class="opening-enabled" type="checkbox" ${value.enabled?'checked':''}><span>${I18n.html('products.opening.enable')}</span></label>
     <div class="opening-fields" ${value.enabled?'':'hidden'}>
-      <label>${I18n.html('products.opening.start_date')}<span class="date-input-wrap"><input class="opening-date" type="date" min="1900-01-01" max="2199-12-31" required value="${esc(value.start_date)}"><button type="button" class="date-picker-button" data-opening-calendar ${I18n.htmlAttribute('aria-label','common.open_calendar')}>${remixIcon('calendar-2-line')}</button></span></label>
-      <label class="opening-amount-field" for="opening-balance-amount">${I18n.markup(currencyLabel('products.opening.balance_before_day'))}<input id="opening-balance-amount" class="opening-amount" inputmode="decimal" required value="${esc(value.amount)}"></label>
+      <div class="date-field"><label for="opening-balance-date"><span data-field-caption>${I18n.html('products.opening.start_date')}</span></label><span class="date-input-wrap"><input id="opening-balance-date" class="opening-date" type="date" min="1900-01-01" max="2199-12-31" required value="${esc(value.start_date)}"><button type="button" class="date-picker-button" data-opening-calendar ${I18n.htmlAttribute('aria-label','common.open_calendar')}>${remixIcon('calendar-2-line')}</button></span></div>
+      <label class="opening-amount-field" for="opening-balance-amount"><span data-field-caption>${I18n.markup(currencyLabel('products.opening.balance_before_day'))}</span><input id="opening-balance-amount" class="opening-amount" inputmode="decimal" required value="${esc(value.amount)}"></label>
     </div></div>`);
   const row=$('opening-dialog-fields').firstElementChild,enabled=row.querySelector('.opening-enabled');
   const fields=row.querySelector('.opening-fields');

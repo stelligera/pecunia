@@ -99,10 +99,17 @@ navigation replaces the current history entry and remembers the canonical route 
 - The sidebar footer shows the product name and version (`APP_VERSION`).
 - Planned movements live in the dashboard panel "Upcoming income and expenses"; their editors are dialogs. Its
   table names the description column "Description", as the Movements table does.
-- The three Dashboard summary cards share one row with equal widths. A formatted amount never breaks inside and a
-  card never becomes narrower than it, so a long amount moves the last card to a second line at full width instead
-  of being cut; when the main area is at most 640 px wide every card has its own line, and only there a figure too
-  long for the whole width may wrap. The amounts and their format are unchanged.
+- Dashboard summary cards share a wrapping flex row. Their intrinsic monetary width moves cards to another row
+  before breaking an amount; the minimum is capped by the available width. At main widths up to 640 px each card
+  has its own row. Compact cards use a wrapping label/amount row and a full-width caption, so an amount can take
+  its own line. Product balance cards likewise wrap according to their monetary content; names and metadata wrap
+  within the resulting card. The deduction summary wraps its amount independently of the caption and action.
+  These three presentations keep the complete `money()` result. Only when necessary, optional line breaks after
+  existing digit groups or currency spacing keep the sign prefix and decimal tail intact, without smaller text,
+  ellipses or horizontal page scrolling. Financial tables retain local horizontal scrolling.
+- Savings-goal headings wrap within the component's actual width. Language and parameter spans flow as ordinary
+  text, including valid names of 80 characters without spaces. The status can wrap onto another line; icons,
+  complete names, typography, carousel controls and transitions remain available.
 - The "Include planned movements" row is always as tall as its forecast badge, so checking it moves nothing below;
   in a narrow window the badge may wrap to a line of its own. The notices about the forecast and about movements to
   classify concern the whole Dashboard: they come first below the controls, in that order and outside the pinned
@@ -126,14 +133,21 @@ navigation replaces the current history entry and remembers the canonical route 
   with one signed column, Date, Income, Expenses, Description, Category, Notes, Currency with separate columns (the
   model editor keeps its own order); the fields of a row line up at the top, a reason under one control lengthens
   only that field; the sheet,
-  header row and CSV separator row and the amount-format row wrap naturally and show only the controls of the
-  file's format; the model name field grows to about 80 characters with its save button beside it. One field gap
+  header row and CSV separator group and the amount-format group use intrinsic Grid columns and show only the
+  controls of the file's format. Each field shares caption, control and reason tracks with its row, so a multiline
+  caption or error does not displace Read columns again from the control row. The action occupies its own group
+  after the fields when there is insufficient width. DOM and keyboard order stay unchanged. The model name field
+  grows to about 80 characters with its save button beside it. One field gap
   (16 px) separates the fields of every group. The file sample (on the import screen and in the model editor) is
   drawn like the Movements table: the same heading and cell padding tokens, row dividers, heading divider and width
   button, and the same resizing interaction (see the tables section). It keeps its fixed layout across the whole width, the file's own row and column
   order and its raw values, without sorting or paging. Its title sits above the box, the heading row stays pinned
   inside it, and the box shows the heading and at most seven whole rows: one line of text per row, so the height is
-  computed from the padding tokens and `1lh`, and follows text enlargement; a shorter file gives a shorter box. A
+  computed from the padding tokens and `1lh`, and follows text enlargement; a shorter file gives a shorter box.
+  The existing table resize observation also measures the horizontal scrollbar's actual block space from unscaled
+  offset/client dimensions minus borders. Only these two source samples add that space to their maximum height.
+  Overlay scrollbars add zero; no platform size is assumed. Coalesced frame updates skip hidden regions and
+  unchanged values, then remeasure when the region becomes visible or the table changes. A
   column width the user sets is kept exactly, even when the columns together become narrower than the box: then an
   empty generated cell without a width ends each row and alone takes the space left, so the heading band and the
   row dividers still reach the box's edge (it is layout only, not a column, and absent from the accessibility
@@ -280,7 +294,11 @@ Conventions the sheets follow:
   A field's error is plain text right under its control, in the error colour, without a box, background or icon:
   the shared field validation (`showFieldValidation`) adds it as `role="alert"`, the control gets `aria-invalid` and
   is described by it (`aria-describedby`, keeping any description it already had), and it goes when the problem is
-  corrected; it takes space only while it is shown. An error of several related controls stays a message box in their
+  corrected; it takes space only while it is shown. A nested label declares its caption with `data-field-caption`;
+  shared validation temporarily names the control from that caption so the error stays a description. Existing
+  `aria-label` and `aria-labelledby` names are preserved. Cleanup removes only the caption reference validation
+  installed; import validation does not own a second naming policy. Native label click behaviour remains intact.
+  An error of several related controls stays a message box in their
   section. On the import screen (and in the model editor's matching) a check shows every problem known before the
   engine reads the file at once: each missing required column (date, description, and the amount or, in the
   separate-column modes, at least one of income and expense) and any value outside a field's native constraint.
@@ -317,7 +335,9 @@ Conventions the sheets follow:
 - **Native controls.** The native file button (`::file-selector-button`) keeps its light system appearance in both
   themes through `color-scheme: light` on the button alone; the field, the file name and the dialog follow the
   theme. In option pickers, hover and keyboard focus use the neutral `--picker-hover` surface and the selected
-  option the green `--picker-selected` tint with its check mark, also under the pointer. Secondary icon buttons in
+  option the green `--picker-selected` tint with its check mark, also under the pointer. In the light palette the
+  selected role uses `--green-light`; the dark role keeps its own tint. Keyboard focus retains its native indicator
+  and control outline. Secondary icon buttons in
   table headings use `--muted` and the icon-button hover surface; sort indicators keep the heading text colour.
 - **Specificity.** A selector is as specific as the elements it must tell apart, not more; no attribute or ancestor
   is added only to win. `[hidden]`, the lock of the application shell and print isolation use `!important`, so no
@@ -411,8 +431,8 @@ One floating notification area shows feedback:
   would otherwise capture document-relative sticky positioning. When the table exceeds its local width, the
   original local horizontal scrollport returns and the real header scrolls vertically with the rows. Table and
   container observations cover column sizing, font measurements and viewport changes without synchronising scroll.
-  Pinned actions have 10 px above and below their buttons; the measured bar height places the header immediately
-  beneath them. Its outer visible header cells use the panel's 11 px top radius in ordinary flow and square
+  Pinned actions have 15 px above and below their buttons (`--sticky-bar-padding-block`); the measured bar height
+  places the header immediately beneath them. Its outer visible header cells use the panel's 11 px top radius in ordinary flow and square
   corners while the header itself is pinned. The existing observer mechanism detects this separate threshold
   through the stable action anchor and restores the radius on return. No scroll ancestor is clipped; collapsed
   borders, column widths, dividers and the ordinary flow slot stay unchanged.
@@ -426,8 +446,8 @@ One floating notification area shows feedback:
   click is not shown, so the pinned bar hides both at once (`:focus-visible`, no script, focus never moved). Scrolling
   up restores its normal appearance and selected value. An inert layout reserve prevents card jumps during
   compaction. Opaque theme surfaces and a subtle bottom gradient separate pinned controls from content.
-  Pinned dashboard and Movements controls have 10 px of top space, matching their action gap. The gradient uses existing green
-  tones in the light theme and a weaker paper tint in the dark theme. Its pseudo-element exists only while pinned,
+  Pinned Dashboard and Movements controls have 15 px of top space, independently of their action gap. The gradient
+  uses existing green tones in the light theme and a weaker paper tint in the dark theme. Its pseudo-element exists only while pinned,
   so an outgoing decorative layer cannot cover ordinary-flow text after returning to the top.
 - Native document scroll padding uses measured action/header heights to keep restored focus clear. Small or
   short layouts and high CSS zoom release pinning; controls occupying over 40% of usable height also release it.
@@ -444,7 +464,8 @@ One floating notification area shows feedback:
 - Ordinary controls (labelled single-line fields and lists, primary and secondary buttons) share one minimum height,
   `--control-min-height`, so a field and the button beside it line up; it is a minimum, so text enlargement still
   grows them. Compact buttons (`.small`: toolbars, pagination, table and pinned-bar actions) keep their own smaller
-  height and are not used beside ordinary fields.
+  height. Ordinary filters have no fixed height cap; the deduction copy action uses the ordinary minimum beside
+  its field, keeping its single-column arrangement below 600 px.
 - Dates use native date inputs bounded to the engine's range (1900-01-01 to 2199-12-31; a plan confirmation ends
   today). A click in the field leaves the keyboard to it; only the calendar button (or the browser's own shortcut)
   opens the picker. The field order follows the browser or system language. An incomplete, impossible or
@@ -572,6 +593,10 @@ or test changes. A language is registered only with an approved translation.
 - The interface language never changes the profile currency or the amounts.
 - Amounts are shown, edited and parsed with the separators of the **money** format of the profile currency in the
   interface locale (`Intl.NumberFormat` with `style: "currency"`), which may differ from plain numbers.
+- Dashboard totals can exceed the single-movement limit. They use the exact interface aggregate bound
+  (absolute `2^53 - 1` minor units) defined in [FINANCIAL-ENGINE.md](FINANCIAL-ENGINE.md#money-and-dates), not a new
+  graphical amount limit. The interface preserves every digit, sign and currency fraction in the formatted string;
+  presentation checks must distinguish exact text from whether its full rendering fits and remains legible.
 - `parseAmount` in `ui.js` validates the whole input first (one sign, optional currency, valid grouping, at most
   the currency's decimals) and converts it with `BigInt`. Another language's convention is refused, never guessed:
   `12.34` is refused in Italian and `12,34` in English.

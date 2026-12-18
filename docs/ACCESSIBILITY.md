@@ -51,6 +51,11 @@ These limits are also listed in [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md).
 - Errors use `role="alert"`; status messages use `role="status"`. A notification's live region contains only its
   message, not its close button.
 - Invalid fields have `aria-invalid="true"` and an `aria-describedby` link to the message.
+- Validation keeps a field's name separate from its reason. Nested labels declare a `data-field-caption` element;
+  shared validation uses that caption while the reason is present, preserving any explicit author-supplied name.
+  Existing description references and invalid state are restored on cleanup. Native label association and clicking
+  still work. An accessibility-tree check of these properties does not establish spoken announcement order;
+  simultaneous errors and delayed startup advice need real screen-reader observation in the changed interface.
 - Meters, such as the password strength indicator, use `role="meter"` with a label.
 
 ### Keyboard and focus
@@ -94,6 +99,9 @@ sequenceDiagram
 - Text and interface contrast meet AA in light and dark themes. Colour is never the only carrier of meaning: amounts
   carry a sign, statuses carry text.
 - Layouts reflow down to 320 CSS pixels and support text-spacing overrides without loss of content.
+- Dashboard summary amounts, product balances and the deduction total retain the exact formatter text and reading
+  order. Presentational spans and optional breaks keep digit groups, the sign prefix and the decimal tail readable
+  when an amount cannot fit on one line. They add no alternate accessible label or duplicate monetary string.
 - `prefers-reduced-motion: reduce` removes transitions. `forced-colors: active` uses the system palette.
 - Target sizes meet the WCAG 2.2 minimum, or a documented exception applies (inline links, native controls).
 

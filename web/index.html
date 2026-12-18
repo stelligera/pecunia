@@ -110,7 +110,7 @@
       <div class="dashboard-sticky-controls">
         <div class="header-actions">
           <label class="annual-scope" for="dashboard-group">
-            <span data-i18n="products.groups.summary">Riepilogo</span>
+            <span data-field-caption data-i18n="products.groups.summary">Riepilogo</span>
             <select id="dashboard-group">
               <option value="" data-i18n="dashboard.scope.all_groups">Globale</option>
             </select>
@@ -135,7 +135,7 @@
         <div class="forecast-controls">
           <label class="check-label">
             <input type="checkbox" id="include-planned">
-            <span data-i18n="dashboard.include_planned">Includi movimenti previsti</span>
+            <span data-field-caption data-i18n="dashboard.include_planned">Includi movimenti previsti</span>
           </label>
           <span id="forecast-note" class="status-badge" data-status="info" aria-live="polite" hidden=""></span>
         </div>
@@ -177,7 +177,7 @@
               <p id="annual-description" data-i18n="dashboard.metrics.description">Entrate, uscite nette e saldo periodico.</p>
             </div>
             <label class="annual-scope" for="annual-account">
-              <span data-i18n="common.actions.show">Visualizza</span>
+              <span data-field-caption data-i18n="common.actions.show">Visualizza</span>
               <select id="annual-account"><option value="Conto corrente" data-i18n="products.types.checking">Conto corrente</option></select>
             </label>
           </div>
@@ -318,13 +318,13 @@
       </div>
       <div class="filter-panel">
         <label class="search-label">
-          <span class="sr-only" data-i18n="transactions.filters.search_label">Cerca nei movimenti</span>
+          <span data-field-caption class="sr-only" data-i18n="transactions.filters.search_label">Cerca nei movimenti</span>
           <input id="filter-search" type="search" placeholder="Cerca nella descrizione o nelle note…" data-i18n-placeholder="transactions.filters.search_placeholder">
         </label>
-        <label><span data-i18n="common.fields.product">Prodotto</span><select id="filter-account"></select></label>
-        <label><span data-i18n="common.fields.category">Categoria</span><select id="filter-category"></select></label>
+        <label><span data-field-caption data-i18n="common.fields.product">Prodotto</span><select id="filter-account"></select></label>
+        <label><span data-field-caption data-i18n="common.fields.category">Categoria</span><select id="filter-category"></select></label>
         <label>
-          <span data-i18n="common.fields.type">Tipo</span>
+          <span data-field-caption data-i18n="common.fields.type">Tipo</span>
           <select id="filter-kind">
             <option value="" data-i18n="transactions.filters.all_types">Tutti i tipi</option>
             <option value="expense" data-i18n="transactions.filters.expenses">Spese</option>
@@ -408,11 +408,11 @@
         <span id="filtered-summary"></span>
         <label class="check-label">
           <input type="checkbox" id="filter-deduction">
-          <span data-i18n="transactions.filters.deductions_only">Solo detrazioni fiscali</span>
+          <span data-field-caption data-i18n="transactions.filters.deductions_only">Solo detrazioni fiscali</span>
         </label>
         <label class="check-label">
           <input type="checkbox" id="filter-unclassified">
-          <span data-i18n="transactions.filters.uncategorised_only">Solo da classificare</span>
+          <span data-field-caption data-i18n="transactions.filters.uncategorised_only">Solo da classificare</span>
         </label>
       </div>
       <div class="panel table-panel">
@@ -541,13 +541,13 @@
           <p class="small-text muted" data-i18n="models.editor.check_matches">Controlla gli abbinamenti proposti. Indica la data e l’importo, oppure la data e le colonne delle entrate e delle uscite. In questa fase non viene salvato alcun movimento.</p>
           <p id="custom-source-error" class="notice danger" role="alert" hidden=""></p>
           <div class="custom-source-options">
-            <label><span data-i18n="imports.mapping.sheet">Foglio</span><select id="custom-sheet"></select></label>
+            <label><span data-field-caption data-i18n="imports.mapping.sheet">Foglio</span><select id="custom-sheet"></select></label>
             <label>
-              <span data-i18n="models.options.header_row">Riga delle intestazioni</span>
+              <span data-field-caption data-i18n="models.options.header_row">Riga delle intestazioni</span>
               <input type="number" id="custom-header" min="1" step="1" max="10000">
             </label>
             <label>
-              <span data-i18n="models.options.delimiter">Separatore CSV</span>
+              <span data-field-caption data-i18n="models.options.delimiter">Separatore CSV</span>
               <select id="custom-delimiter">
                 <option value="auto" data-i18n="models.values.auto">Automatico</option>
                 <option value=";" data-i18n="models.delimiters.semicolon">Punto e virgola</option>
@@ -555,12 +555,14 @@
                 <option value="	" data-i18n="models.delimiters.tab">Tabulazione</option>
               </select>
             </label>
-            <button type="button" class="secondary button-with-icon" id="custom-reinspect">
-              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                <use href="/assets/refresh-line.svg"></use>
-              </svg>
-              <span data-i18n="imports.mapping.reload_columns">Rileggi colonne</span>
-            </button>
+            <div class="source-read-action">
+              <button type="button" class="secondary button-with-icon" id="custom-reinspect">
+                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                  <use href="/assets/refresh-line.svg"></use>
+                </svg>
+                <span data-i18n="imports.mapping.reload_columns">Rileggi colonne</span>
+              </button>
+            </div>
           </div>
           <div id="custom-warning" class="notice warning" role="status" hidden=""></div>
           <div class="custom-sample-preview">
@@ -574,7 +576,7 @@
           </div>
           <div class="custom-source-options">
             <label>
-              <span data-i18n="imports.mapping.amount_mode">Indicazione degli importi</span>
+              <span data-field-caption data-i18n="imports.mapping.amount_mode">Indicazione degli importi</span>
               <select id="custom-amount-mode">
                 <option value="signed" data-i18n="models.values.signed_hint">Positivo per entrate, negativo per uscite (1 colonna)</option>
                 <option value="split" data-i18n="models.values.split_hint">Entrate e uscite separate (2 colonne)</option>
@@ -582,7 +584,7 @@
               </select>
             </label>
             <label>
-              <span data-i18n="models.options.decimal">Formato degli importi</span>
+              <span data-field-caption data-i18n="models.options.decimal">Formato degli importi</span>
               <select id="custom-decimal">
                 <option value="auto" data-i18n="models.decimal_options.auto">Automatico (verifica l’anteprima)</option>
                 <option value="comma" data-i18n="models.decimal_options.comma">1.234,56 - virgola decimale</option>
@@ -590,7 +592,7 @@
               </select>
             </label>
             <label>
-              <span data-i18n="models.options.date_format">Formato delle date</span>
+              <span data-field-caption data-i18n="models.options.date_format">Formato delle date</span>
               <select id="custom-date-format">
                 <option value="auto" data-i18n="models.values.auto">Automatico</option>
                 <option value="dmy" data-i18n="models.values.dmy">Giorno / mese / anno</option>
@@ -601,40 +603,40 @@
           </div>
           <div class="custom-field-grid">
             <label id="custom-field-date">
-              <span data-i18n="common.fields.date">Data</span>
+              <span data-field-caption data-i18n="common.fields.date">Data</span>
               <span class="required-marker" aria-hidden="true">*</span>
               <select aria-required="true" id="custom-map-date"></select>
             </label>
             <label id="custom-field-income">
-              <span data-i18n="dashboard.metrics.income">Entrate</span>
+              <span data-field-caption data-i18n="dashboard.metrics.income">Entrate</span>
               <span class="required-marker" aria-hidden="true">*</span>
               <select id="custom-map-income" aria-describedby="custom-income-expense-hint"></select>
             </label>
             <label id="custom-field-expense">
-              <span data-i18n="dashboard.metrics.expenses">Uscite</span>
+              <span data-field-caption data-i18n="dashboard.metrics.expenses">Uscite</span>
               <span class="required-marker" aria-hidden="true">*</span>
               <select id="custom-map-expense" aria-describedby="custom-income-expense-hint"></select>
             </label>
             <label id="custom-field-description">
-              <span data-i18n="common.fields.description">Descrizione</span>
+              <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
               <span class="required-marker" aria-hidden="true">*</span>
               <select aria-required="true" id="custom-map-description"></select>
             </label>
             <label id="custom-field-category">
-              <span data-i18n="common.fields.category">Categoria</span>
+              <span data-field-caption data-i18n="common.fields.category">Categoria</span>
               <select id="custom-map-category"></select>
             </label>
             <label id="custom-field-amount">
-              <span data-i18n="common.fields.amount">Importo</span>
+              <span data-field-caption data-i18n="common.fields.amount">Importo</span>
               <span class="required-marker" aria-hidden="true">*</span>
               <select aria-required="true" id="custom-map-amount"></select>
             </label>
             <label id="custom-field-note">
-              <span data-i18n="common.fields.notes">Note</span>
+              <span data-field-caption data-i18n="common.fields.notes">Note</span>
               <select id="custom-map-note"></select>
             </label>
             <label id="custom-field-currency">
-              <span data-money-label="imports.mapping.currency_profile_only">Divisa</span>
+              <span data-field-caption data-money-label="imports.mapping.currency_profile_only">Divisa</span>
               <select id="custom-map-currency"></select>
             </label>
           </div>
@@ -642,14 +644,14 @@
           <div id="import-auto-categories-panel" hidden="">
             <label class="check-label">
               <input id="import-auto-categories" type="checkbox">
-              <span data-i18n="imports.categories.create_missing">Crea automaticamente le categorie mancanti</span>
+              <span data-field-caption data-i18n="imports.categories.create_missing">Crea automaticamente le categorie mancanti</span>
             </label>
             <p class="notice info" data-i18n="imports.categories.create_missing_note">Le categorie del file non ancora presenti in Pecunia verranno create al momento della conferma dell'importazione.</p>
           </div>
           <p id="custom-current-import-only" class="notice info" role="status" hidden=""></p>
           <div class="custom-template-save">
             <label>
-              <span data-i18n="models.name">Nome del modello</span>
+              <span data-field-caption data-i18n="models.name">Nome del modello</span>
               <input id="custom-template-name" maxlength="80" placeholder="Es. CSV della mia banca" autocomplete="off" data-i18n-placeholder="models.name_placeholder">
             </label>
             <button type="button" class="secondary button-with-icon" id="save-custom-template">
@@ -689,7 +691,7 @@
         <div class="table-toolbar">
           <label class="check-label">
             <input id="select-new" type="checkbox" checked="">
-            <span data-i18n="imports.preview.select_all_new">Seleziona tutti i nuovi</span>
+            <span data-field-caption data-i18n="imports.preview.select_all_new">Seleziona tutti i nuovi</span>
           </label>
           <span id="selection-count"></span>
           <button id="match-import-transfers" type="button" class="secondary small button-with-icon" disabled>
@@ -749,7 +751,7 @@
           <div class="import-commit">
             <label class="check-label" id="files-missing-currency" hidden="">
               <input type="checkbox" name="currency_consent">
-              <span data-i18n="imports.preview.currency_consent">Confermo che gli importi senza divisa sono espressi nella valuta del profilo.</span>
+              <span data-field-caption data-i18n="imports.preview.currency_consent">Confermo che gli importi senza divisa sono espressi nella valuta del profilo.</span>
             </label>
             <button id="confirm-import" class="primary button-with-icon">
               <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -1026,7 +1028,7 @@
       <input id="planned-id" type="hidden">
       <div class="form-grid">
         <label>
-          <span data-i18n="common.fields.type">Tipo</span>
+          <span data-field-caption data-i18n="common.fields.type">Tipo</span>
           <select id="planned-kind">
             <option value="expense" data-i18n="transactions.kinds.expense">Spesa</option>
             <option value="income" data-i18n="transactions.kinds.income">Entrata</option>
@@ -1034,7 +1036,7 @@
           </select>
         </label>
         <label class="full" id="planned-destination-field" hidden="">
-          <span data-i18n="transactions.editor.destination_product">Prodotto destinatario</span>
+          <span data-field-caption data-i18n="transactions.editor.destination_product">Prodotto destinatario</span>
           <select id="planned-destination"></select>
         </label>
         <div class="date-field">
@@ -1049,24 +1051,24 @@
           </span>
         </div>
         <label>
-          <span data-money-label="transactions.editor.amount_with_currency">Importo</span>
+          <span data-field-caption data-money-label="transactions.editor.amount_with_currency">Importo</span>
           <input id="planned-amount" inputmode="decimal" required="" placeholder="0,00" data-i18n-placeholder="common.amount_placeholder">
         </label>
         <label>
-          <span id="planned-product-label" data-i18n="transactions.editor.source_product">Prodotto di origine</span>
+          <span data-field-caption id="planned-product-label" data-i18n="transactions.editor.source_product">Prodotto di origine</span>
           <select id="planned-product" required="">
             <option value="" data-i18n="transactions.editor.source_product">Prodotto di origine</option>
           </select>
         </label>
-        <label><span data-i18n="common.fields.category">Categoria</span><select id="planned-category"></select></label>
+        <label><span data-field-caption data-i18n="common.fields.category">Categoria</span><select id="planned-category"></select></label>
         <label class="full">
-          <span data-i18n="common.fields.description">Descrizione</span>
+          <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
           <input id="planned-description" required="">
         </label>
       </div>
       <label class="check-label definitive-choice">
         <input type="checkbox" id="planned-suggestions" checked="">
-        <span data-i18n="plans.match.suggest">Suggerisci abbinamenti con i movimenti effettivi</span>
+        <span data-field-caption data-i18n="plans.match.suggest">Suggerisci abbinamenti con i movimenti effettivi</span>
       </label>
       <div class="dialog-footer">
         <button type="button" class="secondary button-with-icon" data-cancel-via="close-planned">
@@ -1110,7 +1112,7 @@
       <p id="planned-match-description"></p>
       <input id="planned-match-transaction" type="hidden">
       <label for="planned-match-search">
-        <span data-i18n="plans.match.search">Cerca per descrizione, data o importo</span>
+        <span data-field-caption data-i18n="plans.match.search">Cerca per descrizione, data o importo</span>
         <input id="planned-match-search" type="search" autocomplete="off" aria-controls="planned-match-results" aria-describedby="planned-match-results-status">
       </label>
       <p id="planned-match-selected" class="notice match-selected" role="status"></p>
@@ -1175,7 +1177,7 @@
       <input type="hidden" id="edit-id">
       <div class="form-grid">
         <label class="full">
-          <span data-i18n="common.fields.type">Tipo</span>
+          <span data-field-caption data-i18n="common.fields.type">Tipo</span>
           <select id="edit-kind">
             <option value="expense" data-i18n="transactions.kinds.expense">Spesa</option>
             <option value="income" data-i18n="transactions.kinds.income">Entrata</option>
@@ -1183,7 +1185,7 @@
           </select>
         </label>
         <label class="full" id="edit-destination-field" hidden="">
-          <span data-i18n="transactions.editor.destination_product">Prodotto destinatario</span>
+          <span data-field-caption data-i18n="transactions.editor.destination_product">Prodotto destinatario</span>
           <select id="edit-destination"></select>
         </label>
         <div class="date-field">
@@ -1198,7 +1200,7 @@
           </span>
         </div>
         <label>
-          <span data-money-label="transactions.editor.amount_with_currency">Importo</span>
+          <span data-field-caption data-money-label="transactions.editor.amount_with_currency">Importo</span>
           <input
               id="edit-amount"
               title="Inserisci un importo positivo maggiore di zero, senza il segno meno."
@@ -1209,31 +1211,31 @@
               data-i18n-placeholder="common.amount_placeholder">
         </label>
         <label>
-          <span id="edit-product-label" data-i18n="transactions.editor.source_product">Prodotto di origine</span>
+          <span data-field-caption id="edit-product-label" data-i18n="transactions.editor.source_product">Prodotto di origine</span>
           <select id="edit-account" required="">
             <option value="" data-i18n="transactions.editor.source_product">Prodotto di origine</option>
           </select>
         </label>
-        <label><span data-i18n="common.fields.category">Categoria</span><select id="edit-category"></select></label>
+        <label><span data-field-caption data-i18n="common.fields.category">Categoria</span><select id="edit-category"></select></label>
         <label class="full">
-          <span data-i18n="common.fields.description">Descrizione</span>
+          <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
           <input id="edit-description" required="">
         </label>
         <label class="full">
-          <span data-i18n="common.fields.notes">Note</span>
+          <span data-field-caption data-i18n="common.fields.notes">Note</span>
           <textarea id="edit-note" rows="3"></textarea>
         </label>
       </div>
       <div class="deduction-fields">
         <label class="check-label definitive-choice">
           <input type="checkbox" id="edit-deduction-enabled">
-          <span data-i18n="transactions.editor.deduction">Detrazione fiscale</span>
+          <span data-field-caption data-i18n="transactions.editor.deduction">Detrazione fiscale</span>
         </label>
         <label>
-          <span data-money-label="transactions.editor.amount_with_currency">Importo</span>
+          <span data-field-caption data-money-label="transactions.editor.amount_with_currency">Importo</span>
           <input id="edit-deduction-amount" inputmode="decimal" disabled="" placeholder="0,00" data-i18n-placeholder="common.amount_placeholder">
         </label>
-        <button type="button" id="copy-deduction-amount" class="button-with-icon secondary small deduction-copy" disabled="">
+        <button type="button" id="copy-deduction-amount" class="button-with-icon secondary deduction-copy" disabled="">
           <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
             <use href="/assets/exchange-line.svg"></use>
           </svg>
@@ -1345,9 +1347,9 @@
         <p id="model-preview-mapping-error" class="notice danger" role="alert" hidden=""></p>
         <p class="small-text muted" data-i18n="models.editor.check_matches">Controlla gli abbinamenti proposti. Indica la data e l’importo, oppure la data e le colonne delle entrate e delle uscite. In questa fase non viene salvato alcun movimento.</p>
         <div class="custom-source-options">
-          <label><span data-i18n="imports.mapping.sheet">Foglio</span><select id="model-preview-sheet"></select></label>
+          <label><span data-field-caption data-i18n="imports.mapping.sheet">Foglio</span><select id="model-preview-sheet"></select></label>
           <label>
-            <span data-i18n="models.options.header_row">Riga delle intestazioni</span>
+            <span data-field-caption data-i18n="models.options.header_row">Riga delle intestazioni</span>
             <input
                 type="number"
                 id="model-preview-header"
@@ -1358,7 +1360,7 @@
                 placeholder="Lascia vuoto per trovarla automaticamente">
           </label>
           <label>
-            <span data-i18n="models.options.delimiter">Separatore CSV</span>
+            <span data-field-caption data-i18n="models.options.delimiter">Separatore CSV</span>
             <select id="model-preview-delimiter">
               <option value="auto" data-i18n="models.values.auto">Automatico</option>
               <option value=";" data-i18n="models.delimiters.semicolon">Punto e virgola</option>
@@ -1366,12 +1368,14 @@
               <option value="	" data-i18n="models.delimiters.tab">Tabulazione</option>
             </select>
           </label>
-          <button type="button" class="secondary button-with-icon" id="model-preview-reinspect">
-            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-              <use href="/assets/refresh-line.svg"></use>
-            </svg>
-            <span data-i18n="imports.mapping.reload_columns">Rileggi colonne</span>
-          </button>
+          <div class="source-read-action">
+            <button type="button" class="secondary button-with-icon" id="model-preview-reinspect">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/refresh-line.svg"></use>
+              </svg>
+              <span data-i18n="imports.mapping.reload_columns">Rileggi colonne</span>
+            </button>
+          </div>
         </div>
         <div id="model-preview-warning" class="notice warning" role="status" hidden=""></div>
         <p class="notice info" data-i18n="models.sample.real_file">Questo campione proviene dal file scelto. La prova del modello non salva movimenti.</p>
@@ -1386,14 +1390,14 @@
         </div>
         <div class="custom-source-options">
           <label>
-            <span data-i18n="imports.mapping.amount_mode">Indicazione degli importi</span>
+            <span data-field-caption data-i18n="imports.mapping.amount_mode">Indicazione degli importi</span>
             <select id="model-preview-amount-mode">
               <option value="signed" data-i18n="models.values.signed_hint">Positivo per entrate, negativo per uscite (1 colonna)</option>
               <option value="split" data-i18n="models.values.split_hint">Entrate e uscite separate (2 colonne)</option>
             </select>
           </label>
           <label>
-            <span data-i18n="models.options.decimal">Formato degli importi</span>
+            <span data-field-caption data-i18n="models.options.decimal">Formato degli importi</span>
             <select id="model-preview-decimal">
               <option value="auto" data-i18n="models.decimal_options.auto">Automatico (verifica l’anteprima)</option>
               <option value="comma" data-i18n="models.decimal_options.comma">1.234,56 - virgola decimale</option>
@@ -1401,7 +1405,7 @@
             </select>
           </label>
           <label>
-            <span data-i18n="models.options.date_format">Formato delle date</span>
+            <span data-field-caption data-i18n="models.options.date_format">Formato delle date</span>
             <select id="model-preview-date-format">
               <option value="auto" data-i18n="models.values.auto">Automatico</option>
               <option value="dmy" data-i18n="models.values.dmy">Giorno / mese / anno</option>
@@ -1412,48 +1416,48 @@
         </div>
         <div class="custom-field-grid">
           <label id="model-preview-field-date">
-            <span data-i18n="common.fields.date">Data</span>
+            <span data-field-caption data-i18n="common.fields.date">Data</span>
             <span class="required-marker" aria-hidden="true">*</span>
             <select aria-required="true" id="model-preview-map-date"></select>
           </label>
           <label id="model-preview-field-amount">
-            <span data-i18n="common.fields.amount">Importo</span>
+            <span data-field-caption data-i18n="common.fields.amount">Importo</span>
             <span class="required-marker" aria-hidden="true">*</span>
             <select aria-required="true" id="model-preview-map-amount"></select>
           </label>
           <label id="model-preview-field-income">
-            <span data-i18n="dashboard.metrics.income">Entrate</span>
+            <span data-field-caption data-i18n="dashboard.metrics.income">Entrate</span>
             <select id="model-preview-map-income"></select>
           </label>
           <label id="model-preview-field-expense">
-            <span data-i18n="dashboard.metrics.expenses">Uscite</span>
+            <span data-field-caption data-i18n="dashboard.metrics.expenses">Uscite</span>
             <select id="model-preview-map-expense"></select>
           </label>
           <label id="model-preview-field-category">
-            <span data-i18n="common.fields.category">Categoria</span>
+            <span data-field-caption data-i18n="common.fields.category">Categoria</span>
             <select id="model-preview-map-category"></select>
           </label>
           <label id="model-preview-field-description">
-            <span data-i18n="common.fields.description">Descrizione</span>
+            <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
             <span class="required-marker" aria-hidden="true">*</span>
             <select aria-required="true" id="model-preview-map-description"></select>
           </label>
           <label id="model-preview-field-note">
-            <span data-i18n="common.fields.notes">Note</span>
+            <span data-field-caption data-i18n="common.fields.notes">Note</span>
             <select id="model-preview-map-note"></select>
           </label>
           <label id="model-preview-field-currency">
-            <span data-i18n="imports.mapping.currency">Divisa</span>
+            <span data-field-caption data-i18n="imports.mapping.currency">Divisa</span>
             <select id="model-preview-map-currency"></select>
           </label>
         </div>
         <div class="form-grid model-preview-name">
           <label>
-            <span data-i18n="models.name">Nome del modello</span>
+            <span data-field-caption data-i18n="models.name">Nome del modello</span>
             <input id="model-name" required="" autocomplete="off">
           </label>
           <label>
-            <span data-i18n="products.type_label">Tipo di prodotto</span>
+            <span data-field-caption data-i18n="products.type_label">Tipo di prodotto</span>
             <select id="model-product-type"></select>
           </label>
         </div>
@@ -1516,7 +1520,7 @@
         <span data-i18n="settings.reload.action">Ricarica impostazioni</span>
       </button>
       <label for="group-name">
-        <span data-i18n="common.fields.name">Nome</span>
+        <span data-field-caption data-i18n="common.fields.name">Nome</span>
         <input id="group-name" required="" autocomplete="off">
       </label>
       <div class="dialog-footer">
@@ -1564,16 +1568,16 @@
         <span data-i18n="settings.reload.action">Ricarica impostazioni</span>
       </button>
       <label for="badge-name">
-        <span data-i18n="common.fields.name">Nome</span>
+        <span data-field-caption data-i18n="common.fields.name">Nome</span>
         <input id="badge-name" required="" autocomplete="off">
       </label>
       <div id="product-fields">
         <label>
-          <span data-i18n="products.groups.assign">Assegna a gruppo</span>
+          <span data-field-caption data-i18n="products.groups.assign">Assegna a gruppo</span>
           <select id="product-group"></select>
         </label>
         <label>
-          <span data-i18n="products.type_label">Tipo di prodotto</span>
+          <span data-field-caption data-i18n="products.type_label">Tipo di prodotto</span>
           <select id="product-type">
             <option value="checking" data-i18n="products.types.checking">Conto corrente</option>
             <option value="prepaid_card" data-i18n="products.types.prepaid_card">Carta prepagata</option>
@@ -1583,22 +1587,22 @@
         <section class="product-edit-goal">
           <label class="check-label product-goal-toggle">
             <input id="product-savings-enabled" type="checkbox">
-            <span data-i18n="products.goal.enable">Abilita obiettivo di risparmio</span>
+            <span data-field-caption data-i18n="products.goal.enable">Abilita obiettivo di risparmio</span>
           </label>
           <div id="product-goal-fields">
             <label>
-              <span data-i18n="products.goal.mode">Modalità</span>
+              <span data-field-caption data-i18n="products.goal.mode">Modalità</span>
               <select id="settings-target-mode">
                 <option value="percentage" data-i18n="products.goal.percentage_of_income">Percentuale delle entrate</option>
                 <option value="fixed" data-i18n="products.goal.fixed_amount">Importo fisso mensile</option>
               </select>
             </label>
             <label id="settings-percentage-field">
-              <span data-i18n="products.goal.percentage">Percentuale da risparmiare</span>
+              <span data-field-caption data-i18n="products.goal.percentage">Percentuale da risparmiare</span>
               <input type="number" id="settings-target" min="0" max="100" step="0.01" value="30">
             </label>
             <label id="settings-fixed-field" hidden="">
-              <span data-money-label="products.goal.monthly_amount">Importo da risparmiare al mese</span>
+              <span data-field-caption data-money-label="products.goal.monthly_amount">Importo da risparmiare al mese</span>
               <input id="settings-target-fixed" inputmode="decimal" value="500,00" placeholder="0,00" data-i18n-placeholder="common.amount_placeholder">
             </label>
             <p class="muted small-text" data-i18n="products.goal.scope_note">L’obiettivo è mensile e specifico di questo prodotto nel profilo attivo. I mesi senza movimenti restano esclusi dal totale annuale. Le entrate includono ricariche e trasferimenti ricevuti.</p>
@@ -1663,7 +1667,7 @@
       <div id="model-exchange-items"></div>
       <label id="model-export-consent" class="check-label">
         <input id="model-export-reviewed" type="checkbox">
-        <span data-i18n="models.exchange.export_consent">Ho verificato nomi, intestazioni e fogli da esportare.</span>
+        <span data-field-caption data-i18n="models.exchange.export_consent">Ho verificato nomi, intestazioni e fogli da esportare.</span>
       </label>
       <div class="dialog-footer">
         <button type="button" id="cancel-model-exchange" class="button-with-icon secondary">

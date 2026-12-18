@@ -229,16 +229,14 @@ function clearMappingError(prefix,changed=null){
   }
 }
 // Marks one control. With a message key (or a native constraint) the reason is shown under the control; its label
-// would then put the reason in the control's name too, so the name comes from the label's caption alone. Without a
-// key the control is described by another element (the shared income or expense reason, the section's box).
+// would then put the reason in the control's name too, so shared validation owns the caption reference. Without
+// a key the control is described by another element (the shared income or expense reason, the section's box).
 function markMappingControl(control,kind,{key=null,describedBy=null}={}){
   if(control.dataset.mappingInvalid)unmarkMappingControl(control);
   control.dataset.mappingInvalid=kind;
   if(key)control.dataset.mappingKey=key;
   if(kind==='refused')control.dataset.mappingRefusedValue=control.value;
   if(key||kind==='native'){
-    const caption=control.closest('label').firstElementChild;
-    caption.id||=control.id+'-caption';control.setAttribute('aria-labelledby',caption.id);
     if(key)control.setCustomValidity(t(key));
     showFieldValidation(control);
   }else{
@@ -249,7 +247,6 @@ function markMappingControl(control,kind,{key=null,describedBy=null}={}){
 }
 function unmarkMappingControl(control){
   control.setCustomValidity('');clearFieldValidation(control);
-  control.removeAttribute('aria-labelledby');
   if('mappingDescription' in control.dataset){
     if(control.dataset.mappingDescription)control.setAttribute('aria-describedby',control.dataset.mappingDescription);
     else control.removeAttribute('aria-describedby');
@@ -2004,7 +2001,7 @@ function bindImportsEvents(){
   $("import-account").addEventListener("change",updateImportProduct);
   bindImportDropzone($("dropzone"),$("import-file"),file=>mappingAction(()=>loadFile(file)));
   $("import-create-product").addEventListener("click",showProductSettings);
-  bindColumnResize($("custom-sample-head"));
+  bindColumnResize($("custom-sample-head"),{reserveScrollbar:true});
   $("preview-previous").addEventListener("click",()=>{
     previewPage--;renderPreview();
   });
@@ -2243,7 +2240,7 @@ function leaveModelContext() {
 function bindModelEditorFields() {
   const zone = $('model-preview-dropzone'), change = $('model-change-file'), mapping = $('model-preview-mapping-panel');
   bindImportDropzone(zone, $('model-preview-file'), file => modelEditorAction(() => loadModelSample(file)));
-  bindColumnResize($('model-preview-sample-head'));
+  bindColumnResize($('model-preview-sample-head'),{reserveScrollbar:true});
   change.addEventListener('click', () => $('model-preview-file').click());
   $('model-preview-reinspect').addEventListener('click', () => modelEditorAction(() => inspectPreviewModel(modelEditorUpload)));
   $('model-preview-sheet').addEventListener('change', () => modelEditorAction(() => inspectPreviewModel(modelEditorUpload)));

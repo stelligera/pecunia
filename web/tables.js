@@ -54,6 +54,18 @@ const paddedMinimum=head=>index=>{
   return Math.max(48,Math.ceil(parseFloat(style.paddingInlineStart)+parseFloat(style.paddingInlineEnd)));
 };
 const pixels=value=>parseFloat(value)||0;
+// All table size callbacks share one native observer. A table and its region can resize together; run their
+// callback once per delivery, while keeping each table's existing measurement and cleanup responsibilities.
+const tableSizeCallbacks=new WeakMap();
+let tableSizeObserver=null;
+function observeTableSize(element,callback){
+  tableSizeCallbacks.set(element,callback);
+  tableSizeObserver??=new ResizeObserver(entries=>{
+    const callbacks=new Set(entries.map(entry=>tableSizeCallbacks.get(entry.target)));
+    for(const update of callbacks)update?.();
+  });
+  tableSizeObserver.observe(element);
+}
 // Text widths for fitting a column, measured on a canvas with the text's own computed font and spacing, so values that
 // are not on the page (the movements table's other pages) are measured like those that are. The canvas is made on
 // first use, not when the module loads.
@@ -92,8 +104,27 @@ function renderedContentWidth(head,index){
 // with the arrow keys, and a double click on it fits the column. A single click on the divider does nothing.
 // A table that manages its own layout (movements) passes applyWidth, fit and openWidth; a source sample uses the
 // defaults below, which set the column widths directly.
-function bindColumnResize(head,{maximum=Number.MAX_SAFE_INTEGER,minimum=paddedMinimum(head),applyWidth=null,onChange=()=>{},openWidth=null,fit=null}={}){
+function bindColumnResize(head,{maximum=Number.MAX_SAFE_INTEGER,minimum=paddedMinimum(head),applyWidth=null,onChange=()=>{},openWidth=null,fit=null,reserveScrollbar=false}={}){
   let drag=null;
+  if(reserveScrollbar){
+    const table=head.closest('table'),region=table.parentElement;
+    let pendingFrame=0;
+    const updateScrollbar=()=>{
+      if(pendingFrame)return;
+      // Changing the cap can resize the observed region. Write outside observer delivery to avoid feedback errors;
+      // hidden dialogs keep their last value until they have a real layout again.
+      pendingFrame=requestAnimationFrame(()=>{
+        pendingFrame=0;
+        if(!region.clientWidth)return;
+        const style=getComputedStyle(region);
+        // offset/client dimensions and computed borders are all unscaled CSS units, also under CSS zoom.
+        const height=Math.max(0,region.offsetHeight-region.clientHeight-pixels(style.borderTopWidth)-pixels(style.borderBottomWidth));
+        const value=height+'px';
+        if(region.style.getPropertyValue('--sample-scrollbar-height')!==value)region.style.setProperty('--sample-scrollbar-height',value);
+      });
+    };
+    observeTableSize(region,updateScrollbar);observeTableSize(table,updateScrollbar);
+  }
   const cells=()=>[...head.querySelectorAll("th")];
   const widths=()=>cells().map(cell=>cell.getBoundingClientRect().width);
   function resize(index,start,width){
@@ -423,8 +454,8 @@ function bindTableResize(table,{rows,values,fixed={},equal=[],shares=SHARED_WIDT
     current.addEventListener('close',()=>{if(dialog===current)dialog=null;restoreFocus(()=>target);},{once:true});
   }
   table.addEventListener('click',reveal);table.addEventListener('keydown',reveal);
-  const observer=new ResizeObserver(render);observer.observe(region);
-  for(const header of headers)if(headingLabel(header))observer.observe(headingLabel(header));
+  observeTableSize(region,render);
+  for(const header of headers)if(headingLabel(header))observeTableSize(headingLabel(header),render);
   document.fonts.ready.then(render);
   function clear(){
     interaction.cancel();dialog?.close();custom=null;recent=initialOrder.slice();layout=null;source=null;metrics=null;preparedBody=null;

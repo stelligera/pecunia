@@ -1,5 +1,5 @@
 import {errorMessage,displayText,
-  $, actionMarkup, esc, fmtDate, money, monthNames, productFor, productSupports, productTypeBadge, productTypeLabel, productsForConfig, remixIcon, showError, showProductSettings, text, toast
+  $, actionMarkup, esc, fmtDate, money, moneyMarkup, monthNames, productFor, productSupports, productTypeBadge, productTypeLabel, productsForConfig, remixIcon, showError, showProductSettings, text, toast
 }
 from './ui.js';
 import {
@@ -38,7 +38,7 @@ function dashboardProducts(){
   return productsForConfig().filter(product=>!group||(group===UNGROUPED_SCOPE?product.group_id===null:product.group_id===group));
 }
 function renderBalances(){
-  I18n.applyHTML($("account-balances"),dashboardProducts().map(p=>(state.balances||[]).find(b=>b.product_id===p.id)).filter(Boolean).map(b=>`<article class="balance-card"><div class="balance-card-heading"><h2>${esc(b.account)}</h2>${state.capabilities?.balance_reconciliation?`<button type="button" class="secondary small button-with-icon" data-check-balance="${esc(productFor(b.account)?.id||"")}" ${I18n.htmlAttribute("aria-label","dashboard.balance_check.for_product",{product:b.account})}>${remixIcon("file-search-line")}${I18n.html("dashboard.balance_check.title")}</button>`:""}</div><div class="balance-value">${b.balance_minor===null?"-":money(b.balance_minor)}</div><p>${state.forecast?.enabled?I18n.html("dashboard.products.projected_balance",{date:(fmtDate(b.as_of))}):b.last_import_at?I18n.html("dashboard.products.last_import",{date:(new Intl.DateTimeFormat(I18n.locale,{dateStyle:"short",timeStyle:"short"}).format(new Date(b.last_import_at)))}):I18n.html("dashboard.products.no_imports")}</p></article>`).join(""));
+  I18n.applyHTML($("account-balances"),dashboardProducts().map(p=>(state.balances||[]).find(b=>b.product_id===p.id)).filter(Boolean).map(b=>`<article class="balance-card"><div class="balance-card-heading"><h2>${esc(b.account)}</h2>${state.capabilities?.balance_reconciliation?`<button type="button" class="secondary small button-with-icon" data-check-balance="${esc(productFor(b.account)?.id||"")}" ${I18n.htmlAttribute("aria-label","dashboard.balance_check.for_product",{product:b.account})}>${remixIcon("file-search-line")}${I18n.html("dashboard.balance_check.title")}</button>`:""}</div><div class="balance-value">${b.balance_minor===null?"-":moneyMarkup(b.balance_minor)}</div><p>${state.forecast?.enabled?I18n.html("dashboard.products.projected_balance",{date:(fmtDate(b.as_of))}):b.last_import_at?I18n.html("dashboard.products.last_import",{date:(new Intl.DateTimeFormat(I18n.locale,{dateStyle:"short",timeStyle:"short"}).format(new Date(b.last_import_at)))}):I18n.html("dashboard.products.no_imports")}</p></article>`).join(""));
 }
 function renderDashboard(){
   const period=$("dashboard-month").value;
@@ -49,7 +49,7 @@ function renderDashboard(){
   const s=summary();
   renderForecastStatus();
   $("deduction-summary").hidden=state.global_deduction_minor<=0;
-  I18n.applyHTML($("deduction-summary"),`<div><strong>${I18n.html("dashboard.deductions.title")}</strong><span class="deduction-summary-context">${I18n.html("dashboard.deductions.amount_all_products",{period:(native.month===null?I18n.present("dashboard.goal.annual"):I18n.present("dashboard.goal.monthly"))})}</span></div><strong class="deduction-summary-value">${money(state.global_deduction_minor)}</strong><button type="button" class="button-with-icon secondary small" id="show-deduction-movements">${remixIcon("file-search-line")}${I18n.html("dashboard.deductions.view")}</button>`);
+  I18n.applyHTML($("deduction-summary"),`<div><strong>${I18n.html("dashboard.deductions.title")}</strong><span class="deduction-summary-context">${I18n.html("dashboard.deductions.amount_all_products",{period:(native.month===null?I18n.present("dashboard.goal.annual"):I18n.present("dashboard.goal.monthly"))})}</span></div><strong class="deduction-summary-value">${moneyMarkup(state.global_deduction_minor)}</strong><button type="button" class="button-with-icon secondary small" id="show-deduction-movements">${remixIcon("file-search-line")}${I18n.html("dashboard.deductions.view")}</button>`);
   // The snapshot includes all actual movements, independent of dashboard filters.
   const noProducts=productsForConfig().length===0,intro=$("dashboard-empty");
   intro.hidden=!noProducts&&state.rows.length>0;
@@ -74,7 +74,7 @@ function renderDashboard(){
     count:(rows.filter(r=>r.kind==="expense").length)
   })],
     [I18n.present("dashboard.metrics.net_change"),s.net,"primary-metric","wallet-3-line",s.net>0?I18n.present("dashboard.balance.income_exceeds_expenses"):s.net<0?I18n.present("dashboard.balance.expenses_exceed_income"):I18n.present("dashboard.balance.balanced")]
-  ].map(([label,value,cls,icon,caption])=>`<article class="metric ${cls=== "primary-metric"?`${cls}${value<0?" budget-danger negative-balance":""}`:""}"><div class="metric-label">${I18n.markup(label)}<span class="metric-icon">${remixIcon(icon)}</span></div><div class="metric-value ${cls=== "primary-metric"?"":cls}">${rows.length?money(value):"-"}</div><div class="metric-caption">${rows.length?I18n.markup(caption):I18n.html("dashboard.recent.empty")}</div></article>`).join(""));
+  ].map(([label,value,cls,icon,caption])=>`<article class="metric ${cls=== "primary-metric"?`${cls}${value<0?" budget-danger negative-balance":""}`:""}"><div class="metric-label">${I18n.markup(label)}<span class="metric-icon">${remixIcon(icon)}</span></div><div class="metric-value ${cls=== "primary-metric"?"":cls}">${rows.length?moneyMarkup(value):"-"}</div><div class="metric-caption">${rows.length?I18n.markup(caption):I18n.html("dashboard.recent.empty")}</div></article>`).join(""));
   // Keep the accepted report and category identities, including the null bucket.
   categorySnapshot=native;
   const sorted=native.category_report[native.include_planned?'scenario':'actual'].categories
