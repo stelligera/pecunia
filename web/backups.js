@@ -46,24 +46,30 @@ function openMaintenance(){
         const result=response.result;
         const problemKey=result.outcome==='rejected'?'backups.maintenance.rejected':
           result.outcome==='postcondition_failed'?'backups.maintenance.verification_failed':'backups.maintenance.unverified';
+        // A rejected maintenance did not run: an error. The other problems leave the outcome to be checked: a warning.
+        const problemType=result.outcome==='rejected'?'error':'warning';
         if(!result.session_available){
           const losing=onLoseSession(),accessGeneration=generation;
           await losing;
           // Only the new access context may receive this catalogue-only outcome.
           // A later login/revocation must not receive the old operation's reply.
-          if(generation===accessGeneration&&!sessionId)toast(I18n.present(problemKey),'warning',{persistent:true});
+          if(generation===accessGeneration&&!sessionId)toast(I18n.present(problemKey),problemType,{persistent:true});
           return;
         }
         await refresh();
         if(!current())return;
         if(!['completed','not_needed'].includes(result.outcome)){
-          I18n.applyResolvedText(status,I18n.present(problemKey));status.className='notice warning';return;
+          I18n.applyResolvedText(status,I18n.present(problemKey));status.className='notice '+(problemType==='error'?'danger':'warning');return;
         }
         dialog.close();
-        const completedDialog=modal(result.outcome==='completed'?'backups.maintenance.completed':'backups.maintenance.not_needed',
-          result.outcome==='completed'?'backups.maintenance.success':'backups.maintenance.no_action',(body,done)=>{
-            const row=text('div','','dialog-footer');row.append(action('common.actions.close','close-line',()=>done.close(),'primary'));body.append(row);
-          });
+        const completed=result.outcome==='completed';
+        const completedDialog=modal(completed?'backups.maintenance.completed':'backups.maintenance.not_needed',null,(body,done)=>{
+          // The outcome is a message box of its own type: success when maintenance ran, information when nothing had
+          // to be done. It describes the dialog, as the plain description did.
+          const outcome=text('p',I18n.present(completed?'backups.maintenance.success':'backups.maintenance.no_action'),'notice '+(completed?'success':'info'));
+          outcome.id='maintenance-outcome-'+crypto.randomUUID();done.setAttribute('aria-describedby',outcome.id);
+          const row=text('div','','dialog-footer');row.append(action('common.actions.close','close-line',()=>done.close(),'primary'));body.append(outcome,row);
+        });
         setDialogFocusReturn(completedDialog,restoreFocus);
       }catch(problem){
         if(!current())return;
@@ -124,7 +130,9 @@ function backupMessage(result){
 }
 function backupNoticeType(result){
   const {status,warnings}=result.backup;
-  if(['failed','failed_unrecorded','unconfirmed'].includes(status))return 'error';
+  // A failed backup is an error; an unconfirmed outcome is not a failure and needs attention: a warning, like the
+  // other uncertain and unrecorded outcomes below.
+  if(['failed','failed_unrecorded'].includes(status))return 'error';
   if(!result.session_available)return 'warning';
   if(status==='completed'&&!warnings.length)return 'success';
   return ['disabled','not_due'].includes(status)&&!warnings.length?'info':'warning';

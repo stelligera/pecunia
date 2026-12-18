@@ -153,10 +153,7 @@ async function openBatch(id,fromView){
     const coherent=batchModifiedRowsValid(preview),requiresModifiedConsent=preview.needs_second_confirmation===true;
     effectRows(parent,effects,{tabular:true,modifiedIds:coherent?preview.modified_movements.map(row=>row.id):[]});
     const keptTable=parent.querySelector('.summary-table');
-    if(keptTable){
-      keptTable.classList.add('deletion-effect-table');
-      keptTable.querySelector('caption').classList.add('sr-only');
-    }
+    if(keptTable)keptTable.classList.add('deletion-effect-table');
     if(coherent&&requiresModifiedConsent){
       // The shared warning box draws its own icon (components.css).
       const warning=text('div','','notice warning import-modified-warning'),copy=text('div');warning.setAttribute('role','note');

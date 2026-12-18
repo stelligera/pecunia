@@ -383,7 +383,6 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   flex-wrap: wrap;
 }
 .recovery-create { width:100%; justify-content:center; }
-.recovery-commands { display:flex; justify-content:flex-end; }
 
 /* Avatar interaction is local to the crop surface; page scrolling stays native. */
 .avatar-crop { display:block; width:240px; height:auto; max-width:100%; border-radius:50%; touch-action:none; cursor:grab; margin:0 auto 18px; }
@@ -3656,7 +3655,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 .about-identity .brand-logo { width:64px; height:64px; flex:none; }
 .about-names > p { margin:0; }
 .about-wordmark { font-family:var(--font-serif); font-size:24px; font-weight:600; }
-.about-version, .updates-versions { color:var(--muted); }
+.about-version { color:var(--muted); }
 .about-origin { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:4px; }
 .about-flag { width:24px; height:16px; flex:none; }
 .about-separator { width:100%; margin:16px 0; border:0; border-top:1px solid var(--line); }
@@ -3672,12 +3671,14 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 .licence-entry > summary > .ui-icon { flex:0 0 16px; }
 .licence-entry[open] > summary > .ui-icon { transform:rotate(90deg); }
 .licence-entry > .licence-text { margin-top:var(--dialog-space-5); }
-.updates-headline { margin:0 0 4px; font-weight:600; }
 .updates-identity { flex-direction:row; gap:var(--dialog-space-15); text-align:left; }
 .updates-identity .about-names { min-width:0; }
-.updates-versions { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:0 var(--dialog-space-5); margin:0; }
+.updates-versions { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px var(--dialog-space-10); margin:0; }
 .updates-versions > :is(dt,dd) { margin:0; overflow-wrap:anywhere; }
-.updates-versions > :is(.updates-latest-label,.updates-latest-version) { color:var(--ink); }
+/* Both rows read the same way: a muted label, then the value in ink; the publication date is a quiet addition. */
+.updates-versions > dt { color:var(--muted); }
+.updates-versions > dd { color:var(--ink); font-weight:600; }
+.updates-publication-date { color:var(--muted); font-weight:400; }
 .updates-status, .updates-details { display:grid; gap:var(--dialog-space-15); }
 .updates-details:has(> .updates-changelog) { margin-block-start:var(--dialog-space-10); }
 .updates-action { display:grid; gap:var(--dialog-space-10); }
@@ -3685,7 +3686,9 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 .updates-status:not(:has(> :not(.sr-only))) { position:absolute; }
 .updates-details:has(> [role=alert][hidden]:only-child) { display:none; }
 .updates-activity, .updates-progress { width:100%; }
-.updates-preference { display:grid; gap:var(--dialog-space-10); }
+/* The automatic-check preference is a section of its own: 24 px (--section-gap) from the block above it, the dialog
+   stack's 15 px gap included, then its explanation in the shared information box. */
+.updates-preference { display:grid; gap:var(--dialog-space-10); margin-block-start:calc(var(--section-gap) - var(--dialog-space-15)); }
 .updates-preference > .notice { margin:0; }
 .updates-dialog > .dialog-scroll { grid-auto-rows:max-content; }
 .updates-dialog .updates-status > .notice { margin:0; }

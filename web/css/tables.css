@@ -542,13 +542,18 @@ th.table-resizable-heading { position:relative; padding-inline-end:calc(24px + 1
   #import-categories-dialog .pagination > span { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
   #import-categories-dialog .pagination > button { grid-row: 2; }
 }
+/* Tables that show the effect of a change in an accounting dialog: the movements removed and the counterparts kept by
+   a deletion (movements and imports), and the two sides of a transfer being unlinked. They share the table heading
+   height, wrap the description, keep amounts on the right and scroll sideways inside their own region. Only the
+   deletion lists add a height limit and a sticky heading. */
+:is(.deletion-effect-table,.batch-deletion-dialog .summary-table,.transfer-unlink-table) table { width:100%; }
+:is(.deletion-effect-table,.batch-deletion-dialog .summary-table,.transfer-unlink-table) thead th { padding-block:var(--table-header-padding-block); }
+:is(.deletion-effect-table,.batch-deletion-dialog .summary-table,.transfer-unlink-table) :is(th,td):last-child { text-align:right; white-space:pre-wrap; font-variant-numeric:tabular-nums; }
+:is(.deletion-effect-table,.batch-deletion-dialog .summary-table,.transfer-unlink-table) td:nth-child(2) { white-space:normal; overflow-wrap:anywhere; }
 .batch-deletion-dialog .deletion-effect-table { max-height:320px; }
-.deletion-effect-table table { width:100%; }
 .deletion-effect-table th { position:sticky; top:0; z-index:1; background:var(--table-heading-bg); }
-.deletion-effect-table :is(th,td):last-child { text-align:right; white-space:pre-wrap; font-variant-numeric:tabular-nums; }
-.deletion-effect-table td:nth-child(2) { white-space:normal; overflow-wrap:anywhere; }
-/* Retained rows keep native row headers, styled like the deletion table's dates. */
-.batch-deletion-dialog .summary-table tbody th {
+/* Kept and unlinked rows keep native row headers, styled like the deletion table's dates. */
+:is(.batch-deletion-dialog .summary-table,.transfer-unlink-table) tbody th {
   position:static;
   z-index:auto;
   background:transparent;
@@ -560,11 +565,13 @@ th.table-resizable-heading { position:relative; padding-inline-end:calc(24px + 1
   vertical-align:middle;
   border-bottom:1px solid var(--cell-separator)
 }
-.batch-deletion-dialog .summary-table caption.sr-only { padding:0; }
+/* A caption kept for assistive technologies only must not keep the sample caption's padding either. */
+.custom-sample caption.sr-only { padding:0; }
 @media (width >= 1001px) {
-  /* Measured Inter desktop rows: 34.5px heading + 7 x 35px + 2px borders.
+  /* Measured Inter desktop rows: 34.5px heading with 10px block padding + 7 x 35px + 2px borders; the heading grows
+     with --table-header-padding-block, and so does the limit, so exactly seven rows stay in view.
      Multiline descriptions retain their natural height and native scrolling. */
-  .batch-deletion-dialog .deletion-effect-table { max-height:281.5px; }
+  .batch-deletion-dialog .deletion-effect-table { max-height:calc(281.5px + 2 * (var(--table-header-padding-block) - 10px)); }
 }
 
 /* Exact amounts retain their values and alignment across the two font families. */

@@ -280,8 +280,10 @@ function recovery(name,password){
         line('profiles.recovery.profile_label',text('span',name,'recovery-value')),
         line('profiles.recovery.password_label',value));parent.append(sheet);
       include.addEventListener('change',()=>value.textContent=include.checked?secret:'');
-      const commands=text('div','','recovery-commands recovery-screen-only');
-      commands.append(action('profiles.recovery.print','file-list-3-line',()=>{
+      // Back closes only this sheet, with the same condition as the close button and Escape: the dialog it was opened
+      // from comes back with its focus, and the close listeners below clear the password.
+      const commands=text('div','','dialog-footer recovery-screen-only');
+      commands.append(action('common.actions.back','arrow-left-s-line',()=>{if(!operation.busy)dialog.close();}),action('profiles.recovery.print','file-list-3-line',()=>{
       document.documentElement.classList.add('printing-recovery');try{
         window.print();
       }finally{

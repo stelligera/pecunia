@@ -1,6 +1,6 @@
 import {updateStickyFooter,displayText,localError,
   notifyError,
-  validateEditorText, $, accountingModal, actionMarkup, ask, clearError, clearFieldValidation, showFieldValidation, consentForm, effectRows, esc, fmtDate, formatAmountInput, formatMinor, guarded, hasFiscalDeduction, list, money, movementLabel, options, parseAmount, positiveAmount, productSupports, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setView, showError, text, toast
+  validateEditorText, $, accountingModal, actionMarkup, ask, clearError, clearFieldValidation, showFieldValidation, consentForm, effectRows, esc, fmtDate, formatAmountInput, formatMinor, guarded, hasFiscalDeduction, list, money, movementLabel, options, parseAmount, positiveAmount, productSupports, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setView, showError, summaryTable, text, toast
 }
 from './ui.js';
 import {I18n,
@@ -128,10 +128,18 @@ function openUnlink(rows){
   if(rows.length===0||transfers.size!==1||transfers.has(null)||transfers.has(undefined))throw failure('transfer.unlink_mixed');
   const transfer_id=rows[0].transfer_id,owner=capture(),sides=native.movements.filter(row=>row.transfer_id===transfer_id);
   accountingModal('transactions.unlink.title','transactions.dialog_context',(parent,dialog)=>{
+    dialog.classList.replace('modal-standard','modal-large');
     parent.append(text('p',I18n.present('transactions.unlink.intro')));
-        list(parent,sides.map(row=>I18n.join([rowLine(present(row)),I18n.present('transactions.unlink.becomes',{
-      kind:I18n.present(row.amount_minor<0?'transactions.kinds.expense':'transactions.kinds.income')
-    }),I18n.present('transactions.unlink.categories_restored')],' · ')));
+    // The columns of the counterparts kept by a deletion: each side becomes an ordinary movement of its sign.
+    const table=summaryTable(parent,I18n.present('transactions.unlink.movements'),
+      ['common.fields.date','common.fields.description','common.fields.product','common.fields.type','common.fields.amount'],
+      sides.map(row=>{
+        const shown=present(row);
+        return [fmtDate(shown.date),shown.description||shown.id,shown.account||'',
+          I18n.present(row.amount_minor<0?'transactions.kinds.expense':'transactions.kinds.income'),money(shown.amount_minor)];
+      }),[4]);
+    table.closest('.summary-table').classList.add('transfer-unlink-table');table.caption.classList.add('sr-only');
+    parent.append(text('p',I18n.present('transactions.unlink.categories_restored')));
         if(sides.length===2)parent.append(text('p',I18n.present('transactions.unlink.balances_unchanged',{
       first:product(sides[0].product_id).name,second:product(sides[1].product_id).name
     }),'notice info'));

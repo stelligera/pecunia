@@ -496,12 +496,13 @@ function effectRows(parent,effects,{
     heading(parent,'transactions.delete.kept_count',{
       count:effects.surviving_counterparts.length
     });
+    // The heading above already names the table: its caption stays for assistive technologies only.
     if(tabular)summaryTable(parent,I18n.present('transactions.delete.kept_count',{count:effects.surviving_counterparts.length}),
       ['common.fields.date','common.fields.description','common.fields.product','common.fields.type','common.fields.category','common.fields.amount'],
       effects.surviving_counterparts.map(row=>{
         const source=native.movements.find(item=>item.id===row.id),shown=present({...source,...row});
         return [fmtDate(shown.date),shown.description,shown.account,I18n.present(row.becomes==='income'?'transactions.kinds.income':'transactions.kinds.expense'),shown.category||I18n.present('categories.uncategorised'),money(shown.amount_minor)];
-      }),[5]);
+      }),[5]).caption.classList.add('sr-only');
     else{
     list(parent,effects.surviving_counterparts.map(row=>{
       const source=native.movements.find(item=>item.id===row.id),shown=present({

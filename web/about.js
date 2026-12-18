@@ -147,13 +147,14 @@ function openUpdates(){
     dialog.classList.add('updates-dialog');
     const identity=text('div','','about-identity updates-identity');identityLogos(identity);
     const names=text('div','','about-names');
+    // Labels in the first column, values in the second: the two versions line up whatever their length.
     const versions=text('dl','','updates-versions');
     const version=text('dd',boot?.app_version||I18n.present('updates.version.unavailable'),'updates-version');
     const latest=text('dd','','updates-latest-version');
-    const latestValue=text('strong',I18n.present('updates.version.unavailable'));
+    const latestValue=text('span',I18n.present('updates.version.unavailable'));
     const publication=text('span','','updates-publication-date');latest.append(latestValue,publication);
     versions.append(text('dt',I18n.present('updates.version.current')),version,
-      text('dt',I18n.present('updates.version.latest'),'updates-latest-label'),latest);
+      text('dt',I18n.present('updates.version.latest')),latest);
     names.append(text('p','Pecunia','about-wordmark'),versions);identity.append(names);
     const status=text('div','','updates-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const details=text('div','','updates-details');
@@ -200,7 +201,8 @@ function openUpdates(){
       publication.textContent=published?' ('+published+')':'';
       if(next.checking&&!job){
         const bar=text('progress','','updates-activity');I18n.applyAttribute(bar,'aria-label','updates.status.checking');
-        status.append(bar,text('p',I18n.present('updates.status.checking'),'updates-headline'));
+        // The latest version already reads "Checking for updates…": the headline is announced, not shown twice.
+        status.append(bar,text('p',I18n.present('updates.status.checking'),'updates-headline sr-only'));
         timer=setTimeout(poll,POLL_MS);return;
       }
       if(state==='current'){

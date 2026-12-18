@@ -67,12 +67,16 @@ navigation replaces the current history entry and remembers the canonical route 
   The third-party notices are native expandable entries 10 px apart, each with a decorative
   chevron that points right when closed and down when open; titles use a plain hyphen.
 - **Check for updates** retains its context and heading, followed by the original 64 px logo on the left and
-  "Pecunia" with aligned current/latest version labels on the right. Values come from the engine: a failed check
-  shows "Non verificabile" in Italian ("Unable to verify" in English); a current check reports no update without
-  inventing a latest version. The latest-version line uses the existing ink colour and a bold value. A valid
+  "Pecunia" with the current and latest versions on the right, in a two-column grid: muted labels in the first
+  column, values in ink at semibold weight in the second, so both rows read the same way and line up whatever their
+  length, 8 px apart (one column below 600 px). Values come from the engine: a failed check
+  shows "Non verificabile" in Italian ("Unable to verify" in English); a current check shows "Già aggiornata" ("Up to
+  date") only after a valid answer that Pecunia is current, never for a failed, pending or unconfigured check, without
+  inventing a latest version. A valid
   `published_at` adds its UTC calendar date in parentheses beside the version number, formatted with Pecunia's
   locale; the date keeps normal weight. Missing or invalid dates are omitted, never inferred from another value.
-  The dialog checks at once and announces one state through `role="status"`: checking (with a busy indicator), up to
+  The dialog checks at once and announces one state through `role="status"`: checking (the shared loading bar under
+  the identity; the words appear once, in the latest-version line, and the headline is announced only), up to
   date (only after a valid answer), new version (version, release notes as plain text in English and a link to the
   full changelog) or unable to check (the cause, and Retry when a retry can help). A portable copy offers "Download
   update", which delivers the verified ZIP through the browser download with extraction instructions. An installed
@@ -82,7 +86,9 @@ navigation replaces the current history entry and remembers the canonical route 
   another check. Closing the dialog remains available and does not cancel the shared check. Explicit download
   cancellation completes only after its network work has stopped.
   The checkbox "Check for updates automatically" (off by default) is saved at once and does not depend on the
-  profile; its explanation follows it in an information box. Only the footer has a separator. Content groups are
+  profile. It closes the content, before the footer, 24 px (`--section-gap`) below the block above it; its
+  explanation follows in the shared information box and describes the checkbox. Only the footer has a separator.
+  Content groups are
   15 px apart, with 25 px between the version identity and changelog; changelog/action contents are 10 px apart.
   Release notes retain plain text and monospace,
   shrink for short notes and scroll after six lines.
@@ -166,6 +172,18 @@ navigation replaces the current history entry and remembers the canonical route 
   Selection, surviving counterparts, affected plans and the unticked deletion consent retain their existing meaning.
   The named, focusable table scrolls with native keyboard controls. Sections are 20 px apart, with 25 px before
   the balance summary; expired affected plans show "Needs review" with the shared warning badge.
+- The tables of these accounting dialogs (movements removed and counterparts kept by a movements or import
+  deletion, and the two sides of a transfer being unlinked) share one presentation: the table heading height token,
+  the compact sample cells and dividers, the description wrapping, amounts on the right and sideways scrolling inside
+  their own focusable region. A kept or unlinked row's date is its row header. A table under a heading that already
+  names it keeps its caption for assistive technologies only. Only the deletion list keeps its height limit (seven
+  rows on wide screens) and sticky heading; no dialog table sorts, resizes or pages.
+- "Unlink transfer" is a large dialog: the introduction, a table of both sides (date, description, product, the type
+  each side becomes, amount), one sentence on the restored categories, the unchanged balances in an information box,
+  then the consent and the footer. Its texts, consent and engine call are unchanged.
+- The recovery sheet ends with the shared dialog footer: Back on the left closes the sheet by the same path as the
+  close button and Escape (the password shown is cleared and the dialog or page it was opened from gets its focus
+  back), Print on the right. Neither is printed.
 - Category names in the Dashboard spending chart are native links to Transactions. Hover and keyboard focus
   underline them; collapsed categories are hidden from keyboard navigation. Activation focuses the category filter.
   The accepted report supplies the category identity, full calendar month or year and product group scope.
@@ -359,6 +377,12 @@ One floating notification area shows feedback:
 - A contextual error describes the current state of its field, page section or dialog. Repeating the same error
   there replaces it in place; retrying, correcting or closing that context removes it, without leaving a copy in a
   separate notice.
+- A message box or notification takes the type of the actual outcome, not of its dialog: success (green, success
+  icon) for an operation that completed, information for something that needed no action or is in progress, warning
+  for an outcome that needs attention or is uncertain, error for an operation that failed. Database maintenance:
+  completed is a success box, not needed an information box, running an information box, rejected an error,
+  unverified outcomes a warning. Automatic backup at access: completed without warnings is a success, disabled or not
+  due an information, an unconfirmed or unrecorded outcome or warnings a warning, a failure an error.
 - An uncertain outcome (the operation may already have taken effect), the outcome of an independent operation such
   as the automatic backup at access, and a warning are kept as separate notices, each with its own close button,
   when their region is cleared or reused, and stay until dismissed. Changing view also keeps the message shown in
