@@ -193,6 +193,43 @@ class FileHttpTests(unittest.TestCase):
         invalid = raw[:-2] + b',"format_version":1}'
         self.assertEqual(self.parsed('/api/models/import-preview', invalid, session_id=self.sid)[0], 400)
 
+    def test_import_settings_the_file_cannot_decide_are_named_in_the_error_field(self):
+        """A preview or model test refused because the file gives no single answer for one import setting names that
+        setting in `field`; the code, the refusal and the stored data are unchanged, a choice in that setting is
+        accepted, and a refusal that concerns no single setting keeps `field` null."""
+        self.seed(True)
+        base = {**self.configuration(), 'date_format': 'dmy', 'delimiter': ';'}
+        book = workbook_bytes({name: [['Data', 'Importo', 'Descrizione'], ['01/11/2026', -1, 'Spesa']]
+                               for name in ('Conto', 'Carta', 'Note')})
+        cases = (  # (file, name, refused settings, sheet, field, accepted settings or None, accepted sheet)
+            (csv_file('Data;Importo;Descrizione', '01/11/2026;-1.00;A', '02/03/2026;-1.00;B'), 'dates.csv',
+             {'date_format': 'auto'}, None, 'model.date_format', {'date_format': 'dmy'}, None),
+            (csv_file('Data;Descrizione,Importo', '01/11/2026;Spesa,-1', '02/11/2026;Spesa,-2'), 'separator.csv',
+             {'delimiter': 'auto'}, None, 'model.delimiter', None, None),
+            (csv_file('Data;Importo;Descrizione', '01/11/2026;1.234;A'), 'decimal.csv',
+             {'decimal': 'auto'}, None, 'model.decimal', {'decimal': 'dot'}, None),
+            (csv_file('Data;Importo;Descrizione', '01/11/2026;-1;S', 'Data;Importo;Descrizione'), 'headers.csv',
+             {'header_row': None}, None, 'model.header_row', {'header_row': 1}, None),
+            (book, 'sheets.xlsx', {}, None, 'sheet_name', {}, 'Carta'),
+            (csv_file('Data,Importo,Descrizione', '01/11/2026,-1,S'), 'commas.csv', {}, None, None, None, None))
+        before = self.tables()
+        for data, name, refused_settings, sheet, field, accepted_settings, accepted_sheet in cases:
+            file_id = self.upload(data, name)
+            for path in ('/api/models/test', '/api/import/preview'):
+                def body(settings, sheet_name):
+                    value = {'file_id': file_id, 'model': {**base, **settings}, 'sheet_name': sheet_name}
+                    return {**value, 'product_id': self.ids['A']} if path.endswith('preview') else value
+                with self.subTest(file=name, path=path):
+                    status, _, refused = self.parsed(path, body(refused_settings, sheet), session_id=self.sid)
+                    self.assertEqual(status, 400, refused)
+                    self.assertEqual(refused, {'error': {'code': 'data.invalid', 'field': field, 'params': {}}})
+                    self.assertNotIn('Invalid field', json.dumps(refused))  # the engine's own text stays inside
+                    if accepted_settings is not None:
+                        status, _, accepted = self.parsed(path, body(accepted_settings, accepted_sheet),
+                                                          session_id=self.sid)
+                        self.assertEqual(status, 200, accepted)
+        self.assertEqual(self.tables(), before)  # previews and tests write nothing
+
     def test_month_name_dates_through_model_test_preview_and_commit_of_a_protected_profile(self):
         self.seed(True)
         configuration = {**self.configuration(), 'date_format': 'auto', 'delimiter': ';'}  # dates hold commas

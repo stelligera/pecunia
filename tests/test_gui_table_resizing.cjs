@@ -176,9 +176,12 @@ test('XLSX preview retains physical column identities, numeric width and aligned
   await page.locator('[data-view=import]').click();await page.locator('#import-file').setInputFiles(file);
   const head=page.locator('#custom-sample-head');await expect(head.locator('th').first()).toBeVisible();
   const mapping=await page.locator('#custom-mapping-panel select').evaluateAll(nodes=>nodes.map(node=>[node.id,node.value]));
-  const labels=await head.innerText(),data=await page.locator('#custom-sample-body').innerText(),divider=head.locator('button').first();
-  await drag(page,divider,50);await divider.tap();await page.locator('#import-column-width-dialog input').fill('180');await page.locator('#import-column-width-dialog [type=submit]').click();
-  assert.ok(Math.abs(await width(divider)-180)<1);assert.equal(await head.innerText(),labels);assert.equal(await page.locator('#custom-sample-body').innerText(),data);
+  // Labels and data are the text of the real cells: a user-sized table also draws a decorative filler cell after the
+  // last column (CSS only, outside the accessibility tree), which layout-based innerText would count as one more cell.
+  const cellTexts=cells=>cells.allTextContents();
+  const labels=await cellTexts(head.locator('th')),data=await cellTexts(page.locator('#custom-sample-body td')),divider=head.locator('.import-column-resize').first();
+  await drag(page,divider,50);await head.locator('.table-column-width').first().tap();await page.locator('#table-column-width-dialog input').fill('180');await page.locator('#table-column-width-dialog [type=submit]').click();
+  assert.ok(Math.abs(await width(divider)-180)<1);assert.deepEqual(await cellTexts(head.locator('th')),labels);assert.deepEqual(await cellTexts(page.locator('#custom-sample-body td')),data);
   assert.deepEqual(await page.locator('#custom-mapping-panel select').evaluateAll(nodes=>nodes.map(node=>[node.id,node.value])),mapping);
   assert.ok(await head.evaluate(node=>[...node.rows[0].cells].every((cell,index)=>Math.abs(cell.getBoundingClientRect().width-node.closest('table').tBodies[0].rows[0].cells[index].getBoundingClientRect().width)<1)));
   await assertClean(page,observed);
@@ -274,7 +277,7 @@ for(const language of ['it-IT','en-GB'])test('Only Description, Category and Pro
  }finally{await v.close();}
 });
 
-for(const language of ['it-IT','en-GB'])test('Independent column controls, three-paragraph width modal and row action states '+language,async()=>{
+for(const language of ['it-IT','en-GB'])test('Independent column controls, two-paragraph width modal and row action states '+language,async()=>{
  const v=await visit(browser,{scenario:'plain',language,width:1920,hasTouch:true}),{page,runtime,observed}=v;
  try{
   await seed(page);await page.locator('[data-view=transactions]').click();
@@ -299,7 +302,7 @@ for(const language of ['it-IT','en-GB'])test('Independent column controls, three
   await trigger.tap();const dialog=widthDialog(page),input=dialog.locator('input');await expect(input).toBeFocused();
   assert.ok(Math.abs(Number(await input.inputValue())-await width(divider))<=1,'Numeric field reports the effective width');
   const minimum=Number(await input.getAttribute('min')),maximum=Number(await input.getAttribute('max'));
-  const paragraphs=dialog.locator('p.dialog-description');await expect(paragraphs).toHaveCount(3);
+  const paragraphs=dialog.locator('p.dialog-description');await expect(paragraphs).toHaveCount(2);
   const texts=await paragraphs.allInnerTexts(),name=await column.locator('.table-sort > span').first().textContent();
   assert.ok(texts[0].startsWith(name+':')&&texts[1].includes(String(minimum))&&texts[1].includes(String(maximum))&&!texts.join('').includes('\n'),JSON.stringify(texts));
   const gaps=await paragraphs.evaluateAll(nodes=>nodes.slice(1).map((node,index)=>node.getBoundingClientRect().top-nodes[index].getBoundingClientRect().bottom));

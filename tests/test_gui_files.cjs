@@ -48,6 +48,21 @@ async function confirm(page){await page.locator('#confirm-import').click();await
 async function shot(page,name){await page.screenshot({path:join(evidence,name+'.png')});}
 function pythonOracle(operation,path,details={}){const r=spawnSync(resolve('.venv/Scripts/python.exe'),['-B','-E','-s','-m','tests.gui_file_fixtures',operation,path],{input:JSON.stringify(details),encoding:'utf8',windowsHide:true});assert.equal(r.status,0,r.stderr);return r.stdout.trim()?JSON.parse(r.stdout):null;}
 
+test('Every documented import row problem code has a reason in both catalogues',()=>{
+ // The engine's codes are read from its documented table and the shown reasons from the interface's own map, so a
+ // code added on either side without a text, or a text for a code the engine never sends, fails here.
+ const documented=[...readFileSync('docs/FINANCIAL-ENGINE.md','utf8').split('### Row problems and warnings')[1].split('File warnings:')[0]
+   .matchAll(/`([a-z_]+\.[a-z_]+)`/g)].map(match=>match[1]).sort();
+ const source=readFileSync('web/imports.js','utf8').split('const ISSUE_PROBLEM_KEYS=')[1].split('};')[0];
+ const mapped=Object.fromEntries([...source.matchAll(/'([a-z_]+\.[a-z_]+)':'(imports\.issues\.problems\.[a-z_]+)'/g)].map(match=>[match[1],match[2]]));
+ assert.equal(documented.length,23);assert.deepEqual(Object.keys(mapped).sort(),documented);
+ for(const language of ['it-IT','en-GB']){
+  const texts=catalogue(language);
+  for(const key of new Set(Object.values(mapped)))assert.ok(texts[key],language+' '+key);
+  assert.deepEqual(Object.keys(texts).filter(key=>key.startsWith('imports.issues.problems.')).sort(),[...new Set(Object.values(mapped))].sort());
+ }
+});
+
 test('Real CSV mapping, selected source rows, commit, reimport and XLSX download',{timeout:120000},async()=>{
  const instance=await fixture(),context=await italianContext({acceptDownloads:true}),page=await context.newPage(),observed=watch(page);
  try{
@@ -476,7 +491,12 @@ test('Invalid inputs, native row warnings, rejected downloads and model draft co
   await expect(page.locator('#custom-warning')).toContainText('1252');
   await page.locator('#custom-preview').click();
   await expect(page.locator('#preview-errors')).toContainText('1252');
-  await expect(page.locator('#preview-errors')).toContainText('2');
+  // The row problem has its own box, under its source row; the encoding note stays a separate notice.
+  const rowIssues=page.locator('#preview-row-issues');
+  await expect(rowIssues).toHaveClass(/\bdanger\b/);await expect(page.locator('#preview-errors')).not.toHaveClass(/\bdanger\b/);
+  await expect(rowIssues.locator('#preview-row-issues-summary')).toHaveText('1 riga non verrà importata. È stato rilevato 1 errore.');
+  await expect(rowIssues.locator('.row-issue-scroll > ul > li > strong')).toHaveText(['Riga 2']);
+  await expect(rowIssues.locator('.row-issue-scroll > ul > li > ul > li')).toHaveText(['Importo: non è un importo valido nel formato scelto.']);
   await shot(page,'native-row-warnings');
   await page.locator('#cancel-preview').click();
   assert.equal((await native(page,observed.authority)).revision,initial.revision);
@@ -677,8 +697,10 @@ test('Targeted reread: XLSX row nineteen, exact native import, IT/EN and themes'
   assert.deepEqual(await native(page,observed.authority),initial,'Inspecting every sheet and row never writes');
   const reread=observed.calls.filter(c=>c.path==='/api/import/inspect').length;
   await page.locator('#custom-header').fill('9999');await page.locator('#custom-reinspect').click();
-  await expect(page.locator('#custom-mapping-error')).toContainText(language==='it-IT'?'intestazioni':'header');
+  await expect(page.locator('#custom-source-error')).toContainText(language==='it-IT'?'intestazioni':'header');
   await expect(page.locator('#custom-sample-head th')).toHaveCount(0);await page.locator('#custom-preview').click();
+  // The cause stays the only message: no required-column error for the columns an unusable header row cannot offer.
+  await expect(page.locator('#custom-source-error')).toBeVisible();await expect(page.locator('#custom-mapping-error')).toBeHidden();await expect(page.locator('#custom-header')).toBeFocused();
   await expect(page.locator('#preview-panel')).toBeHidden();assert.deepEqual(await native(page,observed.authority),initial);
   await rereadHeader(page,'custom',19);await mapping(page);await page.locator('#custom-reinspect').focus();await expect(page.locator('#custom-reinspect')).toBeFocused();
   if(language==='en-GB')await page.setViewportSize({width:390,height:844});
@@ -783,11 +805,11 @@ test('Targeted reread: empty initial header recovery and closed editor ignores l
   await visit(page,instance.url);const initial=await native(page,observed.authority);
   await page.locator('[data-view=import]').click();await page.locator('#import-file').setInputFiles({name:'blank.csv',mimeType:'text/csv',buffer:csv});
   const headerInvalid=catalogue('it-IT')['errors.import.header_invalid'];
-  await expect(page.locator('#custom-mapping-panel')).toBeVisible();await expect(page.locator('#custom-mapping-error')).toHaveText(headerInvalid);
-  await expect(page.locator('#custom-mapping-error')).toHaveAttribute('role','alert');
-  assert.deepEqual(await notificationsWith(page,headerInvalid),['custom-mapping-error'],'One header notification');
+  await expect(page.locator('#custom-mapping-panel')).toBeVisible();await expect(page.locator('#custom-source-error')).toHaveText(headerInvalid);
+  await expect(page.locator('#custom-source-error')).toHaveAttribute('role','alert');
+  assert.deepEqual(await notificationsWith(page,headerInvalid),['custom-source-error'],'One header notification');
   await page.locator('#custom-preview').click();await expect(page.locator('#preview-panel')).toBeHidden();
-  await rereadHeader(page,'custom',2);await expect(page.locator('#custom-mapping-error')).toBeHidden();await mapping(page);await expect(page.locator('#custom-sample-body')).toContainText('Synthetic blank first row');
+  await rereadHeader(page,'custom',2);await expect(page.locator('#custom-source-error')).toBeHidden();await mapping(page);await expect(page.locator('#custom-sample-body')).toContainText('Synthetic blank first row');
   await page.locator('#custom-reset').click();await page.locator('[data-view=settings]').click();await page.locator('#new-model').click();
   await page.locator('#model-preview-file').setInputFiles({name:'blank.csv',mimeType:'text/csv',buffer:csv});
   await expect(page.locator('#model-preview-mapping-panel')).toBeVisible();await expect(page.locator('#model-editor-error')).toBeVisible();
@@ -821,13 +843,21 @@ test('Category import: required description is contextual in both editors and sp
   await expect(page.locator('#custom-map-description')).toHaveAttribute('aria-required','true');
   assert.equal(await page.locator('#custom-map-description option').first().textContent(),'Seleziona una colonna');
   const count=path=>observed.calls.filter(c=>c.path===path).length;
+  // A missing required column is reported as plain text under its own control, which describes it and is focused.
+  const reason=prefix=>page.locator('#'+prefix+'-field-description .field-validation');
+  const described=async prefix=>{
+   const control=page.locator('#'+prefix+'-map-description'),id=await reason(prefix).getAttribute('id');
+   await expect(control).toHaveAttribute('aria-invalid','true');
+   assert.ok((await control.getAttribute('aria-describedby')).split(' ').includes(id),'The control is described by its reason');
+  };
   const previews=count('/api/import/preview');await page.locator('#custom-preview').click();
-  await expect(page.locator('#custom-mapping-error')).toContainText('descrizione');
+  await expect(reason('custom')).toContainText('descrizione');await expect(page.locator('#custom-mapping-error')).toBeHidden();await described('custom');
   await expect(page.locator('#custom-map-description')).toBeFocused();
   assert.equal(count('/api/import/preview'),previews);
   await page.locator('#custom-template-name').fill('Synthetic mapping');await page.locator('#save-custom-template').click();
-  await expect(page.locator('#custom-mapping-error')).toContainText('descrizione');assert.equal(count('/api/models/validate'),0);
-  await page.selectOption('#custom-map-description','3');await expect(page.locator('#custom-mapping-error')).toBeHidden();
+  await expect(reason('custom')).toContainText('descrizione');assert.equal(count('/api/models/validate'),0);
+  await page.selectOption('#custom-map-description','3');await expect(reason('custom')).toHaveCount(0);
+  await expect(page.locator('#custom-map-description')).not.toHaveAttribute('aria-invalid','true');
   await page.selectOption('#custom-amount-mode','split');await page.selectOption('#custom-map-income','2');
   await page.locator('#custom-preview').click();await expect(page.locator('#preview-body tr')).toHaveCount(1);await page.locator('#cancel-preview').click();
   await page.locator('[data-view=settings]').click();
@@ -836,13 +866,13 @@ test('Category import: required description is contextual in both editors and sp
   await expect(page.locator('#model-preview-mapping-panel')).toBeVisible();
   await mapping(page,'model-preview');
   await page.selectOption('#model-preview-map-description','');const tests=count('/api/models/test');await page.locator('#model-test').click();
-  await expect(page.locator('#model-preview-mapping-error')).toContainText('descrizione');
+  await expect(reason('model-preview')).toContainText('descrizione');await expect(page.locator('#model-preview-mapping-error')).toBeHidden();await described('model-preview');
   await expect(page.locator('#model-preview-map-description')).toBeFocused();
   assert.equal(count('/api/models/test'),tests);
   await page.locator('#model-name').fill('Synthetic missing description');await page.locator('#apply-model-editor').click();
-  await expect(page.locator('#model-preview-mapping-error')).toContainText('descrizione');assert.equal(count('/api/models/validate'),0);
-  await page.selectOption('#model-preview-decimal','comma');await expect(page.locator('#model-preview-mapping-error')).toBeVisible();await page.selectOption('#model-preview-decimal','dot');
-  await page.locator('#model-preview-mapping-error').scrollIntoViewIfNeeded();
+  await expect(reason('model-preview')).toContainText('descrizione');assert.equal(count('/api/models/validate'),0);
+  await page.selectOption('#model-preview-decimal','comma');await expect(reason('model-preview')).toBeVisible();await page.selectOption('#model-preview-decimal','dot');
+  await reason('model-preview').scrollIntoViewIfNeeded();
   await shot(page,'mapping-description-required');
   await page.selectOption('#model-preview-map-description','3');
   await page.locator('#model-test').click();
@@ -1946,7 +1976,7 @@ test('Without products no new import file is read; history stays available and a
    await page.locator('[data-view=import]').click();
    const empty=page.locator('#import-no-products'),create=empty.getByRole('button',{name:text['dashboard.intro.create_product'],exact:true});
    await expect(empty).toBeVisible();await expect(empty.locator('p')).toHaveText(hint);await expect(create).toHaveAccessibleDescription(hint);
-   for(const selector of ['#dropzone','.import-options','.custom-import-format'])await expect(page.locator('#upload-panel '+selector)).toBeHidden();
+   for(const selector of ['#dropzone','.import-options','#import-model-picker'])await expect(page.locator('#upload-panel '+selector)).toBeHidden();
    await expect(page.locator('#import-file')).toBeDisabled();
    await overflow(page);await page.screenshot({path:join(evidence,'no-products-'+language+'.png')});
    // A drop and a stale, re-enabled input are both refused before any file is sent or read.

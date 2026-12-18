@@ -956,6 +956,8 @@ function fieldValidationMessage(field){
   if(field.type==="date"&&(validity.badInput||validity.rangeUnderflow||validity.rangeOverflow)){
     return I18n.present("validation.date_invalid",{first:fmtDate(field.min),last:fmtDate(field.max)});
   }
+  // A view's own rule (an import column that is required) sets a localised custom validity: that is the reason.
+  if(validity.customError)return field.validationMessage;
   return I18n.present(validity.valueMissing?"validation.field_required":"validation.field_invalid");
 }
 // Shows the localised reason beside a field that failed native validation, without moving focus: the invalid
@@ -1166,8 +1168,18 @@ function updateStickyFooter(scroller){
   footer.style.position=fits?'':'static';
   scroller.style.scrollPaddingBlockEnd=(fits?height:0)+'px';
 }
+// A dialog heading casts the pinned-bar shade while its body is scrolled (see components.css). Scroll events do not
+// bubble, but one capturing, passive listener on the document receives them from every dialog body; the attribute is
+// written only when the state changes.
+function markScrolledDialogHeading(event){
+  const body=event.target;
+  if(!(body instanceof Element)||!body.matches('.dialog-shell>.dialog-scroll'))return;
+  const heading=body.parentElement.querySelector(':scope>.dialog-header'),scrolled=body.scrollTop>0;
+  if(heading&&heading.hasAttribute('data-scrolled')!==scrolled)heading.toggleAttribute('data-scrolled',scrolled);
+}
 function bindUiEvents(){
   bindModalPresentation();
+  document.addEventListener('scroll',markScrolledDialogHeading,{capture:true,passive:true});
   // CSS cannot derive a sticky sibling's wrapped height. Reserve its measured
   // space in the native scroll viewport, without intercepting Tab or scrolling.
   const footerObserver=new ResizeObserver(entries=>{

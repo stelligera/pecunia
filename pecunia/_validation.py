@@ -79,5 +79,5 @@ def is_integer(value: object) -> bool:
 
 
 def invalid(field: str, problem: str) -> StorageError:
-    """Return a `data.invalid` error whose message names the field and the problem."""
-    return StorageError("data.invalid", f"Invalid field '{field}': {problem}")
+    """Return a `data.invalid` error whose message names the field and the problem; `field` is also kept as data."""
+    return StorageError("data.invalid", f"Invalid field '{field}': {problem}", field=field)

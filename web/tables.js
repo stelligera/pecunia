@@ -47,86 +47,120 @@ function bindTableSort(table,columns,onChange){
   renderHeaders();
   return {sort,clear};
 }
-function bindColumnResize(head,{maximum=Number.MAX_SAFE_INTEGER,minimum=()=>48,applyWidth=null,onChange=()=>{},openWidth=null,fit=null}={}){
-  let drag=null,moved=false;
+// Without a minimum of its own, a column is at least 48 px and never narrower than its heading's padding, which keeps
+// the room of the width button and divider: a smaller request could not be honoured and would shift the table width.
+const paddedMinimum=head=>index=>{
+  const style=getComputedStyle(head.querySelectorAll("th")[index]);
+  return Math.max(48,Math.ceil(parseFloat(style.paddingInlineStart)+parseFloat(style.paddingInlineEnd)));
+};
+const pixels=value=>parseFloat(value)||0;
+// Text widths for fitting a column, measured on a canvas with the text's own computed font and spacing, so values that
+// are not on the page (the movements table's other pages) are measured like those that are. The canvas is made on
+// first use, not when the module loads.
+let measureContext=null;
+function textStyle(element){
+  const style=getComputedStyle(element);
+  // Computed styles are live: retain values, never a row node that pagination will detach.
+  return {font:style.font,letterSpacing:style.letterSpacing,wordSpacing:style.wordSpacing,textTransform:style.textTransform,
+    inline:pixels(style.paddingLeft)+pixels(style.paddingRight)+pixels(style.borderLeftWidth)+pixels(style.borderRightWidth)};
+}
+function textWidth(value,style,tabular=false){
+  let string=String(value).replace(/\s+/g,' ');
+  if(style.textTransform==='uppercase')string=string.toLocaleUpperCase(I18n.locale);
+  measureContext??=document.createElement('canvas').getContext('2d');
+  measureContext.font=style.font;
+  let width=measureContext.measureText(string).width;
+  if(tabular){
+    const digits=string.match(/[0-9]/g)||[],digitWidth=Math.max(...'0123456789'.split('').map(digit=>measureContext.measureText(digit).width));
+    width=Math.max(width,measureContext.measureText(string.replace(/[0-9]/g,'')).width+digits.length*digitWidth);
+  }
+  return width+string.length*pixels(style.letterSpacing)+(string.match(/ /g)||[]).length*pixels(style.wordSpacing);
+}
+// A source sample shows every row it has, so its column fits the text in its own cells: the heading and the sample
+// values, each with its cell's padding (the heading's padding keeps the room of the width button and divider). One
+// pixel more, as for the movements table's minima, so rounding never brings back the ellipsis.
+function renderedContentWidth(head,index){
+  const table=head.closest('table');
+  let width=0;
+  for(const row of [...table.tHead.rows,...table.tBodies[0].rows]){
+    const cell=row.cells[index],content=cell?.querySelector(':scope > span');
+    if(content)width=Math.max(width,textWidth(content.textContent,textStyle(content))+textStyle(content).inline+textStyle(cell).inline);
+  }
+  return Math.ceil(width)+1;
+}
+// One interaction for every resizable table: the width button opens the width dialog, the divider is dragged or moved
+// with the arrow keys, and a double click on it fits the column. A single click on the divider does nothing.
+// A table that manages its own layout (movements) passes applyWidth, fit and openWidth; a source sample uses the
+// defaults below, which set the column widths directly.
+function bindColumnResize(head,{maximum=Number.MAX_SAFE_INTEGER,minimum=paddedMinimum(head),applyWidth=null,onChange=()=>{},openWidth=null,fit=null}={}){
+  let drag=null;
   const cells=()=>[...head.querySelectorAll("th")];
   const widths=()=>cells().map(cell=>cell.getBoundingClientRect().width);
-  function resize(handle,start,delta){
-    const index=handle.parentElement.cellIndex,next=start.slice();
-    next[index]=Math.min(typeof maximum==='function'?maximum(index):maximum,Math.max(minimum(index),start[index]+delta));
+  function resize(index,start,width){
+    const next=start.slice();
+    next[index]=Math.min(typeof maximum==='function'?maximum(index):maximum,Math.max(minimum(index),width));
     if(applyWidth){applyWidth(index,next[index],start);return;}
     cells().forEach((cell,i)=>{
       cell.style.width=next[i]+"px";
     });
-    head.closest("table").style.width=next.reduce((sum,width)=>sum+width,0)+"px";
+    // Once the user sizes a column every column keeps exactly its width: the style sheet then ends each row with an
+    // empty generated cell without a width, which alone takes the space left in the box (see tables.css).
+    head.closest("table").classList.add("table-user-widths");
     onChange(next);
   }
+  fit??=index=>resize(index,widths(),renderedContentWidth(head,index));
+  openWidth??=(index,trigger)=>{
+    // showModal suspends a model editor with hidden: measure while its table still has a layout, and apply both the
+    // typed width and Fit to these widths (hidden columns would otherwise all measure zero).
+    const start=widths(),set=width=>{if(trigger.isConnected)resize(index,start,width);};
+    const dialog=columnWidthDialog({start:start[index],minimum:minimum(index),maximum:typeof maximum==='function'?maximum(index):maximum,
+      name:trigger.parentElement.querySelector(':scope > span').textContent,apply:set,fit:()=>set(renderedContentWidth(head,index))});
+    dialog.addEventListener('close',()=>restoreFocus(()=>trigger),{once:true});
+  };
   head.addEventListener("pointerdown",event=>{
     const handle=event.target.closest(".import-column-resize");
-  if(!handle||event.button!==0||!event.isPrimary)return;
-  event.stopPropagation();
-  moved=false;
-  drag={
-      x:event.clientX,widths:widths(),handle,pointerId:event.pointerId
-    };
-  handle.setPointerCapture(event.pointerId);
+    if(!handle||event.button!==0||!event.isPrimary)return;
+    event.stopPropagation();
+    drag={x:event.clientX,widths:widths(),index:handle.parentElement.cellIndex,handle,pointerId:event.pointerId};
+    handle.setPointerCapture(event.pointerId);
   });
   head.addEventListener("pointermove",event=>{
-    const handle=event.target.closest(".import-column-resize");
-  if(drag&&handle?.hasPointerCapture(event.pointerId)){
-      const delta=event.clientX-drag.x;
-      if(delta!==0)moved=true;
-      resize(handle,drag.widths,delta);
-    }
+    if(drag?.handle.hasPointerCapture(event.pointerId)&&event.clientX!==drag.x)resize(drag.index,drag.widths,drag.widths[drag.index]+event.clientX-drag.x);
   });
-  head.addEventListener("pointercancel",()=>{moved=true;drag=null;});
-  head.addEventListener("lostpointercapture",()=>{
-    drag=null;
-  });
+  head.addEventListener("pointercancel",()=>{drag=null;});
+  head.addEventListener("lostpointercapture",()=>{drag=null;});
   head.addEventListener("click",event=>{
-    const handle=event.target.closest(".import-column-resize");
-    if(!handle)return;
+    const button=event.target.closest(".table-column-width");
+    if(!button)return;
     event.stopPropagation();
-    // Pointer capture produces a click after dragging too. Only an ordinary
-    // click/tap or keyboard activation opens the alternative numeric control.
-    if(event.detail!==0&&moved){moved=false;return;}
-    moved=false;
-    // showModal suspends a model editor with hidden. Measure while its table
-    // still has a layout; hidden columns would otherwise all measure zero.
-    const start=widths();
-    if(openWidth){openWidth(handle,start,value=>resize(handle,start,value-start[handle.parentElement.cellIndex]),event);return;}
-    if(openWidth===false)return;
-    columnWidthDialog({
-      start:start[handle.parentElement.cellIndex],
-      apply:value=>{
-        // A replaced preview must not receive an old dialog's layout changes.
-        if(head.isConnected&&head.contains(handle))resize(handle,start,value-start[handle.parentElement.cellIndex]);
-      }
-    });
+    openWidth(button.parentElement.cellIndex,button);
   });
-  if(fit)head.addEventListener("dblclick",event=>{
-    const handle=event.target.closest(".import-column-resize");
-    if(handle){event.preventDefault();event.stopPropagation();fit(handle);}
+  head.addEventListener("dblclick",event=>{
+    const divider=event.target.closest(".import-column-resize,.table-fit-divider");
+    if(!divider)return;
+    event.preventDefault();event.stopPropagation();
+    fit(divider.parentElement.cellIndex);
   });
   head.addEventListener("keydown",event=>{
     const handle=event.target.closest(".import-column-resize");
-  if(!handle||!["ArrowLeft","ArrowRight"].includes(event.key))return;
-  event.preventDefault();event.stopPropagation();
-  resize(handle,widths(),event.key==="ArrowLeft"?-16:16);
+    if(!handle||!["ArrowLeft","ArrowRight"].includes(event.key))return;
+    event.preventDefault();event.stopPropagation();
+    const index=handle.parentElement.cellIndex,start=widths();
+    resize(index,start,start[index]+(event.key==="ArrowLeft"?-16:16));
   });
   return {cancel:()=>{
     if(drag?.handle.hasPointerCapture(drag.pointerId))drag.handle.releasePointerCapture(drag.pointerId);
-    drag=null;moved=false;
+    drag=null;
   }};
 }
 
-function columnWidthDialog({start,minimum=48,maximum=Number.MAX_SAFE_INTEGER,apply,fit=null,name=''}){
-  return accountingModal(fit?'common.table.width_title':'imports.preview.column_width_title',
-    fit?'common.table.context':'imports.dialog_context',(parent,dialog)=>{
-    dialog.id=fit?'table-column-width-dialog':'import-column-width-dialog';
-    // Table columns describe the column, the permitted range and data safety in three ordinary paragraphs.
-    const paragraphs=fit?[['common.table.width_description',{name}],['common.table.width_range',{minimum,maximum}],['common.table.width_data',{}]]
-      :[['imports.preview.column_width_description',{}]];
+// The one width dialog of every resizable table: the column's name, the accepted range (only a minimum when the table
+// sets no maximum), a number field, Fit and Confirm.
+function columnWidthDialog({start,minimum=48,maximum=Number.MAX_SAFE_INTEGER,apply,fit,name}){
+  return accountingModal('common.table.width_title','common.table.context',(parent,dialog)=>{
+    dialog.id='table-column-width-dialog';
+    const range=maximum<Number.MAX_SAFE_INTEGER?['common.table.width_range',{minimum,maximum}]:['common.table.width_minimum',{minimum}];
+    const paragraphs=[['common.table.width_description',{name}],range];
     const descriptions=paragraphs.map(([key,params],index)=>{
       const paragraph=text('p',I18n.present(key,params),'dialog-description');paragraph.id=dialog.id+'-description-'+index;return paragraph;
     });
@@ -136,14 +170,11 @@ function columnWidthDialog({start,minimum=48,maximum=Number.MAX_SAFE_INTEGER,app
     form.append(field('imports.preview.column_width',width));
     const footer=text('div','','dialog-footer');
     const cancel=action('common.actions.cancel','close-line',()=>dialog.close());
+    const auto=action('common.table.fit','expand-width-line',()=>{fit();dialog.close();});
+    auto.classList.add('table-column-fit');
+    I18n.applyAttribute(auto,'aria-label','common.table.fit_content');
     const confirm=action('common.actions.confirm','checkbox-circle-line',()=>{},'primary');confirm.type='submit';
-    footer.append(cancel);
-    if(fit){
-      const auto=action('common.table.fit','expand-width-line',()=>{fit();dialog.close();});
-      auto.classList.add('table-column-fit');
-      I18n.applyAttribute(auto,'aria-label','common.table.fit_content');footer.append(auto);
-    }
-    footer.append(confirm);form.append(footer);parent.append(...descriptions,form);
+    footer.append(cancel,auto,confirm);form.append(footer);parent.append(...descriptions,form);
     form.addEventListener('submit',event=>{
       event.preventDefault();
       if(!form.reportValidity()||!Number.isSafeInteger(width.valueAsNumber))return;
@@ -159,66 +190,57 @@ const SHARED_WIDTH_WEIGHTS={description:40,category:35,product:25};
 const CONTENT_COLUMNS=new Set(['date','amount','kind','status']);
 // The sort indicator (16 CSS px) and its gap (6 CSS px) follow every sortable heading label.
 const SORT_INDICATOR=22;
-const pixels=value=>parseFloat(value)||0;
 
+// A heading's label: the sort button's text, or in a table without sorting the heading's own text span.
+const headingLabel=header=>header.querySelector('.table-sort > span:first-child, :scope > .table-heading-label');
 // The table always fills its region exactly: fixed columns take their required widths and Description, Category and
 // Product share the rest. Resizing one of them moves width between them only, so the table never grows sideways.
+// A column's key comes from its sort button or, in a table without sorting (the import review), from the heading's
+// data-table-column; only a sortable heading reserves room for the sort indicator.
 function bindTableResize(table,{rows,values,fixed={},equal=[],shares=SHARED_WIDTH_WEIGHTS}){
   const head=table.tHead,headers=[...head.rows[0].cells],region=table.parentElement;
-  const columns=headers.map((header,index)=>({header,index,key:header.querySelector('[data-table-sort]')?.dataset.tableSort}));
+  const columns=headers.map((header,index)=>{
+    const sort=header.querySelector('[data-table-sort]');
+    return {header,index,key:sort?.dataset.tableSort??header.dataset.tableColumn,sortable:Boolean(sort)};
+  });
   const shared=columns.filter(column=>Object.hasOwn(SHARED_WIDTH_WEIGHTS,column.key)).map(column=>column.index);
   // Least recently adjusted first: viewport or column changes are absorbed in this order, Description by default.
   const equalShares=shared.every(index=>shares[columns[index].key]===shares[columns[shared[0]].key]);
   const initialOrder=[...shared].sort((a,b)=>shares[columns[b].key]-shares[columns[a].key]);
   let custom=null,recent=initialOrder.slice(),layout=null,dialog=null,metrics=null,source=null,signature='',preparedBody=null;
-  const context=document.createElement('canvas').getContext('2d');
-  function measure(value,style,tabular=false){
-    const string=String(value).replace(/\s+/g,' ');
-    context.font=style.font;
-    let width=context.measureText(string).width;
-    if(tabular){
-      const digits=string.match(/[0-9]/g)||[],digitWidth=Math.max(...'0123456789'.split('').map(digit=>context.measureText(digit).width));
-      width=Math.max(width,context.measureText(string.replace(/[0-9]/g,'')).width+digits.length*digitWidth);
-    }
-    return width+string.length*pixels(style.letterSpacing)+(string.match(/ /g)||[]).length*pixels(style.wordSpacing);
-  }
   function styles(){
-    function snapshot(element){
-      const style=getComputedStyle(element);
-      // Computed styles are live: retain values, never a row node that pagination will detach.
-      return {font:style.font,letterSpacing:style.letterSpacing,wordSpacing:style.wordSpacing,
-        inline:pixels(style.paddingLeft)+pixels(style.paddingRight)+pixels(style.borderLeftWidth)+pixels(style.borderRightWidth)};
-    }
     return columns.map(({header,index})=>{
-      const label=header.querySelector('.table-sort > span'),cell=table.tBodies[0]?.rows[0]?.cells[index];
-      const sample=cell?.querySelector('span:not(.sr-only)')||cell||header;
+      const label=headingLabel(header),cell=table.tBodies[0]?.rows[0]?.cells[index];
+      // A column of lists (the review's categories) is measured on its list, whose padding keeps the arrow's room.
+      const sample=cell?.querySelector('span:not(.sr-only),select')||cell||header;
       // Content width adds the cell padding and, for a badge, the badge's own padding and border. Centred content
       // gets the same indicator clearance that centres its heading label, so it is not flush with both edges.
-      const cellStyle=snapshot(sample),centred=cell&&getComputedStyle(cell).textAlign==='center';
-      const extra=(cell?snapshot(cell).inline:0)+(sample!==cell?cellStyle.inline:0)+(centred?SORT_INDICATOR:0);
+      const cellStyle=textStyle(sample),centred=cell&&getComputedStyle(cell).textAlign==='center';
+      const extra=(cell?textStyle(cell).inline:0)+(sample!==cell?cellStyle.inline:0)+(centred?SORT_INDICATOR:0);
       const sort=header.querySelector('.table-sort');
-      return {heading:snapshot(label||header),header:snapshot(header),sort:sort?snapshot(sort).inline:0,cell:cellStyle,extra};
+      return {heading:textStyle(label||header),header:textStyle(header),sort:sort?textStyle(sort).inline:0,cell:cellStyle,extra};
     });
   }
   function updateMetrics(){
     const data=rows(),appearance=styles();
-    const next=appearance.map(style=>[style.heading.font,style.heading.letterSpacing,style.heading.wordSpacing,style.header.inline,style.sort,style.cell.font,style.cell.letterSpacing,style.cell.wordSpacing,style.extra]).flat().join('|')+'|'+I18n.locale;
+    const next=appearance.map(style=>[style.heading.font,style.heading.letterSpacing,style.heading.wordSpacing,style.heading.textTransform,style.header.inline,style.sort,style.cell.font,style.cell.letterSpacing,style.cell.wordSpacing,style.extra]).flat().join('|')+'|'+I18n.locale;
     if(metrics&&source===data&&signature===next)return;
-    metrics=columns.map(({header,index,key})=>{
-      const style=appearance[index],label=header.querySelector('.table-sort > span');
+    metrics=columns.map(({header,index,key,sortable})=>{
+      const style=appearance[index],label=headingLabel(header);
       // One readable heading line: label, padding (which reserves the width button and divider when resizable) and indicator.
-      let minimum=key?measure(label.textContent.toLocaleUpperCase(I18n.locale),style.heading)+style.header.inline+style.sort+SORT_INDICATOR
-        :fixed[index]||measure(header.textContent.trim().toLocaleUpperCase(I18n.locale),style.heading)+style.header.inline;
+      // The heading style's text-transform gives the capitals that are measured.
+      let minimum=key?textWidth(label.textContent,style.heading)+style.header.inline+style.sort+(sortable?SORT_INDICATOR:0)
+        :fixed[index]||textWidth(header.textContent.trim(),style.heading)+style.header.inline;
       if(CONTENT_COLUMNS.has(key)&&values[key]){
         // Only fixed content columns scan the complete result, and only on data/font changes, never on a page-only render.
         const seen=new Set();
         for(const row of data){
           const value=values[key](row);
           if(seen.has(value))continue;
-          seen.add(value);minimum=Math.max(minimum,measure(value,style.cell,key==='amount')+style.extra);
+          seen.add(value);minimum=Math.max(minimum,textWidth(value,style.cell,key==='amount')+style.extra);
         }
       }
-      return {minimum:Math.ceil(minimum+(fixed[index]?0:1)),style:style.cell};
+      return {minimum:Math.ceil(minimum+(fixed[index]?0:1)),style:style.cell,extra:style.extra};
     });
     source=data;signature=next;
   }
@@ -327,7 +349,8 @@ function bindTableResize(table,{rows,values,fixed={},equal=[],shares=SHARED_WIDT
     let width=minimum(index);
     for(const row of rows()){
       const displayed=values[columns[index].key](row);
-      for(const line of Array.isArray(displayed)?displayed:[displayed])width=Math.max(width,measure(line,metrics[index].style)+56);
+      // 56 px of cell room, or more when the column's control needs it (a list's padding and arrow).
+      for(const line of Array.isArray(displayed)?displayed:[displayed])width=Math.max(width,textWidth(line,metrics[index].style)+Math.max(56,metrics[index].extra));
     }
     // Fit is capped by the shared budget; apply() clamps it to the same range as every other input.
     apply(index,width);
@@ -365,16 +388,15 @@ function bindTableResize(table,{rows,values,fixed={},equal=[],shares=SHARED_WIDT
     if(!layout)return;
     const bounds=limits(index);
     dialog=columnWidthDialog({start:layout.widths[index],...bounds,
-      name:headers[index].querySelector('.table-sort > span').textContent,
+      name:headingLabel(headers[index]).textContent,
       apply:width=>apply(index,width),fit:()=>fit(index)});
     const current=dialog;
     current.addEventListener('close',()=>{if(dialog===current)dialog=null;restoreFocus(()=>trigger);},{once:true});
   }
   for(const index of shared){
-    const header=headers[index],params={name:header.querySelector('.table-sort > span').textContent};
+    const header=headers[index],params={name:headingLabel(header).textContent};
     const button=document.createElement('button');button.type='button';button.className='table-column-width';I18n.applyHTML(button,remixIcon('arrow-right-up-box-line'));
     I18n.applyAttribute(button,'aria-label','common.table.resize_column',params);
-    button.addEventListener('click',event=>{event.stopPropagation();openWidth(index,button);});
     let divider;
     if(shared.includes(index+1)){
       // A boundary between two adjustable columns can be dragged; it resizes this column against the next one.
@@ -383,13 +405,12 @@ function bindTableResize(table,{rows,values,fixed={},equal=[],shares=SHARED_WIDT
     }else{
       // The boundary with a fixed column does not move: it only offers double-click fit, like the width button's Fit.
       divider=text('span','','table-fit-divider');divider.setAttribute('aria-hidden','true');
-      divider.addEventListener('dblclick',event=>{event.preventDefault();event.stopPropagation();fit(index);});
     }
     header.classList.add('table-resizable-heading');header.append(button,divider);
   }
   const interaction=bindColumnResize(head,{
     minimum:index=>limits(index).minimum,maximum:index=>limits(index).maximum,
-    applyWidth:apply,openWidth:false,fit:handle=>fit(handle.parentElement.cellIndex)
+    applyWidth:apply,openWidth,fit
   });
   function reveal(event){
     const target=event.target.closest('.table-cell-text[role=button]');
@@ -403,7 +424,7 @@ function bindTableResize(table,{rows,values,fixed={},equal=[],shares=SHARED_WIDT
   }
   table.addEventListener('click',reveal);table.addEventListener('keydown',reveal);
   const observer=new ResizeObserver(render);observer.observe(region);
-  for(const label of head.querySelectorAll('.table-sort > span:first-child'))observer.observe(label);
+  for(const header of headers)if(headingLabel(header))observer.observe(headingLabel(header));
   document.fonts.ready.then(render);
   function clear(){
     interaction.cancel();dialog?.close();custom=null;recent=initialOrder.slice();layout=null;source=null;metrics=null;preparedBody=null;

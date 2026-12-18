@@ -2,6 +2,13 @@
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
+// The pinned Dashboard keeps the forecast checkbox for keyboard users only (:focus-visible): after a mouse click a
+// scripted focus() is not keyboard focus. Reach the checkbox the way a keyboard user does, backwards and forwards.
+async function keyboardFocus(page,locator){
+ await locator.focus();await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');
+ await expect(locator).toBeFocused();
+ assert.equal(await locator.evaluate(node=>node.matches(':focus-visible')),true,'Keyboard focus is visible');
+}
 const {join}=require('node:path');
 const {writeFileSync}=require('node:fs');
 const {visit,assertClean,overflow}=require('./gui_preview/runtime.cjs');
@@ -82,7 +89,7 @@ for(const [language,theme] of [['it-IT','light'],['en-GB','dark']])test('Natural
   assert.match(await controls.evaluate(e=>getComputedStyle(e,'::after').backgroundImage),/linear-gradient/);
   await scroll(page,0);await expect(controls).not.toHaveAttribute('data-stuck');await expect(checkbox).toBeVisible();await expect(checkbox).toBeChecked();
   await expect(page.locator('#forecast-note')).toBeVisible();
-  await checkbox.focus();await scroll(page,600);await expect(controls).toHaveAttribute('data-stuck');
+  await keyboardFocus(page,checkbox);await scroll(page,600);await expect(controls).toHaveAttribute('data-stuck');
   await expect(checkbox).toBeFocused();await expect(checkbox).toBeVisible();await expect(page.locator('#forecast-note')).toBeVisible();
   await page.keyboard.press('Space');await expect(checkbox).not.toBeChecked();
   await page.keyboard.press('Tab');
@@ -296,7 +303,7 @@ test('Dashboard returns from compact pinning without a generated layer covering 
      assert.equal(await page.locator('#metrics').textContent(),figures,'Scrolling preserves financial figures');
     }
    }
-   await checkbox.focus();await scroll(page,1400);await expect(controls).toHaveAttribute('data-stuck');
+   await keyboardFocus(page,checkbox);await scroll(page,1400);await expect(controls).toHaveAttribute('data-stuck');
    await expect(checkbox).toBeVisible();await expect(checkbox).toBeFocused();
    await scroll(page,0);await expect(controls).not.toHaveAttribute('data-stuck');await expect(checkbox).toBeFocused();
    await page.emulateMedia({reducedMotion:'reduce'});

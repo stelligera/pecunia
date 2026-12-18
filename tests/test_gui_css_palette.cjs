@@ -141,7 +141,7 @@ test('Avatar crop has equivalent single-click and keyboard steps without writing
 });
 
 
-test('Import column widths: numeric click and touch alternative preserves drag, arrows, mappings and data in IT/EN',{timeout:120000},async()=>{
+test('Import column widths: width button, drag, arrows and double-click fit preserve mappings and data in IT/EN',{timeout:120000},async()=>{
  for(const language of ['it-IT','en-GB']){
   const v=await visit(browser,{scenario:'plain',language,width:language==='it-IT'?1440:390,height:900,hasTouch:true}),{page,runtime,observed}=v,out=artifactDirectory('column-width-'+language.toLowerCase());
   try{
@@ -149,18 +149,27 @@ test('Import column widths: numeric click and touch alternative preserves drag, 
    const before=await runtime.control('ORACLE','oracle');
    const file={name:'synthetic-columns.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description;Currency\n2026-11-28;30.00;Synthetic width check;USD\n')};
    await page.locator('[data-view=import]').click();await page.locator('#import-file').setInputFiles(file);await expect(page.locator('#custom-sample-head th')).toHaveCount(4);
-   const head=page.locator('#custom-sample-head'),handle=head.locator('button').first(),cell=head.locator('th').first();
-   const originalText=await page.locator('#custom-sample-body').innerText();
+   const head=page.locator('#custom-sample-head'),handle=head.locator('.import-column-resize').first(),button=head.locator('.table-column-width').first(),cell=head.locator('th').first();
+   // The data are the text of the real cells. A user-sized table also draws a decorative filler cell after the last
+   // column (CSS only, outside the accessibility tree), which layout-based innerText would count as one more cell.
+   const sampleCells=()=>page.locator('#custom-sample-body td').allTextContents();
+   const originalText=await sampleCells();
    const mappings=await page.locator('#custom-mapping-panel select').evaluateAll(nodes=>nodes.map(node=>[node.id,node.value]));
    await handle.scrollIntoViewIfNeeded();const box=await handle.boundingBox(),initial=(await cell.boundingBox()).width;
    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+32,box.y+box.height/2);await page.mouse.up();
-   await expect(page.locator('#import-column-width-dialog')).toHaveCount(0);
+   await expect(page.locator('#table-column-width-dialog')).toHaveCount(0);
    assert.ok(Math.abs((await cell.boundingBox()).width-initial-32)<1,'Dragging keeps its original delta and does not open a dialog');
+   const dragged=(await cell.boundingBox()).width;
+   await handle.click();await handle.tap();
+   await expect(page.locator('#table-column-width-dialog')).toHaveCount(0);
+   assert.ok(Math.abs((await cell.boundingBox()).width-dragged)<1,'A click or tap on the divider changes nothing and opens no dialog');
    await handle.focus();
    const start=(await cell.boundingBox()).width;
    await page.keyboard.press('ArrowRight');
    assert.ok(Math.abs((await cell.boundingBox()).width-start-16)<1,'Arrow resizing remains 16 CSS px');
-   await page.keyboard.press('Enter');const dialog=page.locator('#import-column-width-dialog'),input=dialog.locator('[name=column_width]');await expect(input).toBeFocused();
+   await page.keyboard.press('Enter');await expect(page.locator('#table-column-width-dialog')).toHaveCount(0);
+   await button.focus();await page.keyboard.press('Enter');const dialog=page.locator('#table-column-width-dialog'),input=dialog.locator('[name=column_width]');await expect(input).toBeFocused();
+   await expect(dialog.locator('.table-column-fit')).toBeVisible();
    await input.fill('47');await dialog.locator('[type=submit]').click();await expect(dialog).toBeVisible();assert.equal(await input.evaluate(node=>node.validity.rangeUnderflow),true);
    await input.fill('48.5');assert.equal(await input.evaluate(node=>node.validity.stepMismatch),true);
    await input.fill('9007199254740992');
@@ -170,34 +179,41 @@ test('Import column widths: numeric click and touch alternative preserves drag, 
    await input.fill('192');
    await dialog.locator('[type=submit]').click();
    await expect(dialog).toHaveCount(0);
-   await expect(handle).toBeFocused();
+   await expect(button).toBeFocused();
    assert.ok(Math.abs((await cell.boundingBox()).width-192)<1,'Numeric confirmation reuses column resize');
-   await handle.tap();
+   await button.tap();
    await expect(input).toBeFocused();
    await input.fill('240');
    await page.keyboard.press('Escape');
    await expect(dialog).toHaveCount(0);
-   await expect(handle).toBeFocused();
+   await expect(button).toBeFocused();
    assert.ok(Math.abs((await cell.boundingBox()).width-192)<1,'Escape preserves the current width');
-   await handle.click();
+   await button.click();
    await input.fill('260');
-   await dialog.locator('.dialog-footer .secondary').click();
-   await expect(handle).toBeFocused();
+   await dialog.locator('.dialog-footer .secondary').first().click();
+   await expect(button).toBeFocused();
    assert.ok(Math.abs((await cell.boundingBox()).width-192)<1,'Cancel preserves the current width');
-   assert.equal(await page.locator('#custom-sample-body').innerText(),originalText);
+   // Fit, from the dialog or by double-clicking the divider, gives the same width: the column's widest text.
+   await button.click();await dialog.locator('.table-column-fit').click();await expect(dialog).toHaveCount(0);
+   const fitted=(await cell.boundingBox()).width;
+   assert.ok(fitted<192,'Fit narrows the wide column to its content: '+fitted);
+   await handle.dblclick();await expect(dialog).toHaveCount(0);
+   assert.ok(Math.abs((await cell.boundingBox()).width-fitted)<1,'Double-click fits like the Fit button');
+   assert.equal(await head.locator('th').first().locator('.custom-sample-text').evaluate(node=>node.scrollWidth<=node.clientWidth),true,'The fitted heading is not clipped');
+   assert.deepEqual(await sampleCells(),originalText);
    assert.deepEqual(await page.locator('#custom-mapping-panel select').evaluateAll(nodes=>nodes.map(node=>[node.id,node.value])),mappings);
-   await handle.tap();await page.screenshot({path:path.join(out,'numeric-width-'+language+'.png')});await page.keyboard.press('Escape');await overflow(page);
-   // The same divider binding is used in the model editor, not a second resize implementation.
+   await button.tap();await page.screenshot({path:path.join(out,'numeric-width-'+language+'.png')});await page.keyboard.press('Escape');await overflow(page);
+   // The same binding and dialog serve the model editor, not a second resize implementation.
    await page.locator('[data-view=settings]').click();
    await page.locator('#new-model').click();
    await page.locator('#model-preview-file').setInputFiles(file);
    await expect(page.locator('#model-preview-sample-head th')).toHaveCount(4);
-   const modelHandle=page.locator('#model-preview-sample-head button').first();
-   await modelHandle.tap();
+   const modelButton=page.locator('#model-preview-sample-head .table-column-width').first();
+   await modelButton.tap();
    await expect(input).toBeFocused();
    await input.fill('180');
    await dialog.locator('[type=submit]').click();
-   await expect(modelHandle).toBeFocused();
+   await expect(modelButton).toBeFocused();
    await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
    const modelWidth=await page.locator('#model-preview-sample-head th').first().boundingBox();
    assert.ok(Math.abs(modelWidth.width-180)<1,'Model editor shares the numeric resize control: '+JSON.stringify(modelWidth));

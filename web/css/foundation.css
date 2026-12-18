@@ -31,8 +31,10 @@
   --font-body:13px;
   --font-section:15px;
   --font-chart:11px;
-  /* Standard and compact button sizes and shared settings-section spacing. */
-  --button-min-height:39px;
+  /* Standard and compact button sizes and shared settings-section spacing. --control-min-height is the smallest
+     height of an ordinary control: a labelled text field or list and a standard button, so that those sharing a row
+     line up. It is a minimum: larger text still grows them. Compact buttons (.small) keep their own. */
+  --control-min-height:40px;
   --button-padding-y:11px;
   --button-padding-x:17px;
   --button-font-size:12px;
@@ -267,9 +269,15 @@
   --success-border: #d1dfd2;
 
   --dialog-bg: #fff;
+  /* The soft shade under a pinned heading (Dashboard and Movements bars) over content scrolled beneath it. */
+  --sticky-fade:color-mix(in srgb,var(--green) 12%,transparent);
+  /* The same shade under a dialog heading, stronger: a dialog's white surface needs more to show it. */
+  --dialog-header-shade:color-mix(in srgb,var(--green) 22%,transparent);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --sticky-fade:color-mix(in srgb,var(--paper) 35%,transparent);
+  --dialog-header-shade:color-mix(in srgb,var(--paper) 60%,transparent);
   --product-group-heading:var(--surface-dropzone);
   --period-balance-bg: #2D3D30;
   --period-balance-border: #526C54;

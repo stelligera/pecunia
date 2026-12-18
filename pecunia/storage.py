@@ -172,12 +172,16 @@ class StorageError(Exception):
 
     `code` is one of: profile.unavailable, profile.damaged, profile.incompatible, profile.credentials,
     password.policy, data.conflict, data.invalid, storage.io, storage.journal_present, internal.
+    `field` names the invalid input of a `data.invalid` error, as `invalid()` records it; it is internal; the API
+    sends it to the interface only for the few inputs it allows.
     """
 
-    def __init__(self, code: str, message: str, *, operation_state: str | None = None) -> None:
+    def __init__(self, code: str, message: str, *, operation_state: str | None = None,
+                 field: str | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.operation_state = operation_state
+        self.field = field
 
 
 # Public API

@@ -99,7 +99,69 @@ navigation replaces the current history entry and remembers the canonical route 
   long for the whole width may wrap. The amounts and their format are unchanged.
 - The "Include planned movements" row is always as tall as its forecast badge, so checking it moves nothing below;
   in a narrow window the badge may wrap to a line of its own. The notices about the forecast and about movements to
-  classify are Dashboard blocks spaced like the others (`--section-gap`).
+  classify concern the whole Dashboard: they come first below the controls, in that order and outside the pinned
+  bar, spaced like the other blocks (`--section-gap`); a hidden notice leaves no space.
+- The Import screen uses the same main area as the other screens: its panel is as wide as the content
+  (`--content-max-width`) and uses the shared panel padding. Product and model share a row when two columns of at
+  least 20rem fit, otherwise they stack; the destination note stays below the product and states the destination, the
+  profile's currency (from the open profile, never a fixed value) and that the file's categories are kept: one line
+  when the product's column is wide enough, each fact wrapping whole to the next line otherwise. When the file
+  cannot decide an import setting left on "Automatic" (date order, separator, decimal separator, header row) or the
+  sheet, the engine names it and the reason is shown under that control by the shared field validation, without
+  the page's generic notice; another value of the control removes it. The same holds when a saved model with an
+  automatic header row is applied, from the file or the model picker: a setting it cannot decide for this file is
+  shown under that control, and only its headers not found are reported as missing columns. The automatic date
+  format is labelled "Automatic" alone: the engine prefers no order (it takes day/month only when both orders give
+  the same days). An unusable header row is reported in a box between
+  the section's introduction and the sheet, header row and separator controls it concerns, never in the page's
+  shared notice. The column-matching fields
+  form a grid of as many 14rem columns as fit, in the document order Date, Income, Expenses, Description, Category,
+  Amount, Notes, Currency, so a hidden field leaves no hole: Date, Description, Category, Amount, Notes, Currency
+  with one signed column, Date, Income, Expenses, Description, Category, Notes, Currency with separate columns (the
+  model editor keeps its own order); the fields of a row line up at the top, a reason under one control lengthens
+  only that field; the sheet,
+  header row and CSV separator row and the amount-format row wrap naturally and show only the controls of the
+  file's format; the model name field grows to about 80 characters with its save button beside it. One field gap
+  (16 px) separates the fields of every group. The file sample (on the import screen and in the model editor) is
+  drawn like the Movements table: the same heading and cell padding tokens, row dividers, heading divider and width
+  button, and the same resizing interaction (see the tables section). It keeps its fixed layout across the whole width, the file's own row and column
+  order and its raw values, without sorting or paging. Its title sits above the box, the heading row stays pinned
+  inside it, and the box shows the heading and at most seven whole rows: one line of text per row, so the height is
+  computed from the padding tokens and `1lh`, and follows text enlargement; a shorter file gives a shorter box. A
+  column width the user sets is kept exactly, even when the columns together become narrower than the box: then an
+  empty generated cell without a width ends each row and alone takes the space left, so the heading band and the
+  row dividers still reach the box's edge (it is layout only, not a column, and absent from the accessibility
+  tree); wider columns make the box scroll sideways. The
+  smallest width, which the width dialog states, is the heading's own padding (the room of the width button and
+  divider). The last column has no divider line on the table's edge, and its divider target is half as wide so it never
+  covers the width button. Fit sizes a column to the widest text of its heading and sample rows (the sample is the
+  part of the file that was read, never the whole file). A new sample starts again from the full width. The title and
+  the box are one container: when a read finds no usable columns, the first read of a file as much as a reread, the
+  heading row is empty and neither the title nor an empty box is shown. The review table keeps its seven-row height.
+- The import review is a column of blocks (destination, counts, file warnings, row problems, the information note,
+  the table with its toolbar, the footer) with `--section-gap` above each shown block and no bottom margins, so the
+  distance between any two shown blocks is the token, whichever messages are present; the toolbar keeps its own
+  short distance to the table it controls.
+- In the import review, file warnings (encoding, separator, the missing currency column that asks for the consent
+  below) and row problems are separate boxes. The row problem box (`danger`) states the engine's count of rows that
+  will not be imported and the number of problems found (one row can have several, even two on the same field),
+  then lists the source rows in ascending order, one item per reported problem: the field, with the label of its
+  mapping control, and the reason for the engine's problem code (`ISSUE_PROBLEM_KEYS` in `imports.js`, one text per
+  meaning). A field the interface does not know is called "values" and a code it does not know shows "check the
+  field", never the raw code. Nothing is merged or inferred. A long list scrolls inside the box (at most 240 px or
+  half the window) as a labelled region reachable with the keyboard. The preview count cards are spaced by `--panel-gap`, the
+  review footer buttons by `--action-gap`.
+- The consent that amounts without a currency are in the profile's currency is one checkbox in the review footer,
+  beside Confirm import (above it when the row is too narrow; its text wraps), before the button in reading and
+  keyboard order. It is shown only in the review step and only when the engine reports the missing currency column,
+  and it is never ticked in advance. Leaving or invalidating the review (back to the file, a new file, a changed
+  setting, a completed import) unticks it, so consent given for one review is never reused for another; a failed
+  commit keeps the review and its consent as they are. The commit and the engine still refuse an import without it.
+- The review table speaks the Movements table's language: the same heading and cell padding tokens and dividers,
+  amounts right-aligned, and the shared column resizing of Description/original category, Product and Category
+  (Save, Date, Type, Amount and Review are fixed). It has no sorting and keeps the file's order, its 50-row pages,
+  its selection checkboxes and category lists (which follow their column's width) and its seven-row height. Its
+  text wraps inside a column instead of being cut. Widths last for the session, as in Movements.
 - Transaction deletion previews reuse the import-batch deletion table and aligned native balance and total deltas.
   Selection, surviving counterparts, affected plans and the unticked deletion consent retain their existing meaning.
   The named, focusable table scrolls with native keyboard controls. Sections are 20 px apart, with 25 px before
@@ -119,7 +181,7 @@ navigation replaces the current history entry and remembers the canonical route 
 - Restoring a backup always creates a new profile; there is no replace or merge.
 - Until the first start completes, a static start screen (`#startup-notice` in `index.html`) covers the page: the
   Pecunia logo with an indeterminate loading bar below it, centred in the window, without visible text. Its bilingual
-  text ("Starting the application...") is read by assistive technologies and shown when the style sheets are
+  text ("Pecunia is starting.") is read by assistive technologies and shown when the style sheets are
   missing; the bar is hidden from them. It needs no script, catalogue or font and disappears when the interface
   shows a usable state, or when an already detected start failure shows its own message. There is no timer, minimum
   duration or automatic reload. Before the theme is known it uses the light palette; in forced colours the logo is
@@ -127,8 +189,9 @@ navigation replaces the current history entry and remembers the canonical route 
   taking longer than expected. If the wait continues, try reloading the page.") appears below the bar, without
   motion and without moving the logo or the bar; a CSS animation delay reveals it, so normal starts never show it
   and nothing in the start changes. It is in both languages because no language is known reliably before the
-  catalogues load. Screen readers can read it once shown, but it is not announced (no script, no live region); the
-  status text above already gives the same advice from the start. Without style sheets it is shown at once. It is a
+  catalogues load. Before it is shown it is outside the accessibility tree, so the reload advice is offered once,
+  only by the hint. Screen readers can read it once shown, but it is not announced (no script, no live region).
+  Without style sheets it is shown at once, after the status. It is a
   usability aid, not a remedy for a start that does not complete.
 
 ## Visual system
@@ -192,6 +255,33 @@ Conventions the sheets follow:
   appearance setting could change one property without moving another; no such setting exists yet. Every colour token has its light value in the light palette, and
   `:root[data-theme="dark"]` overrides the roles it designs. Literal colours remain only where they must not follow
   the theme: print output, and the avatar's default white initials and its dark camera overlay.
+- **Where messages go.** A message sits as close as possible to what it is about, with the right accessible role:
+  a field's error by the field, an error of related controls in their section, a dialog's error in the dialog, a
+  page's error in the page, a truly global error in the global notice, and the confirmation of a completed operation
+  in a notification when that suits it. Summaries and focus moves that lead to a message out of view remain allowed.
+  A field's error is plain text right under its control, in the error colour, without a box, background or icon:
+  the shared field validation (`showFieldValidation`) adds it as `role="alert"`, the control gets `aria-invalid` and
+  is described by it (`aria-describedby`, keeping any description it already had), and it goes when the problem is
+  corrected; it takes space only while it is shown. An error of several related controls stays a message box in their
+  section. On the import screen (and in the model editor's matching) a check shows every problem known before the
+  engine reads the file at once: each missing required column (date, description, and the amount or, in the
+  separate-column modes, at least one of income and expense) and any value outside a field's native constraint.
+  Each is shown under its control through the native custom validity (the validity is read, so no browser bubble
+  appears), the control keeps its caption as its name, and focus goes to the first marked control in document
+  order. "Income or expense" is shown once, under Income, and describes both controls. A correction removes only the
+  marks it concerns; changing the amount indication removes the amount marks; a new check, file or model starts
+  clean. A problem only the engine finds (an import setting it cannot decide) comes from its answer, one per
+  request, under that control, and is removed when the control gets another value. A problem shown under a control
+  is never repeated in a toast. Income and Expenses both carry the red asterisk, explained by a note under the
+  fields ("select at least one of the two columns") that both describe; neither is `aria-required`.
+  On the import screen the unusable header row and the "reread the columns" messages sit in a box above the sheet,
+  header row and separator controls, before the file sample, whichever button found them. The engine cannot tell a
+  wrong sheet from a wrong row, so for an unusable header row the sheet (when the file has sheets) and the header
+  row are both marked (`aria-invalid`, red border) and described by the box, until the next read; from the preview
+  or save button focus moves to the control to correct. While the header row is unusable that cause is the only message: the
+  required-column messages, which the missing columns would cause, wait until the columns are read. A failed reread
+  empties the sample, which is then hidden with its title, and blocks preview and save until a valid read; the
+  column choices the user made stay.
 - **Message boxes and notifications.** A permanent message box (`.notice` with `info`, `success`, `warning` or
   `danger`) shows the icon of its type before its content, the same icons as the notifications, centred on the
   first line however many lines or paragraphs follow; the box padding is the only space around the content. The icon
@@ -230,7 +320,17 @@ All editors, confirmations and wizards are native `<dialog>` elements shown moda
 - Focus moves into the dialog on opening and returns to the control that opened it, or to its replacement after a
   reread.
 - Closing for security reasons (lock, session loss) is immediate and clears sensitive content before anything else.
-- Every dialog has a title (`aria-labelledby`) and a close button with an accessible name.
+- Every dialog has a title (`aria-labelledby`) and a close button with an accessible name. The button sits 16 px
+  from the dialog's outer top and end edges, placed on the dialog itself, whatever the heading, padding, text length or
+  scrolling; the heading keeps its end clear of it.
+- The heading stays put while the body scrolls. Once content has scrolled under it, it casts a soft shade like the
+  pinned Dashboard and Movements bars, a little stronger and longer (`--dialog-header-shade`), as a box shadow over
+  the body that moves nothing; at the top
+  or in a body that does not scroll there is none. One capturing, passive scroll listener in `ui.js` serves every
+  dialog: it sets `data-scrolled` on the heading from the body's `scrollTop`, writing only on a change (no timer,
+  observer or per-dialog listener); forced colours and short windows (where the whole dialog scrolls) show none.
+- The category matching dialog lists its groups as compact rows (`--dialog-space-15` above and below, the group's
+  lines 5 px apart); the transfer matching dialog reports no unique match as a warning box.
 
 ### Notifications
 
@@ -243,12 +343,19 @@ One floating notification area shows feedback:
 | Warning | 8 seconds |
 | Error | Until dismissed |
 
-- Hovering or focusing a timed notification pauses it; each has a close button. A pertinent error is not replaced
+- Hovering or focusing a timed notification pauses it; each has a close button, which shows a 24 px surface, slightly
+  darker than its notification's own colour, under the pointer; the button's 36 px target is unchanged (no surface in
+  forced colours). A pertinent error is not replaced
   by lower-priority feedback.
 - A write that was confirmed but whose reread failed shows a warning that stays until dismissed.
 - Inside a modal dialog the notification is placed after the scroll area so it never covers the dialog's buttons.
 - Notifications are not stored; there is no history.
 - Errors that need action stay next to the field or in the dialog (`role="alert"`), not only in a notification.
+- Each message has one place, by what it concerns: one field, a plain text under that control (`aria-invalid`,
+  `aria-describedby`, no box, icon or background); several related controls, a box in their section; a dialog,
+  inside the dialog; the page, in the page; something truly global, the shared notice; a completed operation, a
+  toast where suitable. A message is shown in one place only: a field's reason is not repeated in a section box or
+  the shared notice.
 - A contextual error describes the current state of its field, page section or dialog. Repeating the same error
   there replaces it in place; retrying, correcting or closing that context removes it, without leaving a copy in a
   separate notice.
@@ -291,7 +398,8 @@ One floating notification area shows feedback:
   controls stay in one block-flow container, so their spacing is the same pinned or not. IntersectionObserver detects when the controls actually
   pin, using a stable flow reference. Only then they compact and hide the include-planned checkbox and its forecast
   badge; the checkbox value, listeners, the forecast and the outlined summary cards remain intact. A focused
-  checkbox stays visible, with its badge, until focus leaves it. Scrolling
+  checkbox with visible (keyboard) focus stays visible, with its badge, until focus leaves it; focus left by a mouse
+  click is not shown, so the pinned bar hides both at once (`:focus-visible`, no script, focus never moved). Scrolling
   up restores its normal appearance and selected value. An inert layout reserve prevents card jumps during
   compaction. Opaque theme surfaces and a subtle bottom gradient separate pinned controls from content.
   Pinned dashboard and Movements controls have 10 px of top space, matching their action gap. The gradient uses existing green
@@ -309,28 +417,44 @@ One floating notification area shows feedback:
   The pinned Movements backdrop spans the view with `100cqi` of `main`.
 
 - Every control has a visible label. Invalid fields get `aria-invalid` and a described error.
+- Ordinary controls (labelled single-line fields and lists, primary and secondary buttons) share one minimum height,
+  `--control-min-height`, so a field and the button beside it line up; it is a minimum, so text enlargement still
+  grows them. Compact buttons (`.small`: toolbars, pagination, table and pinned-bar actions) keep their own smaller
+  height and are not used beside ordinary fields.
 - Dates use native date inputs bounded to the engine's range (1900-01-01 to 2199-12-31; a plan confirmation ends
   today). A click in the field leaves the keyboard to it; only the calendar button (or the browser's own shortcut)
   opens the picker. The field order follows the browser or system language. An incomplete, impossible or
   out-of-range day gets `validation.date_invalid` with the field's own range; a date filter shows it when focus
   leaves the field and is not applied meanwhile. Export does not open until both date filters are valid or empty.
-- Large tables scroll inside their own region; import previews have resizable columns (drag, arrow keys, or a
-  numeric width dialog).
+- Large tables scroll inside their own region; import previews have resizable columns.
+- Every resizable table (Movements, planned movements, the import review, the import file sample and the model
+  editor's sample) shares
+  one interaction (`bindColumnResize` and `columnWidthDialog` in `tables.js`): the width button opens the width
+  dialog (by mouse, touch or keyboard); the divider is dragged or moved with Left/Right and a double click fits the
+  column; a single click or tap on the divider does nothing. The width button shows while the pointer is over its
+  heading or a control of the heading has visible keyboard focus, in the muted colour, and takes the text colour
+  under the pointer, with no surface behind it; focus given back to it by a dialog closed with the mouse does not
+  keep it on screen. The dialog has the same title, column name, range (only a minimum when the table has no
+  maximum), Cancel, Fit and Confirm everywhere. Fit and double click use the same measurement: the canvas text
+  width with the text's computed font, spacing and capitals, plus the cell padding. What differs is only what the
+  table owns: Movements and planned movements share a fixed budget between their adjustable columns and measure all
+  filtered rows (the import review: all rows of the review); a source sample has independent columns, no maximum, and
+  measures its own rows.
 - In actual and planned tables only Description, Category and Product are resizable, where present. Date, Type,
   Amount, Status, Actions and bulk selection are fixed: they keep sorting but have no width control, only a
-  decorative separator. The boundary between two resizable columns is a divider: a single click only focuses it,
+  decorative separator. The boundary between two resizable columns is a divider: a single click does nothing,
   dragging moves it, Left/Right moves it by 16 CSS px and double-click fits the column on its left. The trailing
   edge of the last resizable column (Product) is not draggable; double-click there fits Product. Double-click fits
   all filtered displayed content before pagination. A separate contextual width button, with the local Remix
-  `arrow-right-up-box-line` icon in the theme green, appears on heading hover/focus and stays visible on touch
+  `arrow-right-up-box-line` icon, appears on heading hover or visible keyboard focus and stays visible on touch
   interfaces. Its 24 px target and the divider's 24 px target have separate space beside the heading and sort indicator.
   The divider line sits on the real cell boundary, not inside the preceding cell, and uses the table border colour
   in each theme. Its target straddles the boundary; the width button remains wholly inside its own heading.
-- The contextual button opens the shared import-style width modal. Three ordinary paragraphs give the column and
-  task, the actual permitted range and that data stays unchanged; then the current effective width, Cancel, Fit and
+- The contextual button opens the shared width modal. Two ordinary paragraphs give the column and
+  task and the actual permitted range; then the current effective width, Cancel, Fit and
   Confirm. Fit uses local `expand-width-line` artwork and ignores an unconfirmed numeric edit. Native validation,
-  modal focus and the existing delayed focus-return primitive govern all dismissal paths. Import previews retain
-  their existing click-to-open dialog, minimum and safe-integer maximum.
+  modal focus and the existing delayed focus-return primitive govern all dismissal paths. Import samples use the
+  same modal with their minimum and the safe-integer maximum, stated as a minimum only.
 - Fixed columns take their required widths: Date, Amount, Type and Status fit their heading and all filtered values
   without truncation; Actions fits its widest rendered button group, with symmetric insets and both heading and
   button groups centred. Planned Actions uses smaller gaps and insets without reducing button targets; selection

@@ -34,16 +34,17 @@ Three kinds of space appear in the names:
 | `--page-header-space-before` | Space above a screen's title and its buttons | 35 px | 25 px up to 800 | every screen, including the pinned Movements header |
 | `--page-header-space-after` | Space between a screen's title row and its content | 28 px | - | every screen, the pinned Dashboard and Movements controls |
 | `--sticky-bar-padding-block` | Space above and below the buttons of a pinned bar | 15 px | - | the pinned Dashboard controls and Movements actions (the pinned table header follows below them) |
-| `--section-gap` | Space between the blocks of the Dashboard: summary, deductions, products, goals, annual summary, charts, planned and recent movements | 24 px | - | Dashboard |
-| `--panel-gap` | Space between the cards or panels inside one block, across and down: summary cards, product cards, goal panels, chart panels; and between Settings panels | 24 px | - | Dashboard, Settings |
-| `--panel-padding` | Space inside a panel | 23 px | 20 px up to 1150 | all panels except those with their own padding: tables, the Movements filter panel, the import panel and, on very narrow windows, the Settings products and rules panels |
+| `--section-gap` | Space between the blocks of the Dashboard (summary, deductions, products, goals, annual summary, charts, planned and recent movements) and of the import review (destination, counts, messages, toolbar, footer) | 24 px | - | Dashboard, import review |
+| `--panel-gap` | Space between the cards or panels inside one block, across and down: summary cards, product cards, goal panels, chart panels; between Settings panels; between the import preview count cards | 24 px | - | Dashboard, Settings, Import |
+| `--panel-padding` | Space inside a panel | 23 px | 20 px up to 1150 | all panels, the import panel included, except those with their own padding: tables, the Movements filter panel and, on very narrow windows, the Settings products and rules panels |
 | `--panel-radius` | Corner rounding of panels and Dashboard summary cards | 11 px | - | panels, summary cards, the pinned Movements table header |
 | `--panel-heading-gap` | Space between a panel's title and its content | 21 px | - | all panel titles |
 | `--control-radius` | Corner rounding of text fields, lists, the file picker and ordinary buttons | 6 px | - | all form fields, the password and product picker fields, standard buttons (`.primary`, `.secondary`); the date picker button follows it inside the field border |
-| `--action-gap` | Space between the buttons and lists of an action bar | 10 px | screen headers use 7 px up to 800 px, and the Movements header 8 px up to 600 px | screen headers, Movements selection and secondary actions, Settings section and panel actions, import template actions, table toolbars |
-| `--table-header-padding-block` | Space above and below the text of a table heading | 12 px | - | data tables (the Movements, planned and other tables using the shared heading; tables with their own heading padding, such as the annual summary, import samples and exchange tables, keep it) |
-| `--table-cell-padding-block` | Space above and below the text of a table cell | 16 px | - | data tables |
-| `--table-cell-padding-inline` | Space left and right of the text in table headings and cells | 17 px | - | data tables |
+| `--control-min-height` | Smallest height of an ordinary control, so a field and the button beside it line up | 40 px | - | labelled single-line fields and lists, the date fields, standard buttons (`.primary`, `.secondary`); compact buttons (`.small`) keep `--button-compact-min-height`; a minimum, so larger text still grows the control |
+| `--action-gap` | Space between the buttons and lists of an action bar | 10 px | screen headers use 7 px up to 800 px, and the Movements header 8 px up to 600 px | screen headers, Movements selection and secondary actions, Settings section and panel actions, import mapping actions and review footer, table toolbars |
+| `--table-header-padding-block` | Space above and below the text of a table heading | 12 px | - | data tables (the Movements, planned and other tables using the shared heading, and the file samples of the import screen and model editor; tables with their own heading padding, such as the annual summary, the model test sample and exchange tables, keep it) |
+| `--table-cell-padding-block` | Space above and below the text of a table cell | 16 px | - | data tables, including the import file samples |
+| `--table-cell-padding-inline` | Space left and right of the text in table headings and cells | 17 px | - | data tables, including the import file samples |
 | `--message-icon-size` | Size of the type icon of a message | 20 px | - | notifications (toasts) and permanent message boxes |
 | `--message-icon-gap` | Space between a message's icon and its text | 12 px | - | notifications (toasts) and permanent message boxes |
 | `--notice-padding-block` | Space above and below the content of a message box | 13 px | 15 px inside dialogs | permanent message boxes (`.notice`); the icon follows it |
@@ -53,7 +54,9 @@ Three kinds of space appear in the names:
 | `--loader-radius` | Corner rounding of a loading bar | 3 px | - | every `<progress>`; half the height makes the ends fully round, so change it with `--loader-height` |
 
 The loading bar colours are palette roles: `--loader-track` (the neutral track, from `--line`) and `--loader-fill`
-(the indicator, from `--green`); both follow the theme. The message box colours are the existing `--info-*`,
+(the indicator, from `--green`); both follow the theme. `--sticky-fade` is the soft shade under a pinned heading
+(the Dashboard and Movements bars) and `--dialog-header-shade` the stronger one under a dialog heading over its scrolled
+body, both set in each palette. The message box colours are the existing `--info-*`,
 `--success-*`, `--warning-*` and `--error-*` roles, shared with the notifications.
 
 The same rule also holds earlier tokens: type sizes (`--font-*`), standard and compact buttons (`--button-*`; their
@@ -69,9 +72,11 @@ the bar width (twice the logo) and the wait before its "taking longer than expec
 
 On the Dashboard, `--section-gap` separates blocks and `--panel-gap` separates the cards or panels inside a block,
 whatever the direction. The vertical space between two blocks is declared by only one of them, so the token is the
-distance you see, also when a block is hidden or the controls are pinned. The forecast warning below the controls
-and the notice about movements to classify are blocks too: `--section-gap` separates them from their neighbours
-(message boxes elsewhere keep 16 px). The space between the controls and the first block, and the line above the
+distance you see, also when a block is hidden or the controls are pinned. The forecast warning and the notice about
+movements to classify, first below the controls, are blocks too: each declares `--section-gap` after itself
+(message boxes elsewhere keep 16 px, except in the import review, where every shown block has `--section-gap` above it
+and no bottom margin, so messages, counts and footer are all one token apart; the toolbar keeps its short distance to
+its table). The space between the controls and the first block, and the line above the
 summary cards, keep their own spacing. The summary cards keep `--panel-gap` between them also when a long amount
 moves the last card to a second line.
 
@@ -79,6 +84,14 @@ moves the last card to a second line.
 header of Movements follows the bar's bottom edge, which the interface measures, so no other value needs changing.
 Up to about 20 px the pinned Movements bar stays within the space its normal row reserves; a larger value makes the
 content below move down by the excess when the bar pins.
+
+**Import screen.** The import panel follows `--content-max-width`, `--page-padding-inline` and `--panel-padding`
+like the other panels. Its fields keep one local gap (16 px, in the import rules of `screens.css`), not a token:
+it is the import form's own spacing and the model editor dialog uses the dialog spacing instead. The preview count
+cards follow `--panel-gap`, the action rows `--action-gap`, the row problem box the message box tokens, and the
+review table heading `--table-header-padding-block`. The file sample uses the three table padding tokens and
+`--panel-radius`; its box height is derived from them (heading, seven rows of one line each, `1lh` per line), so
+changing a table padding token changes the sample's height and it still ends at a whole row.
 
 ## Trying a change, then keeping it
 

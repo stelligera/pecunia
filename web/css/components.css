@@ -22,7 +22,7 @@ button:disabled {
   font-size:var(--button-font-size);
   font-weight:600;
   white-space:nowrap;
-  min-height:var(--button-min-height)
+  min-height:var(--control-min-height)
 }
 .primary {
   background:var(--primary-bg);
@@ -107,6 +107,10 @@ label input,label select,label textarea,.date-field input {
   display:block;
   margin-top:7px;
   width:100%
+}
+/* Ordinary single-line fields are as tall as an ordinary button, so a field and its button line up in a row. */
+label :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"]),select),.date-field input {
+  min-height:var(--control-min-height)
 }
 .check-label {
   /* Centre the control on the first text line; further lines grow the second row. */
@@ -261,11 +265,20 @@ dialog.modal-backdrop::backdrop {
 #toast-message,.essential-message { flex:1; min-width:0; overflow-wrap:anywhere; white-space:pre-line; }
 #toast-icon,.essential-icon { display:flex; flex-shrink:0; }
 #toast-icon .ui-icon,.essential-icon .ui-icon { width:var(--message-icon-size); height:var(--message-icon-size); }
-.toast-close { flex-shrink:0; display:grid; place-items:center; background:transparent; color:inherit; border:0; padding:8px; min-width:36px; min-height:36px; }
+.toast-close { position:relative; flex-shrink:0; display:grid; place-items:center; background:transparent; color:inherit; border:0; padding:8px; min-width:36px; min-height:36px; }
+/* Under the pointer the close button shows a 24 px surface slightly darker than its own toast, in every type and
+   theme: the toast's background mixed with black. The surface is an absolutely positioned ::before centred in the
+   button (inset 0 with auto margins), so it takes no space and the button keeps its 36 px target; the icon is
+   positioned too and, later in order, paints over it. The focus ring is the button's own. Forced colours draw no
+   surface (below). */
+.toast-close::before { content:""; position:absolute; inset:0; margin:auto; inline-size:24px; block-size:24px; border-radius:var(--control-radius); }
+.toast-close > svg { position:relative; }
 .toast-close:hover { background:transparent; color:inherit; }
+.toast-close:hover::before { background:color-mix(in srgb, var(--toast-bg,var(--info-bg)) 88%, black); }
 dialog>.toast { position:static; transform:none; align-self:center; flex-shrink:0; width:calc(100% - 36px); max-width:none; margin:8px 18px; }
 @media (forced-colors: active) {
-  .toast { background:Canvas; color:CanvasText; border-color:CanvasText; } }
+  .toast { background:Canvas; color:CanvasText; border-color:CanvasText; }
+  .toast-close:hover::before { background:transparent; } }
 @media (width <= 1150px) {
   .small-tag {
     display:none
@@ -465,6 +478,15 @@ dialog.dialog-shell[open] {
   padding-inline:var(--dialog-inline-padding);
   scrollbar-gutter:stable both-edges
 }
+/* A dialog's heading stays put while its body scrolls. Once content has scrolled under it, the heading casts the
+   same soft shade as the pinned Dashboard and Movements bars; at the top, or in a body that does not scroll, it casts
+   none. ui.js marks the heading with data-scrolled from the body's scrollTop (one shared listener). The shade is the
+   heading's box shadow (--dialog-header-shade, a little stronger and longer than the pinned bars'), drawn over the
+   body and outside the heading's box, so it never moves anything; forced colours remove it, as it is decoration only.
+   The heading is raised above the body with z-index alone: it is a flex item of the open dialog, so it needs no
+   position and stays out of the way of the close button, which is placed on the dialog itself (below). */
+.dialog-shell>.dialog-header { z-index:1; }
+.dialog-shell>.dialog-header[data-scrolled] { box-shadow:0 14px 14px -12px var(--dialog-header-shade); }
 .dialog-shell button {
   white-space:normal
 }
@@ -703,15 +725,17 @@ input[type="file"] {
 dialog.dialog-aligned  {
   padding-block:calc(var(--dialog-edge-inset) + var(--dialog-space-10)) max(var(--dialog-space-10), calc(var(--dialog-edge-inset) - var(--dialog-space-20)));
 }
+/* The close button sits 16 px from the dialog's outer top and end edges (15 px inside its 1 px border), whatever the
+   heading, its eyebrow, the padding, the text length or the scrolling: an open modal dialog is the containing block
+   of its absolutely positioned descendants and nothing between them is positioned. The heading keeps its end clear
+   of the button (50 px; the onboarding dialog reserves the same in screens.css). */
 .dialog-aligned > .dialog-header > .icon-button,
 .definitive-onboarding-dialog > .dialog-header > .icon-button  {
   position: absolute;
-  inset: 12px 12px auto auto;
+  inset: 15px 15px auto auto;
 }
-@media (width <= 875px) {
-  .dialog-aligned > .dialog-header  {
-    padding-inline-end: max(var(--dialog-inline-padding), 47px);
-  }
+.dialog-aligned > .dialog-header  {
+  padding-inline-end: max(var(--dialog-inline-padding), 50px);
 }
 .dialog-shell>.dialog-header>.icon-button:focus-visible {
   outline-offset:-3px

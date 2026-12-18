@@ -112,12 +112,6 @@ td.desc {
   top:0;
   z-index:1
 }
-.preview-scroll td {
-  padding:13px 12px
-}
-.preview-scroll td.desc {
-  min-width:240px
-}
 .annual-table {
   min-width:1120px
 }
@@ -381,35 +375,109 @@ td.desc {
   table-layout: fixed;
   min-width: 100%;
 }
+/* Once the user sizes a column, each column keeps exactly the width given. The table still fills its box: every row
+   ends with an empty generated cell without a width, and the fixed table layout gives only that cell what the
+   columns leave, so the heading band and the row dividers reach the box's edge. Wider columns make the table wider
+   than its box, the filler takes nothing and the box scrolls. The cell is layout only: it is not in the document
+   and has no text, so the table's columns, reading order and accessible structure are unchanged. */
+:is(#custom-sample-table, #model-preview-sample-table).table-user-widths  {
+  width: 100%;
+}
+:is(#custom-sample-table, #model-preview-sample-table).table-user-widths tr::after  {
+  content: "";
+  display: table-cell;
+  border-bottom: 1px solid var(--line);
+}
+:is(#custom-sample-table, #model-preview-sample-table).table-user-widths thead tr::after  {
+  background: var(--table-heading-bg);
+  border-bottom-color: var(--table-heading-border);
+}
+/* The two source-file samples (import page and model editor) speak the movements table's language: the same cell
+   and heading padding tokens, row dividers, heading divider and width button (`.table-resizable-heading`). Only the
+   sample's own extras stay here: fixed columns that the user sizes, and text kept on one line. */
 :is(#custom-sample-table, #model-preview-sample-table) :is(th, td)  {
   min-width: 0;
   max-width: none;
+  padding-block: var(--table-cell-padding-block);
+  padding-inline-start: var(--table-cell-padding-inline);
 }
 :is(#custom-sample-table, #model-preview-sample-table) th  {
-  position: relative;
-  padding-inline-end: 16px;
+  padding-block: var(--table-header-padding-block);
+  overflow: visible;
+}
+:is(#custom-sample-table, #model-preview-sample-table) td  {
+  padding-inline-end: var(--table-cell-padding-inline);
+  border-bottom-color: var(--line);
 }
 :is(#custom-sample-table, #model-preview-sample-table) .custom-sample-text  {
   width: auto;
   max-width: none;
 }
+/* The heading row stays at the top of the sample's box while its rows scroll. */
+:is(#custom-sample-table, #model-preview-sample-table) thead  {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+/* The sample box shows the heading and at most seven whole rows, then scrolls. Every row is one line of text (the
+   cell text never wraps), so the height is exact: eight lines of 1lh (the box has the cells' font size and line
+   height), the heading and cell paddings, one 1 px divider under each of the eight rows and the box's own two border
+   pixels. It follows the padding tokens and text enlargement; with fewer rows the box is as tall as its content. */
+.custom-sample:has(> :is(#custom-sample-table, #model-preview-sample-table))  {
+  font-size: var(--font-small);
+  max-block-size: calc(2 * var(--table-header-padding-block) + 14 * var(--table-cell-padding-block) + 8lh + 8px + 2px);
+  border-radius: var(--panel-radius);
+}
+/* The sample's title sits above its scrolling box, so it never takes the place of a row, and goes with the box. */
+.custom-sample-title  {
+  margin: 0 0 8px;
+  font-size: var(--font-small);
+  color: var(--muted);
+}
+/* The title and the scrolling box are one sample, shown or hidden together. A read that found no usable columns,
+   whether the first read of a file or a reread, leaves the heading row empty: then neither the title nor the empty
+   box (a focusable region) is shown. */
+.custom-sample-preview:has(thead:empty)  {
+  display: none;
+}
 /* Reserve disjoint targets: sort label, contextual button and divider never overlap.
    The divider straddles the real boundary; its stacking layer keeps the adjacent heading from intercepting it. */
-.table-resizable-heading { position:relative; padding-inline-end:calc(24px + 12px + 8px); }
+/* `th.` raises this above the general `.custom-sample th` padding, which the source samples also carry. */
+th.table-resizable-heading { position:relative; padding-inline-end:calc(24px + 12px + 8px); }
 .table-resizable-heading > :is(.import-column-resize,.table-fit-divider) { position:absolute; inset-block:1px; width:24px; inset-inline-end:-12px; z-index:1; padding:0; border-radius:0; color:inherit; }
 .table-resizable-heading > :is(.import-column-resize,.table-fit-divider)::after { content:""; position:absolute; inset:25% auto 25% 11px; border-inline-start:1px solid var(--line); }
+/* The draggable divider is a transparent button; arrows resize it, focus draws the shared ring inside its area. */
+.import-column-resize { background:transparent; cursor:col-resize; touch-action:none; }
+.import-column-resize:focus-visible { outline-offset:-2px; }
+/* The last column's divider stays inside the table: centred on the table's edge it would widen the scrolling box
+   and add a horizontal scrollbar. The box border already marks that edge, so no line is drawn there. It keeps only
+   the inner half of its width, so it never covers the width button beside it (which opens the same resizing). */
+.table-resizable-heading:last-child > .import-column-resize { inset-inline-end:0; width:12px; }
+.table-resizable-heading:last-child > .import-column-resize::after { content:none; }
+/* Once the user sizes the columns, the empty filler cell may follow the last column: its divider line then marks
+   where that column ends, on its own edge. */
+.table-user-widths .table-resizable-heading:last-child > .import-column-resize::after { content:""; inset-inline:auto 0; }
 /* Fixed headings keep the same decorative separator, without a resize cursor or hover state. */
-:is(#view-transactions,.planned-panel) table.table-managed-widths th:has(> .table-sort):not(.table-resizable-heading) { position:relative; }
-:is(#view-transactions,.planned-panel) table.table-managed-widths th:has(> .table-sort):not(.table-resizable-heading)::after { content:""; position:absolute; inset:25% 0 25% auto; border-inline-start:1px solid var(--line); }
-/* A secondary action: muted like the other icon buttons, with their hover surface; focus uses the shared ring. */
+:is(#view-transactions,.planned-panel,#preview-panel) table.table-managed-widths th:is(:has(> .table-sort),[data-table-column]):not(.table-resizable-heading) { position:relative; }
+:is(#view-transactions,.planned-panel,#preview-panel) table.table-managed-widths th:is(:has(> .table-sort),[data-table-column]):not(.table-resizable-heading)::after { content:""; position:absolute; inset:25% 0 25% auto; border-inline-start:1px solid var(--line); }
+/* A secondary action: a muted icon with no surface behind it, which takes the text colour under the pointer; focus uses
+   the shared ring. It shows while the pointer is over its heading or a control of the heading has visible (keyboard)
+   focus: focus given back by a dialog closed with the mouse does not keep it on screen. */
 .table-column-width { position:absolute; inset-inline-end:12px; top:50%; transform:translateY(-50%); width:24px; height:24px; min-height:24px; padding:4px; background:transparent; color:var(--muted); opacity:0; }
-.table-column-width:hover { background:var(--icon-hover); }
-.table-resizable-heading:is(:hover,:focus-within) > .table-column-width { opacity:1; }
+.table-column-width:hover { background:transparent; color:var(--ink); }
+.table-resizable-heading:is(:hover,:has(:focus-visible)) > .table-column-width { opacity:1; }
 @media (hover: none), (pointer: coarse) {
   .table-column-width { opacity:1; } }
 .table-column-width .ui-icon { display:block; width:16px; height:16px; }
 #table-column-width-dialog .table-column-fit { margin-inline-start:auto; }
-:is(#view-transactions,.planned-panel) table.table-managed-widths { table-layout:fixed; }
+:is(#view-transactions,.planned-panel,#preview-panel) table.table-managed-widths { table-layout:fixed; }
+/* The import review speaks the movements table's language (heading and cell padding tokens, dividers, the shared
+   column resizing of Description, Product and Category) but keeps every word visible: its text wraps inside the
+   column instead of being cut, and a category list follows its column's width. Its review column is as wide as the
+   group of its badge and lists (see .review-status). */
+#preview-body .table-text-cell { overflow-wrap:anywhere; }
+#preview-body select[data-file-category] { width:100%; max-width:none; }
+#preview-body .review-status { width:max-content; max-inline-size:180px; }
 .table-resizable-heading .table-sort { white-space:nowrap; }
 .table-sort > span:first-child { display:inline-block; }
 .table-managed-widths :is(.date-cell,.number) { white-space:nowrap; overflow-wrap:normal; }
@@ -520,4 +588,4 @@ td.desc {
 /* Align first-line checkboxes without an extra vertical grid gap. */
 .forecast-controls .check-label, #preview-panel .table-toolbar .check-label { row-gap:0; }
 #preview-panel .table-toolbar { align-items:center; }
-#preview-body td:last-child > :not(:first-child) { margin-top:8px; }
+#preview-body .review-status > :not(:first-child) { margin-top:8px; }

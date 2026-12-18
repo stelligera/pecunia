@@ -1433,19 +1433,16 @@ body.forecast-active #view-dashboard .metrics {
    (summary cards, product cards, goal panels, chart panels), across and down. Of two neighbouring blocks only one
    declares the space between them (the summary blocks and the annual panel below themselves, the panels after them
    above themselves). Adjacent vertical margins collapse to the larger one, so a margin on both sides would let the
-   larger value win over a smaller token. The two notices are Dashboard blocks too (shared .notice, 16 px margins
-   elsewhere): the forecast warning, first below the controls, declares only the space after itself (the space
-   above it is the controls' own, as for the summary); the review notice declares only the space above itself (the
-   recent movements declare theirs). */
-#forecast-warning {
+   larger value win over a smaller token. The two notices concern the whole Dashboard and come first below the
+   controls, forecast warning then review notice (shared .notice, 16 px margins elsewhere). Each declares only the
+   space after itself: the space above the first is the controls' own, as for the summary, and a hidden notice
+   leaves no space. */
+:is(#forecast-warning,#review-notice) {
   margin-block:0 var(--section-gap)
 }
-/* The group note sits on the summary cards; the space above it belongs to the controls or the forecast warning. */
+/* The group note sits on the summary cards; the space above it belongs to the controls or the notices. */
 #dashboard-scope-note {
   margin-block-start:0
-}
-#review-notice {
-  margin-block:var(--section-gap) 0
 }
 .planned-description {
   display:block;
@@ -1892,19 +1889,15 @@ body.forecast-active #view-dashboard .metrics {
 }
 .import-options {
   display:grid;
-  gap:22px;
   margin-bottom:24px;
-  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)
+  /* Product and model side by side when two columns of at least 20rem fit, one under the other otherwise. The
+     destination note stays in the product's column below it; dense placement lets the model fill the first row. */
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));
+  grid-auto-flow:row dense
 }
-.upload-panel {
-  max-width:var(--modal-width);
-  margin:0 auto
-}
-/* Wider inner space only where the shared panel padding is not already the compact one. */
-@media (width > 1150px) {
-  .upload-panel {
-    padding:30px
-  }
+.import-options > .import-note {
+  grid-column:1;
+  margin:0
 }
 .dropzone {
   border:1.5px dashed var(--dropzone-border);
@@ -1953,10 +1946,26 @@ body.forecast-active #view-dashboard .metrics {
 .import-note strong {
   color:var(--import-note-text)
 }
+/* Destination, profile currency and kept categories: one line when the product's column is wide enough, otherwise
+   each fact wraps to the next line as a whole (the line height already spaces the lines). Only the destination
+   note has these items; the no-products hint stays ordinary text. */
+.import-note:has(> .import-note-item) {
+  display:flex;
+  flex-wrap:wrap;
+  column-gap:20px
+}
+/* The review is a column of blocks: destination, counts, messages, toolbar with its table, footer. One --section-gap
+   sits above each shown block and none keeps a bottom margin, so no two values add up or collapse into different
+   distances; a hidden block is not rendered and leaves no space. The table stays under its toolbar at the toolbar's
+   own distance (.table-toolbar). */
+#preview-panel > * { margin-block-start:var(--section-gap) }
+#preview-panel > :not(.table-toolbar) { margin-block-end:0 }
+#preview-panel > .table-toolbar + .table-panel { margin-block-start:0 }
+/* The preview counts are cards of one block, spaced like the Dashboard summary cards. */
 .preview-summary {
   display:flex;
   flex-wrap:wrap;
-  gap:15px;
+  gap:var(--panel-gap);
   margin:20px 0
 }
 .preview-stat {
@@ -1992,8 +2001,23 @@ body.forecast-active #view-dashboard .metrics {
 .import-footer {
   display:flex;
   justify-content:space-between;
-  gap:15px;
+  gap:var(--action-gap);
   margin:22px 0
+}
+/* The currency consent belongs to the confirmation it allows: beside the confirm button while both fit, above it
+   when they do not (it comes first in the DOM, so also first for the keyboard). Its text wraps freely. */
+.import-commit {
+  display:flex;
+  flex:1 1 auto;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:var(--action-gap);
+  min-width:0
+}
+.import-commit > .check-label {
+  flex:0 1 auto;
+  min-width:0
 }
 @media (width <= 800px) {
   .steps {
@@ -2001,9 +2025,6 @@ body.forecast-active #view-dashboard .metrics {
   }
   .step {
     font-size:var(--font-small)
-  }
-  .upload-panel {
-    padding:20px
   }
 }
 @media (width <= 480px) {
@@ -2014,10 +2035,6 @@ body.forecast-active #view-dashboard .metrics {
   .step {
     gap:5px;
     font-size:var(--font-small)
-  }
-  .import-options {
-    grid-template-columns:1fr;
-    gap:15px
   }
   .dropzone {
     padding:25px 15px
@@ -2101,36 +2118,89 @@ body.forecast-active #view-dashboard .metrics {
     max-width:100%
   }
 }
-@media (width <= 600px) {
-  .import-options {
-    grid-template-columns:1fr
-  }
-}
 /* Explicit local import mappings. */
-.custom-import-format,.custom-source-options,.custom-template-save {
+/* Space between the fields of the import form, across and down: one value for every group of fields. The model
+   editor dialog sets its own dialog spacing. */
+:is(.import-options,.custom-source-options,.custom-template-save,.custom-field-grid) {
+  gap:16px
+}
+.custom-source-options,.custom-template-save {
   display:flex;
   align-items:flex-end;
   flex-wrap:wrap;
-  gap:14px;
   margin:20px 0
 }
-.custom-import-format label,.custom-source-options label,.custom-template-save label {
+/* The fields of a row line up at the top: captions on one line and controls on the next, and a reason shown under
+   one control only lengthens that field, pushing the next row down, never lifting the other captions. The
+   "Read columns again" button keeps to the bottom of the row, beside the controls when no reason is shown. */
+.custom-source-options {
+  align-items:flex-start
+}
+.custom-source-options > button {
+  align-self:flex-end
+}
+.custom-source-options label {
   flex:1;
   min-width:160px
+}
+/* The note that explains the shared asterisk of income and expense, right under those fields. */
+.required-hint {
+  margin-block:8px 0
+}
+/* A model name has at most 80 characters: the field grows to about that width and no further, and its button stays
+   beside it while the field can keep at least 160 px. */
+/* The model name and its save button: the label is a subgrid of three rows (caption, field, reason), so the button
+   lines up with the field whether or not a reason is shown under it. */
+.custom-template-save {
+  display:grid;
+  grid-template-columns:minmax(0,32rem) auto;
+  grid-template-rows:auto auto auto;
+  row-gap:0;
+  align-items:end;
+  justify-content:start
+}
+.custom-template-save > label {
+  display:grid;
+  grid-row:1 / span 3;
+  grid-template-rows:subgrid
+}
+.custom-template-save > button {
+  grid-column:2;
+  grid-row:2
+}
+/* Too narrow for both side by side: the button goes under the field (and under its reason, when shown). */
+@media (width <= 480px) {
+  .custom-template-save {
+    grid-template-columns:minmax(0,1fr)
+  }
+  .custom-template-save > button {
+    grid-column:1;
+    grid-row:4;
+    justify-self:start;
+    margin-block-start:16px
+  }
 }
 .custom-mapping-panel {
   margin-top:25px;
   padding-top:24px;
   border-top:1px solid var(--line)
 }
+/* As many columns of at least 14rem as fit, in the document order of the fields (the visual, keyboard and reading
+   order alike); a hidden field leaves no hole and unused columns collapse, so the fields share the whole row. */
 .custom-field-grid {
   display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:16px
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))
 }
 .custom-field-grid select {
   width:100%;
   text-overflow:ellipsis
+}
+/* A field's reason (the shared field validation: a required column, the model name) is plain error text under its
+   control, not a box: it names one field, and the other controls of the row stay where they are. */
+.custom-mapping-panel .field-validation {
+  padding:0;
+  border:0;
+  background:none
 }
 .custom-sample {
   max-height:240px;
@@ -2144,15 +2214,7 @@ body.forecast-active #view-dashboard .metrics {
   gap:var(--action-gap);
   margin-top:22px
 }
-@media (width <= 650px) {
-  .custom-field-grid {
-    grid-template-columns:1fr 1fr
-  }
-}
 @media (width <= 480px) {
-  .custom-field-grid {
-    grid-template-columns:1fr
-  }
   .custom-import-actions {
     flex-wrap:wrap
   }
@@ -2164,11 +2226,6 @@ body.forecast-active #view-dashboard .metrics {
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap
-}
-.custom-import-format .model-picker {
-  flex:1;
-  min-width:0;
-  max-width:100%
 }
 .model-editor-dialog .custom-sample {
   margin-top:14px
@@ -2218,10 +2275,6 @@ body.forecast-active #view-dashboard .metrics {
   font:inherit;
   line-height:normal
 }
-#import-currency-note {
-  text-align:center;
-  overflow-wrap:anywhere
-}
 .dialog-shell :is(.date-input-wrap,.opening-amount-controls) {
   margin-block-start:var(--dialog-space-10);
 }
@@ -2232,26 +2285,8 @@ body.forecast-active #view-dashboard .metrics {
   display: none;
 }
 /* Without products only the explanation and the product route remain; the file input is also disabled in JS. */
-#upload-panel:has(#import-no-products:not([hidden])) :is(.import-options, .custom-import-format, #dropzone)  {
+#upload-panel:has(#import-no-products:not([hidden])) :is(.import-options, #dropzone)  {
   display: none;
-}
-.import-column-resize  {
-  position: absolute;
-  inset: 1px 0 1px auto;
-  width: 12px;
-  padding: 0;
-  background: transparent;
-  cursor: col-resize;
-  touch-action: none;
-}
-.import-column-resize::after  {
-  content: "";
-  position: absolute;
-  inset: 25% 5px;
-  border-inline-start: 1px solid var(--input-border);
-}
-.import-column-resize:focus-visible  {
-  outline-offset: -2px;
 }
 .custom-mapping-panel > :is(.custom-template-save, .custom-import-actions, .model-preview-name)  {
   padding-top: 16px;
@@ -2349,8 +2384,12 @@ body.forecast-active #view-dashboard .metrics {
 }
 
 /* Import category names are untrusted file text and can exceed personal-name limits. */
-#import-categories-dialog .settings-section-row > div { min-width: 0; flex: 1 1 280px; }
-#import-categories-dialog .settings-section-row p { overflow-wrap: anywhere; }
+/* Each category group is one compact row: the dialog's 15 px step above and below, and the group's lines (names,
+   counts, notes) stacked 5 px apart instead of the default paragraph margins, which made the list three times as tall
+   as its content. Only this dialog's rows: the Settings rows keep their own spacing. */
+#import-categories-dialog .settings-section-row { padding-block: var(--dialog-space-15); }
+#import-categories-dialog .settings-section-row > div { min-width: 0; flex: 1 1 280px; display: grid; gap: var(--dialog-space-5); }
+#import-categories-dialog .settings-section-row p { overflow-wrap: anywhere; margin: 0; }
 #import-categories-dialog .settings-section-row select { min-width: 0; max-width: 100%; flex: 0 1 240px; }
 
 /* Import-only refinements; native controls and scrolling keep their behaviour. */
@@ -2369,12 +2408,39 @@ body.forecast-active #view-dashboard .metrics {
 #import-category-confirmation summary .ui-icon { transform: rotate(-90deg); }
 #import-category-confirmation[open] summary .ui-icon { transform: none; }
 @media (width >= 1001px) {
-  /* Measured Inter desktop header plus seven ordinary two-line rows: 479.9 px plus the heading's own padding above
-     and below, so the box still ends at the seventh row when --table-header-padding-block changes.
+  /* Measured Inter desktop header plus seven ordinary two-line rows: 297.9 px of content and borders, plus the
+     padding above and below the heading and each of the seven rows, so the box still ends at the seventh row when
+     --table-header-padding-block or --table-cell-padding-block changes.
      Variable-height content and other viewports retain native scrolling. */
-  #preview-panel .preview-scroll { max-height: calc(479.9px + 2 * var(--table-header-padding-block)); }
+  #preview-panel .preview-scroll {
+    max-height: calc(297.9px + 2 * var(--table-header-padding-block) + 14 * var(--table-cell-padding-block));
+  }
 }
 
+/* Row problems of the import preview, grouped by source row (one list item per row, one sub-item per field).
+   A long list scrolls inside the message box: at most 240 px, and at most half the window in a low window. The
+   scrolling list is a labelled region that keyboard users can focus, with the shared focus ring. */
+.row-issue-scroll {
+  max-block-size:min(240px,50vh);
+  overflow-y:auto;
+  margin-block-start:8px;
+  overflow-wrap:anywhere
+}
+.row-issue-scroll ul {
+  margin:0;
+  padding-inline-start:20px
+}
+.row-issue-scroll > ul {
+  padding-inline-start:0;
+  list-style:none
+}
+.row-issue-scroll > ul > li + li {
+  margin-block-start:8px
+}
+.row-issue-scroll:focus-visible {
+  outline:2px solid var(--focus-ring);
+  outline-offset:2px
+}
 /* Import history shares the existing table palette and native local scrolling. */
 .import-history-dialog > .dialog-scroll { grid-auto-rows:max-content; }
 .import-history-table { max-height:400px; }
@@ -2386,11 +2452,6 @@ body.forecast-active #view-dashboard .metrics {
 .import-history-table :is(th,td):nth-child(3) { text-align:center; }
 .import-history-table tbody tr:last-child > td { border-bottom:0; }
 .import-modified-warning p { margin:5px 0 0; }
-/* Keep these compact groups readable at the qualified minimum viewport.
-   DOM and keyboard order stay unchanged; the page label is passive status text. */
-@media screen and (width <= 600px) {
-  #view-import .custom-template-save { grid-template-columns:minmax(0,1fr); }
-}
 
 /* ---- Settings: products, groups, categories, rules, import models, backups ---- */
 /* Product catalogue: compact typed cards and accessible drag handles. */
@@ -3689,7 +3750,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
   #view-settings :is(.settings-section-actions,.badge-panel-actions,.model-header-actions,.model-exchange-actions) > button,
   #view-dashboard :is(#new-plan,[data-go="transactions"],#show-deduction-movements),
   .filter-selection-actions > button,
-  #view-import :is(.step,#custom-reinspect,#save-custom-template,#custom-preview,#custom-reset,.import-footer > button),
+  #view-import :is(.step,#custom-reinspect,#save-custom-template,#custom-preview,#custom-reset,.import-footer > button,.import-commit > button),
   #edit-form .dialog-footer button {
     width:100%;
     max-width:100%;

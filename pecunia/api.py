@@ -857,6 +857,11 @@ FILE_POST = frozenset(("/api/files", "/api/import/inspect", "/api/import/preview
 FILE_GET = frozenset(("/api/public/avatar",))
 POST_ROUTES = POST_ROUTES | FILE_POST
 GET_ROUTES = GET_ROUTES | FILE_GET
+# The import settings a file preview or a model test can refuse because the file gives no single answer for them on
+# "auto" (date order, separator, decimal separator, header row) or because the sheet cannot be chosen. Only these
+# field names reach the interface, which marks that control; any other `data.invalid` keeps `field` null.
+_IMPORT_SETTING_FIELDS = frozenset(("model.date_format", "model.delimiter", "model.decimal", "model.header_row",
+                                    "sheet_name"))
 _FILE_CODES = frozenset(("import.header_invalid", "import.limits", "import.unreadable", "import.model_invalid", "import.sheet_required",
     "import.sheet_not_found", "import.columns_missing", "import.currency_mismatch", "import.currency_missing",
     "import.preview_stale", "import.confirmation_required", "import.unsafe", "backup.invalid_archive",
@@ -1242,7 +1247,9 @@ class RequestHandler(BaseHTTPRequestHandler):
                     code, params = "internal", {}
                 self._json(_error_status(code), {"error": {"code": code, "field": None, "params": params}})
             else:
-                self._error(_error_status(code), code)
+                field = (error.field if code == "data.invalid" and error.field in _IMPORT_SETTING_FIELDS
+                         and getattr(self, "route", None) in ("/api/import/preview", "/api/models/test") else None)
+                self._error(_error_status(code), code, field)
         except (OSError, TimeoutError):
             # No operation is retried after a truncated body or lost response.
             self._error(400, "request.invalid")
@@ -1621,8 +1628,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         result = manager.execute_accounting(session_id, operation)
         return _accounting_mutation_json(result, kind)
 
-    def _error(self, status, code):
-        self._json(status, {"error": {"code": code, "field": None, "params": {}}})
+    def _error(self, status, code, field=None):
+        self._json(status, {"error": {"code": code, "field": field, "params": {}}})
 
     def _json(self, status, data):
         self._send(status, json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode("ascii"), "application/json")

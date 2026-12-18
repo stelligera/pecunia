@@ -637,24 +637,20 @@ body:has(> .definitive-access) > .startup-notice {
   main[data-roomy-viewport] .dashboard-sticky-controls[data-stuck] > .forecast-controls > * {
     margin-block-start:8px
   }
-  /* Do not hide a checkbox underneath keyboard focus. Its normal state returns on upward scrolling. */
-  .dashboard-sticky-controls[data-stuck] .forecast-controls > .check-label:not(:focus-within) { display:none; }
+  /* Do not hide a checkbox underneath keyboard focus. Only visible (keyboard) focus keeps it: focus left on it by a
+     mouse click, which the browser does not show, would otherwise keep it in the pinned bar until the next click
+     elsewhere. Its normal state returns on upward scrolling. */
+  .dashboard-sticky-controls[data-stuck] .forecast-controls > .check-label:not(:has(:focus-visible)) { display:none; }
   /* The forecast badge belongs to the checkbox: the pinned bar leaves both out, and shows the badge again with the
-     focused checkbox, so a change made there is still seen and announced. The checkbox state and the forecast are
+     keyboard-focused checkbox, so a change made there is still seen and announced. The checkbox state and the forecast are
      unchanged; the outlined summary cards still show that planned movements are included. */
-  .dashboard-sticky-controls[data-stuck] .forecast-controls:not(:focus-within) > #forecast-note { display:none; }
+  .dashboard-sticky-controls[data-stuck] .forecast-controls:not(:has(:focus-visible)) > #forecast-note { display:none; }
 }
 }
 /* html is outside main, so no container query reaches it. layout.js sets the clearance to 0 whenever the Dashboard
    controls are not pinned. */
 html:has(main[data-roomy-viewport] #view-dashboard:not([hidden])) {
   scroll-padding-block-start:var(--dashboard-sticky-clearance,0px)
-}
-:is(.dashboard-sticky-controls,.transaction-sticky-actions) {
-  --sticky-fade:color-mix(in srgb,var(--green) 12%,transparent)
-}
-:root[data-theme="dark"] :is(.dashboard-sticky-controls,.transaction-sticky-actions) {
-  --sticky-fade:color-mix(in srgb,var(--paper) 35%,transparent)
 }
 :is(.dashboard-sticky-controls,.transaction-sticky-actions)::after {
   /* The decoration belongs to the pinned state. An outgoing opacity transition would cover normal-flow text. */

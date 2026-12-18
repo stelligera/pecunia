@@ -105,6 +105,8 @@ async function rpc(path,body,{
     }
     const error=fail(response.status>=500&&code!=='instance.stopping'?'engine.uncertain':code);
     error.params=payload?.error?.params;
+    // The input the engine refused, when the API names one (an import setting the file cannot decide).
+    error.field=payload?.error?.field??null;
     throw error;
   }
   if(body!==undefined||png||file||rawJson!==null){

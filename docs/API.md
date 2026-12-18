@@ -104,7 +104,9 @@ An error is a JSON body with a stable code. The interface translates the code wi
 | 500 | `internal` |
 | 503 | `instance.stopping`, `update.stopping` |
 
-`field` names the invalid input when there is one. `params` carries safe values such as counts (for example
+`field` names the invalid input when there is one. Today it is sent only by `/api/import/preview` and
+`/api/models/test` for a `data.invalid` refusal of an import setting the file cannot decide: `model.date_format`,
+`model.delimiter`, `model.decimal`, `model.header_row` or `sheet_name`; every other error has `field: null`. `params` carries safe values such as counts (for example
 `product.in_use`). Only codes in the allowlists of `api.py` are sent; any other error becomes `internal`.
 
 ## Outcomes of writes

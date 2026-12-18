@@ -31,8 +31,8 @@
     <img class="brand-logo brand-logo-dark" src="/assets/logo-dark.svg" width="64" height="64" alt="">
     <progress aria-hidden="true"></progress>
     <div class="sr-only">
-      <p lang="it-IT"><strong>Avvio dell’applicazione…</strong> Se questa schermata persiste, prova a ricaricare la pagina.</p>
-      <p lang="en-GB"><strong>Starting the application…</strong> If this screen persists, try reloading the page.</p>
+      <p lang="it-IT">Avvio di Pecunia in corso.</p>
+      <p lang="en-GB">Pecunia is starting.</p>
     </div>
     <div class="startup-hint">
       <p lang="it-IT">L’avvio sta richiedendo più tempo del previsto. Se l’attesa persiste, prova a ricaricare la pagina.</p>
@@ -144,6 +144,7 @@
            so the vertical margins between these blocks collapse as they do in a narrow window. -->
       <div class="dashboard-content">
         <div id="forecast-warning" class="notice warning" role="status" hidden=""></div>
+        <div id="review-notice" class="notice warning" hidden=""></div>
         <div id="dashboard-empty" class="empty-card" hidden="">
           <div class="empty-symbol">
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -265,7 +266,6 @@
             </table>
           </div>
         </article>
-        <div id="review-notice" class="notice warning" hidden=""></div>
         <article class="panel recent-panel">
           <div class="panel-heading">
             <div>
@@ -472,7 +472,7 @@
         <span class="step" id="step-review">2. <b data-i18n="imports.steps.review">Controlla i movimenti</b></span>
         <span class="step" id="step-done">3. <b data-i18n="common.actions.confirm">Conferma</b></span>
       </div>
-      <div id="upload-panel" class="panel upload-panel modal-large">
+      <div id="upload-panel" class="panel upload-panel">
         <div id="import-no-products" class="empty-card" hidden="">
           <div class="empty-symbol">
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -502,8 +502,6 @@
             <div id="import-product-options" class="product-picker-options" role="listbox" aria-label="Prodotto" hidden="" data-i18n-aria-label="common.fields.product"></div>
           </div>
           <div class="import-note" id="import-product-note" data-i18n="imports.description">Importa separatamente i prodotti nel profilo attivo. Le categorie presenti nel file vengono mantenute.</div>
-        </div>
-        <div class="custom-import-format">
           <div class="product-picker model-picker" id="import-model-picker">
             <span id="import-model-label" class="field-label" data-i18n="imports.mapping.model">Modello</span>
             <select id="custom-template" hidden="" aria-hidden="true" tabindex="-1">
@@ -541,6 +539,7 @@
           </h2>
           <p id="custom-mapping-error" class="notice danger" role="alert" hidden=""></p>
           <p class="small-text muted" data-i18n="models.editor.check_matches">Controlla gli abbinamenti proposti. Indica la data e l’importo, oppure la data e le colonne delle entrate e delle uscite. In questa fase non viene salvato alcun movimento.</p>
+          <p id="custom-source-error" class="notice danger" role="alert" hidden=""></p>
           <div class="custom-source-options">
             <label><span data-i18n="imports.mapping.sheet">Foglio</span><select id="custom-sheet"></select></label>
             <label>
@@ -556,7 +555,7 @@
                 <option value="	" data-i18n="models.delimiters.tab">Tabulazione</option>
               </select>
             </label>
-            <button type="button" class="secondary small button-with-icon" id="custom-reinspect">
+            <button type="button" class="secondary button-with-icon" id="custom-reinspect">
               <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
                 <use href="/assets/refresh-line.svg"></use>
               </svg>
@@ -564,12 +563,14 @@
             </button>
           </div>
           <div id="custom-warning" class="notice warning" role="status" hidden=""></div>
-          <div class="table-scroll custom-sample">
-            <table id="custom-sample-table">
-              <caption data-i18n="imports.preview.title">Anteprima del file</caption>
-              <thead id="custom-sample-head"></thead>
-              <tbody id="custom-sample-body"></tbody>
-            </table>
+          <div class="custom-sample-preview">
+            <p class="custom-sample-title" id="custom-sample-title" data-i18n="imports.preview.title">Anteprima del file</p>
+            <div class="table-scroll custom-sample" role="region" tabindex="0" aria-labelledby="custom-sample-title">
+              <table id="custom-sample-table" aria-labelledby="custom-sample-title">
+                <thead id="custom-sample-head"></thead>
+                <tbody id="custom-sample-body"></tbody>
+              </table>
+            </div>
           </div>
           <div class="custom-source-options">
             <label>
@@ -591,7 +592,7 @@
             <label>
               <span data-i18n="models.options.date_format">Formato delle date</span>
               <select id="custom-date-format">
-                <option value="auto" data-i18n="models.date_options.auto">Automatico (giorno/mese)</option>
+                <option value="auto" data-i18n="models.values.auto">Automatico</option>
                 <option value="dmy" data-i18n="models.values.dmy">Giorno / mese / anno</option>
                 <option value="mdy" data-i18n="models.values.mdy">Mese / giorno / anno</option>
                 <option value="ymd" data-i18n="models.values.ymd">Anno / mese / giorno</option>
@@ -604,27 +605,29 @@
               <span class="required-marker" aria-hidden="true">*</span>
               <select aria-required="true" id="custom-map-date"></select>
             </label>
-            <label id="custom-field-amount">
-              <span data-i18n="common.fields.amount">Importo</span>
-              <span class="required-marker" aria-hidden="true">*</span>
-              <select aria-required="true" id="custom-map-amount"></select>
-            </label>
             <label id="custom-field-income">
               <span data-i18n="dashboard.metrics.income">Entrate</span>
-              <select id="custom-map-income"></select>
+              <span class="required-marker" aria-hidden="true">*</span>
+              <select id="custom-map-income" aria-describedby="custom-income-expense-hint"></select>
             </label>
             <label id="custom-field-expense">
               <span data-i18n="dashboard.metrics.expenses">Uscite</span>
-              <select id="custom-map-expense"></select>
-            </label>
-            <label id="custom-field-category">
-              <span data-i18n="common.fields.category">Categoria</span>
-              <select id="custom-map-category"></select>
+              <span class="required-marker" aria-hidden="true">*</span>
+              <select id="custom-map-expense" aria-describedby="custom-income-expense-hint"></select>
             </label>
             <label id="custom-field-description">
               <span data-i18n="common.fields.description">Descrizione</span>
               <span class="required-marker" aria-hidden="true">*</span>
               <select aria-required="true" id="custom-map-description"></select>
+            </label>
+            <label id="custom-field-category">
+              <span data-i18n="common.fields.category">Categoria</span>
+              <select id="custom-map-category"></select>
+            </label>
+            <label id="custom-field-amount">
+              <span data-i18n="common.fields.amount">Importo</span>
+              <span class="required-marker" aria-hidden="true">*</span>
+              <select aria-required="true" id="custom-map-amount"></select>
             </label>
             <label id="custom-field-note">
               <span data-i18n="common.fields.notes">Note</span>
@@ -635,6 +638,7 @@
               <select id="custom-map-currency"></select>
             </label>
           </div>
+          <p id="custom-income-expense-hint" class="small-text muted required-hint" hidden=""><span class="required-marker" aria-hidden="true">*</span> <span data-i18n="imports.mapping.income_or_expense_hint">Entrate e Uscite: seleziona almeno una delle due colonne.</span></p>
           <div id="import-auto-categories-panel" hidden="">
             <label class="check-label">
               <input id="import-auto-categories" type="checkbox">
@@ -648,7 +652,7 @@
               <span data-i18n="models.name">Nome del modello</span>
               <input id="custom-template-name" maxlength="80" placeholder="Es. CSV della mia banca" autocomplete="off" data-i18n-placeholder="models.name_placeholder">
             </label>
-            <button type="button" class="secondary small button-with-icon" id="save-custom-template">
+            <button type="button" class="secondary button-with-icon" id="save-custom-template">
               <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
                 <use href="/assets/save-3-line.svg"></use>
               </svg>
@@ -676,11 +680,11 @@
           <span data-i18n="imports.commit.saved_after_confirm">I movimenti vengono salvati solo dopo la tua conferma.</span>
         </div>
       </div>
-      <p id="import-currency-note" class="small-text muted"></p>
       <div id="preview-panel" hidden="">
         <div id="preview-destination" class="import-destination" role="status"></div>
         <div id="preview-summary" class="preview-summary"></div>
         <div id="preview-errors" class="notice danger" hidden=""></div>
+        <div id="preview-row-issues" class="notice danger" hidden=""></div>
         <div class="notice info" data-i18n="imports.preview.categories_note">Puoi modificare le categorie proposte. I movimenti già presenti o simili sono deselezionati. Controllali prima di includerli nell’importazione.</div>
         <div class="table-toolbar">
           <label class="check-label">
@@ -707,12 +711,12 @@
               <thead>
                 <tr>
                   <th data-i18n="common.actions.save">Salva</th>
-                  <th data-i18n="common.fields.date">Data</th>
-                  <th data-i18n="imports.mapping.description_original_category">Descrizione / categoria originale</th>
-                  <th data-i18n="common.fields.product">Prodotto</th>
-                  <th data-i18n="common.fields.category">Categoria</th>
-                  <th data-i18n="common.fields.type">Tipo</th>
-                  <th class="number" data-i18n="common.fields.amount">Importo</th>
+                  <th data-table-column="date"><span class="table-heading-label" data-i18n="common.fields.date">Data</span></th>
+                  <th data-table-column="description"><span class="table-heading-label" data-i18n="imports.mapping.description_original_category">Descrizione / categoria originale</span></th>
+                  <th data-table-column="product"><span class="table-heading-label" data-i18n="common.fields.product">Prodotto</span></th>
+                  <th data-table-column="category"><span class="table-heading-label" data-i18n="common.fields.category">Categoria</span></th>
+                  <th data-table-column="kind"><span class="table-heading-label" data-i18n="common.fields.type">Tipo</span></th>
+                  <th class="number" data-table-column="amount"><span class="table-heading-label" data-i18n="common.fields.amount">Importo</span></th>
                   <th data-i18n="common.actions.review">Verifica</th>
                 </tr>
               </thead>
@@ -742,12 +746,18 @@
             </svg>
             <span data-i18n="imports.file.change">Cambia file</span>
           </button>
-          <button id="confirm-import" class="primary button-with-icon">
-            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-              <use href="/assets/upload-2-line.svg"></use>
-            </svg>
-            <span id="confirm-import-label" data-i18n="imports.commit.confirm">Conferma importazione</span>
-          </button>
+          <div class="import-commit">
+            <label class="check-label" id="files-missing-currency" hidden="">
+              <input type="checkbox" name="currency_consent">
+              <span data-i18n="imports.preview.currency_consent">Confermo che gli importi senza divisa sono espressi nella valuta del profilo.</span>
+            </label>
+            <button id="confirm-import" class="primary button-with-icon">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <use href="/assets/upload-2-line.svg"></use>
+              </svg>
+              <span id="confirm-import-label" data-i18n="imports.commit.confirm">Conferma importazione</span>
+            </button>
+          </div>
         </div>
       </div>
       <div id="import-done" class="empty-card" hidden="">
@@ -1356,7 +1366,7 @@
               <option value="	" data-i18n="models.delimiters.tab">Tabulazione</option>
             </select>
           </label>
-          <button type="button" class="secondary small button-with-icon" id="model-preview-reinspect">
+          <button type="button" class="secondary button-with-icon" id="model-preview-reinspect">
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
               <use href="/assets/refresh-line.svg"></use>
             </svg>
@@ -1365,12 +1375,14 @@
         </div>
         <div id="model-preview-warning" class="notice warning" role="status" hidden=""></div>
         <p class="notice info" data-i18n="models.sample.real_file">Questo campione proviene dal file scelto. La prova del modello non salva movimenti.</p>
-        <div class="table-scroll custom-sample">
-          <table id="model-preview-sample-table">
-            <caption data-i18n="imports.preview.title">Anteprima del file</caption>
-            <thead id="model-preview-sample-head"></thead>
-            <tbody id="model-preview-sample-body"></tbody>
-          </table>
+        <div class="custom-sample-preview">
+          <p class="custom-sample-title" id="model-preview-sample-title" data-i18n="imports.preview.title">Anteprima del file</p>
+          <div class="table-scroll custom-sample" role="region" tabindex="0" aria-labelledby="model-preview-sample-title">
+            <table id="model-preview-sample-table" aria-labelledby="model-preview-sample-title">
+              <thead id="model-preview-sample-head"></thead>
+              <tbody id="model-preview-sample-body"></tbody>
+            </table>
+          </div>
         </div>
         <div class="custom-source-options">
           <label>
@@ -1391,7 +1403,7 @@
           <label>
             <span data-i18n="models.options.date_format">Formato delle date</span>
             <select id="model-preview-date-format">
-              <option value="auto" data-i18n="models.date_options.auto">Automatico (giorno/mese)</option>
+              <option value="auto" data-i18n="models.values.auto">Automatico</option>
               <option value="dmy" data-i18n="models.values.dmy">Giorno / mese / anno</option>
               <option value="mdy" data-i18n="models.values.mdy">Mese / giorno / anno</option>
               <option value="ymd" data-i18n="models.values.ymd">Anno / mese / giorno</option>

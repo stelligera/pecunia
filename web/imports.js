@@ -1,6 +1,6 @@
-import {bindColumnResize} from './tables.js';
+import {bindColumnResize,bindTableResize} from './tables.js';
 import {displayText,restoreFocus,
-  summaryTable, clearToast, notifyError, nativeLength, $, accountingModal, action, actionMarkup, badgeSortKey, check, clearError, confirmDeletion, consentForm, download, effectRows, errorMessage, esc, field, fileError, localError, fmtDate, guarded, handleDialogCancel, heading, list, money, operation, productFor, productIcon, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, showError, showProductSettings, text, toast
+  summaryTable, clearToast, monetary, clearFieldValidation, showFieldValidation, notifyError, nativeLength, $, accountingModal, action, actionMarkup, badgeSortKey, check, clearError, confirmDeletion, consentForm, download, effectRows, errorMessage, esc, field, fileError, localError, fmtDate, guarded, handleDialogCancel, heading, list, money, operation, productFor, productIcon, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, showError, showProductSettings, text, toast
 }
 from './ui.js';
 import {
@@ -27,6 +27,8 @@ let importGeneration=0;
 let customSequence=0;
 let upload=null;
 let review=null;
+// The shared column resizing of the review table (Description, Product, Category), bound once with the events.
+let reviewResize=null;
 let modelOwner=null;
 let customModelSaving=false;
 let customBusy=false;
@@ -193,40 +195,149 @@ async function openBatch(id,fromView){
     view.controls=controls;
   });
 }
+// Import mapping problems follow one presentation contract (docs/DESIGN.md): a problem of one control is shown under
+// it by the shared field validation, a problem of two related controls (income or expense) once under the first of
+// them, a problem of the file's header row in the section's box, and only what belongs to no control in a toast.
+// Each marked control records why in data-mapping-invalid, so that a change resolves only the marks it concerns:
+//   required: a required column is not chosen; resolved when a column is chosen.
+//   columns:  neither income nor expense is chosen; resolved for both when either gets a column.
+//   refused:  the engine could not decide this setting from the file; resolved when the value differs from the
+//             refused one (the new value is not known to be right: the next check tells).
+//   native:   the browser's own constraint (the header row's range); resolved when the value is valid.
+//   source:   the header row could not be read (sheet and row, described by the section's box); resolved only by
+//             the next action, which reads the file again.
+// Amount indication changes which columns are required, so it resolves the required, columns marks of the amount
+// controls. A new action, a new file or a model clears every mark first (clearMappingError without a control).
 function clearMappingError(prefix,changed=null){
-  if(changed){
-    const invalid=$(prefix+'-mapping-panel').querySelector('[data-mapping-invalid]');
-    if(!invalid)return;
-    const splitCorrected=invalid.id===prefix+'-map-income'&&['income','expense'].some(field=>$(prefix+'-map-'+field).value);
-    if(changed!==invalid&&!splitCorrected&&changed.id!==prefix+'-amount-mode')return;
-    if(changed===invalid&&!changed.value.trim())return;
+  const panel=$(prefix+'-mapping-panel');
+  if(!changed){
+    clearError(prefix+'-mapping-error');
+    for(const control of panel.querySelectorAll('[data-mapping-invalid]'))unmarkMappingControl(control);
+    return;
   }
-  clearError(prefix+'-mapping-error');
-  for(const control of $(prefix+'-mapping-panel').querySelectorAll('[data-mapping-invalid]')){
-    control.removeAttribute('aria-invalid');control.removeAttribute('aria-describedby');delete control.dataset.mappingInvalid;
+  const control=id=>mappingControl(prefix,id),amountControls=[control('map-amount'),control('map-income'),control('map-expense')];
+  if(changed===control('amount-mode')){
+    for(const marked of amountControls)if(['required','columns'].includes(marked.dataset.mappingInvalid))unmarkMappingControl(marked);
+    return;
+  }
+  const kind=changed.dataset.mappingInvalid;
+  if(kind==='columns'){
+    if(control('map-income').value||control('map-expense').value)for(const marked of amountControls.slice(1))unmarkMappingControl(marked);
+  }else if(kind==='required'){
+    if(changed.value.trim())unmarkMappingControl(changed);
+  }else if(kind==='refused'){
+    if(changed.value!==changed.dataset.mappingRefusedValue)unmarkMappingControl(changed);
+  }else if(kind==='native'){
+    if(changed.validity.valid)unmarkMappingControl(changed);
   }
 }
-// Mapping problems share one outcome code; the key names the specific message.
+// Marks one control. With a message key (or a native constraint) the reason is shown under the control; its label
+// would then put the reason in the control's name too, so the name comes from the label's caption alone. Without a
+// key the control is described by another element (the shared income or expense reason, the section's box).
+function markMappingControl(control,kind,{key=null,describedBy=null}={}){
+  if(control.dataset.mappingInvalid)unmarkMappingControl(control);
+  control.dataset.mappingInvalid=kind;
+  if(key)control.dataset.mappingKey=key;
+  if(kind==='refused')control.dataset.mappingRefusedValue=control.value;
+  if(key||kind==='native'){
+    const caption=control.closest('label').firstElementChild;
+    caption.id||=control.id+'-caption';control.setAttribute('aria-labelledby',caption.id);
+    if(key)control.setCustomValidity(t(key));
+    showFieldValidation(control);
+  }else{
+    control.dataset.mappingDescription=control.getAttribute('aria-describedby')||'';
+    control.setAttribute('aria-describedby',[control.dataset.mappingDescription,describedBy].filter(Boolean).join(' '));
+    control.setAttribute('aria-invalid','true');
+  }
+}
+function unmarkMappingControl(control){
+  control.setCustomValidity('');clearFieldValidation(control);
+  control.removeAttribute('aria-labelledby');
+  if('mappingDescription' in control.dataset){
+    if(control.dataset.mappingDescription)control.setAttribute('aria-describedby',control.dataset.mappingDescription);
+    else control.removeAttribute('aria-describedby');
+    control.removeAttribute('aria-invalid');
+  }
+  for(const name of ['mappingInvalid','mappingKey','mappingRefusedValue','mappingDescription'])delete control.dataset[name];
+}
+// The import settings the engine may refuse to decide from the file, by the `field` of its data.invalid answer
+// (pecunia/api.py), with the control of each and the reason shown under it. Each reason covers every refusal the
+// engine has for that setting. Any other field, or none, gives no control: the refusal stays where it was shown.
+const SETTING_REFUSALS={
+  'model.date_format':['-date-format','imports.setting_refused.date_format'],
+  'model.delimiter':['-delimiter','imports.setting_refused.delimiter'],
+  'model.decimal':['-decimal','imports.setting_refused.decimal'],
+  'model.header_row':['-header','imports.setting_refused.header_row'],
+  'sheet_name':['-sheet','imports.setting_refused.sheet']
+};
+function showSettingRefusal(prefix,error){
+  if(error.code!=='data.invalid'||!Object.hasOwn(SETTING_REFUSALS,error.field||''))return;
+  const [suffix,key]=SETTING_REFUSALS[error.field],control=$(prefix+suffix);
+  if(!control||control.closest('[hidden]'))return;
+  markMappingControl(control,'refused',{key});error.shownUnderControl=true;control.focus();
+}
+// The header row of the chosen sheet has no usable column names. The engine cannot tell whether the row or the
+// sheet is wrong, so neither alone is blamed: both (the sheet only when the file has sheets) are marked and
+// described by the section's box, which names them. Focus moves only when the user asked for a check.
+function showSourceProblem(prefix,box){
+  for(const id of ['sheet','header']){
+    const control=mappingControl(prefix,id);
+    if(control&&!control.closest('[hidden]'))markMappingControl(control,'source',{describedBy:box});
+  }
+}
+// A single control's own problem (the model name): shown under it, focus on it.
 function mappingError(prefix,id,key){
   const control=$(id),error=localError('import.mapping_invalid',key);
-  control.dataset.mappingInvalid='true';control.setAttribute('aria-invalid','true');
-  control.setAttribute('aria-describedby',prefix+'-mapping-error');
-  showError(error,prefix+'-mapping-error');control.focus();throw error;
+  markMappingControl(control,'required',{key});error.shownUnderControl=true;
+  control.focus();throw error;
 }
-function validateRequiredMapping(prefix){
-  const options=customOptions(prefix),mapping=options.mapping;
-  for(const field of ['date','description'])if(!mapping[field])mappingError(prefix,prefix+'-map-'+field,'imports.mapping.required.'+field);
-  if(options.amount_mode==='signed'&&!mapping.amount)mappingError(prefix,prefix+'-map-amount','imports.mapping.required.amount');
-  if(SEPARATE_AMOUNT_MODES.includes(options.amount_mode)&&!mapping.income&&!mapping.expense)mappingError(prefix,prefix+'-map-income','imports.mapping.required.income_or_expense');
+// Every mapping problem that can be known before the engine reads the file is shown at once: the browser's own
+// constraints of the reading settings and each required column (date, description, the amount or at least one of income and expense, as the
+// amount indication needs; the same rule as pecunia/settings.py). validity is read, not checkValidity(), so that no
+// native bubble or invalid event competes with these messages. Focus goes to the first marked control in the
+// document order, which is also the visual and reading order. Problems only the engine can find (a date order, a
+// separator) come from its answer afterwards, one per request.
+function validateMapping(prefix){
+  const panel=$(prefix+'-mapping-panel'),options=customOptions(prefix),mapping=options.mapping;
+  const control=id=>mappingControl(prefix,id),required=(field,key='imports.mapping.required.'+field)=>{
+    if(!mapping[field])markMappingControl(control('map-'+field),'required',{key});
+  };
+  // The reading settings (today the header row's range). The model name keeps its own check where it is saved.
+  for(const input of panel.querySelectorAll('.custom-source-options :is(input,select)'))if(!input.disabled&&!input.closest('[hidden]')&&!input.validity.valid)markMappingControl(input,'native');
+  const split=SEPARATE_AMOUNT_MODES.includes(options.amount_mode);
+  required('date');
+  if(split&&!mapping.income&&!mapping.expense){
+    const income=control('map-income');
+    markMappingControl(income,'columns',{key:'imports.mapping.required.income_or_expense'});
+    markMappingControl(control('map-expense'),'columns',{describedBy:income.closest('label').querySelector('.field-validation').id});
+  }
+  required('description');
+  if(!split)required('amount','imports.mapping.required.amount');
+  const first=panel.querySelector('[data-mapping-invalid]');
+  if(!first)return;
+  const error=localError('import.mapping_invalid',first.dataset.mappingKey||'validation.field_invalid');error.shownUnderControl=true;
+  first.focus();throw error;
 }
 async function mappingAction(action){
-  clearMappingError('custom');
+  clearMappingError('custom');clearError('custom-source-error');
   try{await action();clearToast({key:'import-file'});}catch(error){
     if(['action.cancelled','view.superseded'].includes(error.code))return;
-    const contextual=error.importModelSave===true||error.code==='import.mapping_invalid'||['data.invalid','import.header_invalid','import.columns_missing','files.reinspect_required'].includes(error.code);
+    // A setting the file could not decide is marked under its control, and only there.
+    showSettingRefusal('custom',error);
+    // Sheet, header row and separator problems belong to the section's box above those controls, whichever action
+    // found them. From the preview or save button, far below, focus moves to the control to correct, which also
+    // brings the box in view.
+    if(['import.header_invalid','files.reinspect_required'].includes(error.code)){
+      showError(error,'custom-source-error');
+      if(error.code==='import.header_invalid')showSourceProblem('custom','custom-source-error');
+      if([previewImport,saveCustomModel].includes(action))$(error.code==='import.header_invalid'?'custom-header':'custom-reinspect').focus();
+      return;
+    }
+    // A problem already shown under its control is not repeated in a toast or a box.
+    if(error.shownUnderControl)return;
+    const contextual=error.importModelSave===true||error.code==='import.mapping_invalid'||['data.invalid','import.columns_missing'].includes(error.code);
     const global=/^(auth\.|session\.|instance\.|server\.)/.test(error.code||'');
-    // Preview errors belong to this page's persistent notification. Required
-    // mapping fields and session failures retain their accessible context.
+    // Other preview errors belong to this page's persistent notification; session failures keep their own.
     if(action===previewImport&&error.code!=='import.mapping_invalid'&&!global){
       const value=error.code==='import.model_product_incompatible'
         ?I18n.present('imports.mapping.incompatible_product_type',{model_type:productTypeLabel(error.modelType,true),product_type:productTypeLabel(error.productType,true)})
@@ -245,8 +356,9 @@ function updateAutoCategories(){
 }
 function modelAt(prefix,base={
 }){
-  validateRequiredMapping(prefix);
-  for(const control of $(prefix+'-mapping-panel').querySelectorAll('input,select'))if(!control.checkValidity())throw fileError('data.invalid');
+  // Without a usable header row there are no columns to choose: report that cause, not the empty mappings it leaves.
+  if(fileInspection(prefix)?.valid===false)throw fileError('import.header_invalid');
+  validateMapping(prefix);
   const options=customOptions(prefix),inspection=fileInspection(prefix);
   requireSampleMapping(prefix);
   const columns=[...(inspection?.columns||[]),...(inspection?.unseenColumns||[])];
@@ -318,12 +430,72 @@ function inspectionView(raw,base={
     },initialSheet:options.sheet
   };
 }
-function issueMessage(issue){
-  // Row issues may name any import field; only model columns have their own label.
-  const key='models.columns.'+issue.field;
-  return I18n.present('imports.issues.row',{
-    row:issue.source_row,field:I18n.has(key)?I18n.present(key):I18n.present('imports.issues.unknown_field')
-  });
+// A row problem names the field with the label of its own mapping control. A field this table does not know keeps
+// the generic word: the problem is never attributed to another field.
+const ISSUE_FIELD_LABELS={
+  date:'common.fields.date',amount:'common.fields.amount',income:'dashboard.metrics.income',expense:'dashboard.metrics.expenses',
+  description:'common.fields.description',note:'common.fields.notes',category:'common.fields.category',currency:'imports.mapping.currency'
+};
+// The engine's stable problem codes (docs/FINANCIAL-ENGINE.md, "Row problems and warnings") and the reason each one
+// shows. The three "not text" codes have one meaning, so they share one text. A code missing here (a newer engine)
+// shows the generic "check the field" text, never the raw code, as the other unknown codes do.
+const ISSUE_PROBLEM_KEYS={
+  'date.missing':'imports.issues.problems.date_missing',
+  'date.invalid':'imports.issues.problems.date_invalid',
+  'date.out_of_range':'imports.issues.problems.date_out_of_range',
+  'date.has_time':'imports.issues.problems.date_has_time',
+  'date.not_a_date':'imports.issues.problems.date_not_a_date',
+  'date.ambiguous_excel_serial':'imports.issues.problems.date_ambiguous_excel_serial',
+  'amount.missing':'imports.issues.problems.amount_missing',
+  'amount.invalid':'imports.issues.problems.amount_invalid',
+  'amount.zero':'imports.issues.problems.amount_zero',
+  'amount.too_many_decimals':'imports.issues.problems.amount_too_many_decimals',
+  'amount.out_of_range':'imports.issues.problems.amount_out_of_range',
+  'amount.both_split_columns':'imports.issues.problems.amount_both_split_columns',
+  'amount.negative_in_split':'imports.issues.problems.amount_negative_in_split',
+  'amount.expense_not_negative':'imports.issues.problems.amount_expense_not_negative',
+  'description.invalid':'imports.issues.problems.description_invalid',
+  'note.invalid':'imports.issues.problems.note_invalid',
+  'description.not_text':'imports.issues.problems.not_text',
+  'note.not_text':'imports.issues.problems.not_text',
+  'category.not_text':'imports.issues.problems.not_text',
+  'category.invalid':'imports.issues.problems.category_invalid',
+  'category.too_long':'imports.issues.problems.category_too_long',
+  'currency.empty':'imports.issues.problems.currency_empty',
+  'currency.unrecognised':'imports.issues.problems.currency_unrecognised'
+};
+function issueFieldLabel(field){
+  return Object.hasOwn(ISSUE_FIELD_LABELS,field)?I18n.present(ISSUE_FIELD_LABELS[field]):I18n.present('imports.issues.unknown_field');
+}
+// Row problems grouped by source row, rows in ascending order and each row's problems in the engine's order. Only
+// the row, field and problem code the engine reports are shown, one item per problem: nothing is merged, inferred or
+// dropped. The engine returns every problem (no cap), so the summary gives its own count of excluded rows and the
+// number of problems, which can be larger: one row can have several, even two on the same field.
+function renderRowIssues(issues,invalidRowCount=0){
+  const box=$('preview-row-issues'),rows=new Map();
+  for(const issue of issues){
+    if(!rows.has(issue.source_row))rows.set(issue.source_row,[]);
+    rows.get(issue.source_row).push(issue);
+  }
+  const summary=text('p');summary.id='preview-row-issues-summary';
+  summary.append(text('strong',I18n.present('imports.issues.rows_excluded',{count:invalidRowCount})),' ',text('span',I18n.present('imports.issues.count',{count:issues.length})));
+  const list=text('ul');
+  for(const row of [...rows.keys()].sort((first,second)=>first-second)){
+    const item=text('li'),fields=text('ul');
+    item.append(text('strong',I18n.present('imports.issues.row_heading',{row})),fields);
+    for(const issue of rows.get(row))fields.append(text('li',fieldMessage(issue)));
+    list.append(item);
+  }
+  const scroll=text('div','','row-issue-scroll');
+  scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-labelledby',summary.id);
+  scroll.append(list);
+  box.replaceChildren(...(issues.length?[summary,scroll]:[]));
+  box.hidden=!issues.length;
+}
+function fieldMessage(issue){
+  const field=issueFieldLabel(issue.field);
+  if(!Object.hasOwn(ISSUE_PROBLEM_KEYS,issue.problem))return I18n.present('imports.issues.field',{field});
+  return I18n.present('imports.issues.field_problem',{field,problem:I18n.present(ISSUE_PROBLEM_KEYS[issue.problem])});
 }
 function warnings(values,encoding){
   const keys={
@@ -340,11 +512,15 @@ function invalidateReview(messageKey=null){
   for(const control of $('preview-body').querySelectorAll('input,select'))control.disabled=true;
   fileReview(null);
   if(messageKey){
+    // The message replaces the stale review's notes, as one box did before the row problems had their own.
     I18n.applyResolvedText($('preview-errors'),I18n.present(messageKey));
     $('preview-errors').hidden=false;
+    renderRowIssues([]);
   }
   $('confirm-import').disabled=true;
   $('match-import-transfers').disabled=true;
+  // The consent was given for the review that is gone; a new review asks for it again.
+  const consent=$('files-missing-currency').querySelector('input');consent.checked=false;consent.disabled=true;
 }
 async function uploadFile(file,purpose){
   // Checked again here because a stale view or a drop can still reach this point after the last product is gone.
@@ -402,6 +578,8 @@ async function loadFile(file){
 async function applyModel(){
   if(!upload)return;
   invalidateReview();
+  // A model replaces the matches and settings, so the marks on the old ones go.
+  clearMappingError('custom');clearError('custom-source-error');
   const model=native.settings.import_models.find(item=>item.id===$('custom-template').value)||{
   };
   fileForgetInspection('custom');
@@ -607,7 +785,8 @@ function openTransferMatches(){
     dialog.id='import-transfer-matches';
     parent.append(text('p',I18n.present('imports.transfers.scope'),'notice info'));
     if(analysis.proposals.length===0){
-      const empty=text('div','','notice');
+      // No unique match is a warning, not an error: the import itself can go on.
+      const empty=text('div','','notice warning');
       empty.append(text('strong',I18n.present('imports.transfers.empty_title')),
         text('p',I18n.present('imports.transfers.empty_description')));
       parent.append(empty);
@@ -675,22 +854,18 @@ function renderPreview(){
   $('preview-summary').replaceChildren(...[[value.new_count,'imports.classification.new'],[value.possible_count,'imports.classification.possible'],[value.existing_count,'imports.classification.existing'],[value.invalid_row_count,'imports.preview.invalid_rows']].map(([count,key])=>{
     const box=text('div','','preview-stat');box.append(text('strong',String(count)),text('span',I18n.present(key)));return box;
   }));
+  // File warnings (with the encoding note) and row problems are separate boxes: a warning asks for attention or
+  // for the currency consent below, a row problem excludes its row. Neither changes what the engine decided.
   const notes=warnings(value.application.warnings,value.application.encoding);
-  for(const issue of value.application.row_issues)notes.push(issueMessage(issue));
-  $('preview-errors').className='notice '+(value.application.row_issues.length?'danger':value.application.warnings.length?'warning':'info');
+  $('preview-errors').className='notice '+(value.application.warnings.length?'warning':'info');
   I18n.applyResolvedText($('preview-errors'),I18n.join(notes,' '));
   $('preview-errors').hidden=!notes.length;
-  let missing=$('files-missing-currency');
-  if(!missing){
-    missing=check('imports.preview.currency_consent','currency_consent').label;
-    missing.id='files-missing-currency';
-    $('import-currency-note').after(missing);
-    missing.querySelector('input').addEventListener('change',event=>{
-      if(review)review.confirm_missing_currency=event.target.checked;
-    });
-  }
+  renderRowIssues(value.application.row_issues,value.invalid_row_count);
+  // The consent belongs to this review: it starts unticked with every new review and lives in the review footer, so it
+  // is never shown on the file or done steps. The commit and the engine still refuse an import without it.
+  const missing=$('files-missing-currency'),consent=missing.querySelector('input');
   missing.hidden=!value.application.warnings.includes('currency.column_missing');
-  missing.querySelector('input').checked=review.confirm_missing_currency;
+  consent.checked=review.confirm_missing_currency;consent.disabled=false;
   const categoryGroups=new Map(value.category_groups.map(group=>[group.reference,group]));
   const body=$('preview-body');
   body.replaceChildren();
@@ -721,7 +896,8 @@ function renderPreview(){
     const categoryCell=text('td');
     categoryCell.append(category);
     if(group?.invalid_name)categoryCell.append(text('p',I18n.present('imports.categories.invalid_name'),'small-text'));
-    const status=text('td');
+    // The review column's content is one group as wide as its widest control (badge, list), so the column fits it.
+    const statusCell=text('td'),status=text('div','','review-status');statusCell.append(status);
     const statusBadge=text('span',I18n.present('imports.classification.'+row.classification),'status-badge');
     statusBadge.dataset.status=row.classification==='new'?'verified':row.classification==='possible'?'warning':'not_executable';status.append(statusBadge);
     for(const [flag,needed,key] of [['confirm_possible',row.classification==='possible','imports.preview.possible_consent'],['confirm_contended',row.matching_contended,'imports.preview.contended_consent']])if(needed){
@@ -755,10 +931,19 @@ function renderPreview(){
       accept.input.checked=choice.accept_differences;
       status.append(accept.label);
     }
-    tr.append(first,text('td',fmtDate(candidate.date),'date-cell'),description,text('td',product?.name||''),categoryCell,text('td',I18n.present(candidate.kind==='income'?'transactions.kinds.income':'transactions.kinds.expense')),text('td',money(signed(candidate)),'number'),status);
+    tr.append(first,text('td',fmtDate(candidate.date),'date-cell'),description,text('td',product?.name||''),categoryCell,text('td',I18n.present(candidate.kind==='income'?'transactions.kinds.income':'transactions.kinds.expense')),text('td',money(signed(candidate)),'number'),statusCell);
     body.append(tr);
   }
   updateSelection();
+  reviewResize?.render();
+}
+// The text a review row's category list shows, for fitting the Category column to every row of the review.
+function categoryLabel(row){
+  const value=categorySelection(review,row);
+  if(value==='')return I18n.present('categories.uncategorised').text;
+  if(value==='@auto')return I18n.present('imports.categories.keep_automatic').text;
+  if(value.startsWith('new:'))return I18n.present('imports.categories.to_create',{name:review.value.category_groups.find(group=>'new:'+group.reference===value)?.creation_name||''}).text;
+  return review.value.categories.find(item=>item.id===value)?.name||'';
 }
 // Defensive guard: the interface asks for these consents before enabling the
 // commit. If one is missing, the message repeats the consent still to give.
@@ -796,6 +981,8 @@ async function commitImport(){
     review=null;
     upload=null;
     fileReview(null);
+    // The consent belonged to the review just imported: it is not carried to the next one.
+    $('files-missing-currency').querySelector('input').checked=false;
     await refresh();
     $('preview-panel').hidden=true;
     $('upload-panel').hidden=true;
@@ -857,8 +1044,11 @@ async function inspectRequest(body){
       try{
         tested=await rpc('/api/models/test',{file_id:file.id,model:nativeModel(base),sheet_name:sheetName});
       }catch(error){
-        // A validated saved model could not find its exact, unique header set in this file.
-        if(error.code==='data.invalid')throw fileError('import.columns_missing');
+        // The saved model is applied only to find its header row. A setting the file cannot decide (date order,
+        // separator, decimal separator, header row, sheet) keeps its field and is shown under that control. Any
+        // other data.invalid of a saved, already validated model on this route is its headers not found, each once,
+        // in one row (pecunia/import_mapping.py): the model's columns are missing here.
+        if(error.code==='data.invalid'&&!Object.hasOwn(SETTING_REFUSALS,error.field||''))throw fileError('import.columns_missing');
         throw error;
       }
       check();
@@ -931,10 +1121,12 @@ async function testModel(body){
   const application=value.application;
   fileWarning('model-preview',I18n.join(warnings(application.warnings,application.encoding),' '));
   return {
-    count:application.candidates.length,error_count:application.row_issues.length,rows:application.candidates.map(row=>({
+    // The test's row problems have the import preview's form: each line gives the field and its reason, and the count
+    // is of rows, as its text says, not of problems (a row can have several).
+    count:application.candidates.length,error_count:new Set(application.row_issues.map(issue=>issue.source_row)).size,rows:application.candidates.map(row=>({
       ...row,amount_minor:signed(row)
     })),errors:application.row_issues.map(issue=>({
-      row:issue.source_row,message:issueMessage(issue)
+      row:issue.source_row,message:fieldMessage(issue)
     }))
   };
 }
@@ -1047,10 +1239,14 @@ function updateImportProduct(){
   renderImportPicker();
   I18n.applyResolvedText($("import-title"),I18n.present("imports.title"));
   I18n.applyResolvedText($("import-file-label"),I18n.present("imports.file.choose"));
-  I18n.applyHTML($("import-product-note"),product?`<strong>${I18n.html("imports.preview.destination")}</strong> ${esc(product.name)} · ${I18n.markup(productTypeLabel(product.type,true))}.<br>${I18n.html("imports.categories.kept")}`:I18n.html("imports.no_products_hint"));
+  // Amounts without a currency are read in the profile's currency: it is stated with the destination. The three
+  // facts are separate items so that CSS can set them on one line and wrap them when the column is narrow.
+  I18n.applyHTML($("import-product-note"),product?`<span class="import-note-item"><strong>${I18n.html("imports.preview.destination")}</strong> ${esc(product.name)} · ${I18n.markup(productTypeLabel(product.type,true))}.</span><span class="import-note-item"><strong>${I18n.html("imports.preview.profile_currency")}</strong> ${esc(monetary?.currency_code||'')}.</span><span class="import-note-item">${I18n.html("imports.categories.kept")}</span>`:I18n.html("imports.no_products_hint"));
 }
 function resetImport(){
   clearToast({key:'import-file'});
+  // A new file starts without the messages of the previous one.
+  clearMappingError('custom');clearError('custom-source-error');
   resetFile();
   $('import-auto-categories').checked=false;updateAutoCategories();
   importGeneration++;
@@ -1114,7 +1310,9 @@ async function chooseImportModel(id){
   $("custom-template").value=id;
   renderImportModels(id);
   closeModelPicker(true);
-  if(customUpload)await applyModel();
+  // Through mappingAction, as when a file is loaded with a model: a problem goes under its control or in the
+  // section, not to a generic notice.
+  if(customUpload)await mappingAction(applyModel);
 }
 function setupModelPicker(){
   let search="",searchedAt=0;
@@ -1213,6 +1411,10 @@ function updateCustomAmountFields(prefix="custom",inspection=customInspection){
   mappingControl(prefix,"field-amount").hidden=split;
   mappingControl(prefix,"field-income").hidden=!split;
   mappingControl(prefix,"field-expense").hidden=!split;
+  // Income and expense are required together, not each: one of the two columns is enough (pecunia/settings.py).
+  // Their shared asterisk is explained by a note shown with them, which both describe; neither is aria-required.
+  const hint=mappingControl(prefix,"income-expense-hint");
+  if(hint)hint.hidden=!split;
   mappingControl(prefix,"map-amount").setAttribute("aria-required",String(!split));
   updateCustomMappingChoices(prefix,inspection);
   if(prefix==="custom"){updateAutoCategories();updateCurrentImportOnly();}
@@ -1229,7 +1431,7 @@ function renderColumnMapping(prefix,result){
   if(prefix===modelMappingPrefix){
     // Saved header names support editing, but are not a freshly read sample.
     const hasSample=Boolean(modelEditorUpload);
-    control('sample-table').closest('.custom-sample').hidden=!hasSample;
+    control('sample-table').closest('.custom-sample-preview').hidden=!hasSample;
     $('model-preview-mapping-panel').querySelector('[data-i18n="models.sample.real_file"]').hidden=!hasSample;
   }
   I18n.applyHTML(control("sheet"),result.sheets.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join(""));
@@ -1246,13 +1448,15 @@ function renderColumnMapping(prefix,result){
     I18n.applyHTML(control("map-"+field),[...result.columns,...(result.unseenColumns||[])].map(c=>'<option '+(c.usable===false||c.unseen?'disabled ':'')+'value="'+esc(c.id)+'">'+esc(c.label)+'</option>').join(""));
     control("map-"+field).value=result.options.mapping[field]||"";
   }
-  control("sample-table").style.width="";
-  I18n.applyHTML(control("sample-head"),'<tr>'+result.columns.map(c=>{
+  control("sample-table").classList.remove("table-user-widths");
+  // No usable columns leave the heading empty, which hides the whole sample (title and box).
+  I18n.applyHTML(control("sample-head"),result.columns.length?'<tr>'+result.columns.map(c=>{
     const label=esc(c.label),resize=I18n.present("imports.preview.resize_column",{
       name:c.label
-    });
-    return `<th scope="col"><span class="custom-sample-text" title="${label}">${label}</span><button type="button" class="import-column-resize" ${I18n.htmlAttribute("aria-label",resize)} ${I18n.htmlAttribute("title",resize)}></button></th>`;
-  }).join("")+'</tr>');
+    }),width=I18n.present("common.table.resize_column",{name:c.label});
+    // The movements table's heading: a width button shown on hover or focus, then the draggable divider.
+    return `<th scope="col" class="table-resizable-heading"><span class="custom-sample-text" title="${label}">${label}</span><button type="button" class="table-column-width" ${I18n.htmlAttribute("aria-label",width)}>${remixIcon('arrow-right-up-box-line')}</button><button type="button" class="import-column-resize" ${I18n.htmlAttribute("aria-label",resize)}></button></th>`;
+  }).join("")+'</tr>':'');
   const count=Math.max(0,...result.columns.map(c=>c.samples.length));
   I18n.applyHTML(control("sample-body"),Array.from({
     length:count
@@ -1399,6 +1603,8 @@ async function modelEditorAction(action){
     await action();
   }catch(error){
     if(owner!==activeProfile||generation!==modelEditorGeneration||['view.superseded','action.cancelled'].includes(error.code))return;
+    showSettingRefusal(modelMappingPrefix,error);
+    if(error.shownUnderControl)return;
     if(error.code==='model.name_conflict'){
       const name=$('model-name'),reason=text('span',error.message,'sr-only');reason.id='model-name-feedback';$('model-editor-form').append(reason);
       name.setAttribute('aria-invalid','true');name.setAttribute('aria-describedby',[(name.getAttribute('aria-describedby')||''),reason.id].filter(Boolean).join(' '));
@@ -1497,7 +1703,7 @@ async function inspectPreviewModel(upload){
   }
 }
 function readPreviewModel(model){
-  validateRequiredMapping(modelMappingPrefix);
+  validateMapping(modelMappingPrefix);
   if(modelEditorUpload)requireSampleMapping(modelMappingPrefix);
   if(!modelPreviewInspection)throw localError(undefined,"models.sample.upload");
   const {
@@ -1808,7 +2014,23 @@ function bindImportsEvents(){
   $("preview-next").addEventListener("click",()=>{
     previewPage++;renderPreview();
   });
+  // Description, Product and Category of the review are resized like the movements table's columns; the widths are
+  // kept for the session and forgotten with the profile (clearImports), as in Movements.
+  reviewResize=bindTableResize($('preview-body').closest('table'),{
+    rows:()=>review?.value.rows||[],
+    values:{
+      date:row=>fmtDate(row.candidate.date),
+      description:row=>[row.candidate.description,row.candidate.bank_category||''],
+      product:()=>productsForConfig().find(item=>item.id===review.value.product_id)?.name||'',
+      category:categoryLabel,
+      kind:row=>I18n.present(row.candidate.kind==='income'?'transactions.kinds.income':'transactions.kinds.expense').text,
+      amount:row=>money(signed(row.candidate))
+    }
+  });
   $("confirm-import").addEventListener("click",()=>guarded(commitImport));
+  $('files-missing-currency').querySelector('input').addEventListener('change',event=>{
+    if(review)review.confirm_missing_currency=event.target.checked;
+  });
   $("cancel-preview").addEventListener("click",resetImport);
   $("import-another").addEventListener("click",resetImport);
   $("custom-amount-mode").addEventListener("change",()=>updateCustomAmountFields());
@@ -1821,7 +2043,7 @@ function bindImportsEvents(){
   $("custom-reset").addEventListener("click",resetImport);
   $("custom-template").addEventListener("change",()=>guarded(async()=>{
     renderImportModels();
-  if(customUpload)await applyModel();
+  if(customUpload)await mappingAction(applyModel);
   }));
   for(const field of customFields)$("custom-map-"+field).addEventListener("change",()=>{updateCustomMappingChoices();updateAutoCategories();});
   for(const type of ['input','change'])$('custom-mapping-panel').addEventListener(type,event=>{
@@ -1953,7 +2175,7 @@ function clearImportView() {
   modelEditorGeneration++;
   modelSampleSequence++;
   preview = null;
-  for (const id of ['custom-sample-head','custom-sample-body','model-preview-sample-head','model-preview-sample-body','model-sample-head','model-sample-body','preview-body','preview-errors','preview-summary','import-done-text','upload-status','model-preview-status','model-test-status','model-exchange-items','preview-destination','custom-template','custom-sheet','model-preview-sheet']) $(id)?.replaceChildren();
+  for (const id of ['custom-sample-head','custom-sample-body','model-preview-sample-head','model-preview-sample-body','model-sample-head','model-sample-body','preview-body','preview-errors','preview-row-issues','preview-summary','import-done-text','upload-status','model-preview-status','model-test-status','model-exchange-items','preview-destination','custom-template','custom-sheet','model-preview-sheet']) $(id)?.replaceChildren();
   for (const prefix of ['custom','model-preview']) for (const key of customFields) $(prefix + '-map-' + key)?.replaceChildren();
   $('preview-panel').hidden = true;
   $('custom-mapping-panel').hidden = true;
@@ -1966,7 +2188,8 @@ function clearImports() {
   $('import-auto-categories').checked=false;updateAutoCategories();
   setCustomBusy(false);
   modelOwner = null;
-  $('files-missing-currency')?.remove();
+  $('files-missing-currency').querySelector('input').checked=false;
+  reviewResize?.clear();
   clearImportView();
   settingsModels = [];
   settingsModelsBaseline = '[]';

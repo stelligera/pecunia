@@ -1,5 +1,5 @@
 import {localError,
-  $, bindUiEvents, clearSharedView, esc, fillProductSelect, fillSelect, initializeUI, monetary, monthNames, productFor, productGroupLabel, setMonetaryContext, text, toast, updatePageTitle
+  $, bindUiEvents, clearSharedView, esc, fillProductSelect, fillSelect, initializeUI, monthNames, productFor, productGroupLabel, setMonetaryContext, text, toast, updatePageTitle
 }
 from './ui.js';
 import {
@@ -57,9 +57,6 @@ from './theme.js';
 function renderState(next){
   clearBulkSelection(false);
   setMonetaryContext(next.money);
-  I18n.applyResolvedText($("import-currency-note"),I18n.present("imports.currency_context",{
-    currency:monetary.currency_code
-  }));
   if($("include-planned").checked&&!state.capabilities?.planning){
     $("include-planned").checked=false;
     throw localError(undefined,"plans.restart_required");

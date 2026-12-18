@@ -1209,8 +1209,8 @@ test('Two real simultaneous tabs open a sole plain profile once without invalida
 // them the text itself is shown. A bilingual hint appears below the bar when the start takes more than 15 seconds;
 // the tests drive that CSS animation with the Web Animations API instead of waiting.
 // Interceptions below only fail or hold requests; the runtime, admission and profile opening stay real.
-const STARTUP_IT='Avvio dell’applicazione… Se questa schermata persiste, prova a ricaricare la pagina.';
-const STARTUP_EN='Starting the application… If this screen persists, try reloading the page.';
+const STARTUP_IT='Avvio di Pecunia in corso.';
+const STARTUP_EN='Pecunia is starting.';
 const STARTUP_HINT_IT='L’avvio sta richiedendo più tempo del previsto. Se l’attesa persiste, prova a ricaricare la pagina.';
 const STARTUP_HINT_EN='Starting is taking longer than expected. If the wait continues, try reloading the page.';
 async function startupNoticeShown(page){
@@ -1222,6 +1222,8 @@ async function startupNoticeShown(page){
  await expect(notice.locator('.sr-only > p[lang="en-GB"]')).toHaveText(STARTUP_EN);
  await expect(notice.locator('.startup-hint > p[lang="it-IT"]')).toHaveText(STARTUP_HINT_IT);
  await expect(notice.locator('.startup-hint > p[lang="en-GB"]')).toHaveText(STARTUP_HINT_EN);
+ // The status says only that Pecunia is starting: the advice to reload is given once, by the hint.
+ for(const text of [STARTUP_IT,STARTUP_EN])assert.ok(!/ricaricare|reloading/.test(text),'The status gives no reload advice');
  // A starting application is not an error and is not announced: no live region, no alert, no focus taken.
  assert.equal(await notice.evaluate(node=>node.closest('[role],[aria-live]')===null),true);
  assert.equal(await page.evaluate(()=>document.activeElement===document.body),true);
@@ -1280,6 +1282,11 @@ test('Static startup notice: failed or held module, handled start failure, norma
   assert.equal(early.delay,15000);assert.equal(early.visible,false,'No hint during a normal start');
   assert.equal(late.visible,true,'Hint after 15 seconds');assert.ok(late.hintTop>=late.barBottom,'Hint below the loading bar');
   assert.deepEqual([late.logo,late.bar],[early.logo,early.bar],'The hint moves neither the logo nor the bar');
+  // Accessibility tree: before 15 seconds only the status; afterwards the reload advice once in each language.
+  const adviceAt=async time=>{await startupHintAt(held,time);const tree=await held.locator('#startup-notice').ariaSnapshot();
+   return [(tree.match(/Avvio di Pecunia in corso\./g)||[]).length,(tree.match(/ricaricare/g)||[]).length,(tree.match(/reloading/g)||[]).length];};
+  assert.deepEqual(await adviceAt(14999),[1,0,0],'Only the starting status before 15 seconds');
+  assert.deepEqual(await adviceAt(15000),[1,1,1],'The reload advice once per language after 15 seconds');
   releaseModule();await bootstrapArrived;
   await expect(held.locator('html')).toHaveAttribute('data-i18n-pending','');await startupNoticeShown(held);
   releaseBootstrap();await loading;await ready(held,'Synthetic USD');await expect(held.locator('#startup-notice')).toHaveCount(0);
