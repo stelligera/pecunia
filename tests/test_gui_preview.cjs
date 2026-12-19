@@ -26,9 +26,9 @@ async function noOverflow(page){
   });
   assert.ok(layout.scroll<=layout.client+1,JSON.stringify(layout));
 }
-async function checkOnboardingAvatar(container){
+async function checkOnboardingAvatar(container,selector='.definitive-access'){
   const avatar=container.locator(".definitive-avatar");
-  await settleMotion(avatar.page(),'.definitive-access');
+  await settleMotion(avatar.page(),selector);
   const box=await avatar.boundingBox();
   assert.equal(box.width,96);
   assert.equal(box.height,96);
@@ -103,7 +103,7 @@ test('Initial profile windows use the historical layout and preserve chooser and
       await chooser.selectOption({label:'Bruno'});await expect(access.locator('[name=unlock]')).toBeVisible();
       await chooser.selectOption({label:'Alba'});await expect(access.locator('[name=unlock]')).not.toBeVisible();
       await actions.first().focus();await page.keyboard.press('Enter');const create=dialog(page),name=create.locator('[name=name]');
-      await expect(create).toBeVisible();await checkOnboardingAvatar(create);await checkSelectChevron(create.locator('select'));
+      await expect(create).toBeVisible();await checkOnboardingAvatar(create,'dialog.definitive-onboarding-dialog[open]');await checkSelectChevron(create.locator('select'));
       await checkCornerClose(create,create.locator('.dialog-header > .icon-button'));assert.equal(await create.locator('.dialog-footer').count(),0);
       if(width>=1280)assert.equal((await create.boundingBox()).width,480);
       for(const [value,initials] of [['Mario','M'],['Mario Rossi','MR'],['Mario Fantastico Rossi Ultimo','MFR'],['  E\u0301loi  Rossi  ','E\u0301R'],['','?']]){
@@ -324,7 +324,7 @@ test("Date inputs expose the Remix calendar button, which alone opens the native
     await page.keyboard.press("Escape");
     await page.locator("[data-view=settings]").click();
     await page.locator("[data-open-opening]").first().click();
-    await check(page.locator(".opening-date"),"opening-date");
+    await check(page.locator("#opening-balance-date"),"opening-balance-date");
     await noOverflow(page);
   });
 });

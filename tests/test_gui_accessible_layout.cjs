@@ -455,16 +455,16 @@ test('Planned movement editor keeps a full-width Cancel when narrow, also below 
  }
 });
 
-test('Copy movement amount is a compact secondary action and copies the exact amount',async()=>{
+test('Copy movement amount is a standard secondary action and copies the exact amount',async()=>{
  const samples=[];
  for(const [lang,scheme] of [['it-IT','light'],['en-GB','dark']]){
   const p=await open('plain',{lang,scheme});try{
    await view(p,'transactions');
-   const size=selector=>p.locator(selector).evaluate(e=>{const s=getComputedStyle(e);return {font:s.fontSize,weight:s.fontWeight,padding:s.padding,min:s.minHeight,border:s.borderTopWidth,radius:s.borderRadius,bg:s.backgroundColor,color:s.color};});
-   const reference=await size('#previous-page');
    await p.locator('#new-movement').click();await settled(p);
    const copy=p.locator('#copy-deduction-amount');
-   assert.match(await copy.getAttribute('class'),/\bsecondary\b.*\bsmall\b/);
+   await expect(copy).toHaveClass(/\bsecondary\b/);
+   await expect(copy).toHaveClass(/\bdeduction-copy\b/);
+   await expect(copy).not.toHaveClass(/\bsmall\b/);
    await expect(copy).toBeDisabled();
    const amount=await p.evaluate(async()=>(await import('/ui.js')).formatAmountInput(123456));
    await p.locator('#edit-amount').fill(amount);
@@ -472,10 +472,17 @@ test('Copy movement amount is a compact secondary action and copies the exact am
    await p.locator('#edit-deduction-enabled').check();await expect(copy).toBeEnabled();
    await copy.click();
    assert.equal(await p.locator('#edit-deduction-amount').inputValue(),amount);
-   const box=await copy.boundingBox(),own=await size('#copy-deduction-amount');
-   samples.push({lang,scheme,reference,own,height:box.height});
-   assert.deepEqual(own,reference,'Same shared secondary small style as other compact actions');
-   assert.ok(box.height>=24&&box.height<40,'Compact, still a sufficient target: '+box.height);
+   const geometry=await copy.evaluate(button=>{
+    const field=document.querySelector('#edit-deduction-amount');
+    const box=button.getBoundingClientRect(),input=field.getBoundingClientRect();
+    return {height:box.height,minHeight:getComputedStyle(button).minHeight,
+     beside:box.left>=input.right,bottomAligned:box.bottom===input.bottom};
+   });
+   samples.push({lang,scheme,...geometry});
+   assert.equal(geometry.minHeight,'40px');
+   assert.ok(geometry.height>=40,'The ordinary action may grow with its text');
+   assert.equal(geometry.beside,true);
+   assert.equal(geometry.bottomAligned,true);
    await p.locator('#edit-deduction-enabled').uncheck();await expect(copy).toBeDisabled();
    await p.keyboard.press('Escape');await settled(p);
   }finally{await p.close();}

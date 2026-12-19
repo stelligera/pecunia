@@ -104,6 +104,7 @@ test('Notifications ownership: native password refusal stays contextual and a la
  const v=await visit(browser,{scenario:'protected'}),{page,runtime,observed}=v;
  let release,delivered;
  try{
+  runtime.expectCredentialFailure();
   observed.expectHttpFailure('/api/public/open',403);
   await page.locator('input[name=unlock]').fill('Wrong-Synthetic-Notification!42');await page.locator('.definitive-access button.primary').click();
   await expect(page.locator('.definitive-access [role=alert]')).toBeVisible();await expect(page.locator('#toast')).not.toBeVisible();
@@ -122,14 +123,7 @@ test('Notifications ownership: native password refusal stays contextual and a la
   assert.deepEqual(await runtime.control('ORACLE','oracle'),before);await assertClean(page,observed);
  }finally{
   release?.();
-  try{await v.close();}catch(error){
-   // This intentional native wrong-password attempt can emit these three
-   // SQLCipher diagnostics. All other stderr and cleanup failures still fail.
-   assert.match(error.message,/^No native stderr diagnostics/);
-   assert.equal(error.expected,'');
-   const lines=error.actual.replaceAll('\0','').trim().split(/\r?\n/).map(line=>line.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}: ERROR CORE /,''));
-   assert.deepEqual(lines,['sqlcipher_page_cipher: hmac check failed for pgno=1','sqlite3Codec: error decrypting page 1 data: 1','sqlcipher_codec_ctx_set_error: 1 lock=0']);
-  }
+  await v.close();
  }
 });
 

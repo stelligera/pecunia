@@ -97,3 +97,22 @@ test('Rejected or superseded native previews reread state without retrying or wr
   await assert.rejects(f.plans.candidates({id:'plan',expected_revision:7}),{code:'data.conflict'});assert.equal(f.refreshes,1);assert.equal(f.reads.length,1);assert.equal(f.calls.length,0);
  }
 });
+
+test('A state reply that still contradicts the corrected period cannot publish a snapshot',async()=>{
+ const f=await fixture(),fetchState=globalThis.fetch;
+ const month=Number(f.snapshot.as_of_date.slice(5,7)),requests=[];
+ f.state.clearState();
+ globalThis.fetch=async (url,options)=>{
+  const response=await fetchState(url,options);
+  const query=new URL(url,'http://fixture.invalid').searchParams;
+  requests.push(query.get('month'));
+  const {state}=await response.json();
+  return {ok:true,status:200,json:async()=>({state:{...state,month:null}})};
+ };
+ try{
+  await assert.rejects(f.state.refresh(),{code:'data.conflict'});
+  assert.deepEqual(requests,[null,String(month)]);
+  assert.equal(f.state.native,null);
+  assert.equal(f.calls.length,0);
+ }finally{globalThis.fetch=fetchState;}
+});

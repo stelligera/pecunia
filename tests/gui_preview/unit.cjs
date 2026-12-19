@@ -25,10 +25,17 @@ async function fixture(override = null) {
     annual_report:{months:Array.from({length:12},(_,i)=>({month:i+1,actual:flows,scenario:flows})),year_actual:flows,year_scenario:flows}};
   let refreshes = 0;
   globalThis.fetch = async (url, options) => {
-    const path = String(url).split('?')[0], body = options.body ? JSON.parse(options.body) : undefined;
+    const {pathname:path,searchParams} = new URL(url,'http://fixture.invalid');
+    const body = options.body ? JSON.parse(options.body) : undefined;
     let value;
     if (path === '/api/public/bootstrap') value = {profiles:[],preferences:{theme:'system',language:'en-GB'}};
-    else if (path === '/api/state') value = {state:snapshot};
+    else if (path === '/api/state') {
+      snapshot.year = Number(searchParams.get('year'));
+      snapshot.month = searchParams.has('month') ? Number(searchParams.get('month')) : null;
+      snapshot.include_planned = searchParams.get('include_planned') === 'true';
+      for (const scope of ['group_id','product_id','product_type']) snapshot[scope] = searchParams.get(scope);
+      value = {state:snapshot};
+    }
     else if (path.endsWith('/save') || path === '/api/plans/match') {
       calls.push({path,body}); value = {outcome:'completed',revision:8,session_available:true};
     } else {
@@ -44,7 +51,9 @@ async function fixture(override = null) {
   };
   modules.api.revokeAuthority(); modules.api.setSession('synthetic-unit-session');
   modules.api.initializeTransport({onSessionLost:()=>{},onStopped:()=>{},onAdmission:()=>{}});
-  modules.state.initializeState({onRefresh:()=>{refreshes++;},onLoaded:()=>{},onLost:()=>{},onNotice:()=>{},queryState:()=>''});
+  modules.state.clearState();
+  modules.state.initializeState({onRefresh:()=>{refreshes++;},onLoaded:()=>{},onLost:()=>{},onNotice:()=>{},
+    queryState:()=>new URLSearchParams({year:snapshot.as_of_date.slice(0,4)}).toString()});
   await modules.api.bootstrap(); await modules.state.refresh(); refreshes = 0;
   return {...modules,snapshot,calls,reads,get refreshes(){return refreshes;}};
 }
