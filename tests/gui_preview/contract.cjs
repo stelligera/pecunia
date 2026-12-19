@@ -12,9 +12,19 @@ function createSuite(name) {
   let browser;
   before(async () => { browser = await chromium.launch(); });
   after(async () => {
-    for (const view of views) await view.close();
-    await browser?.close();
-    fs.writeFileSync(path.join(directory, 'results.json'), JSON.stringify(results, null, 2), {flag:'wx'});
+    const errors = [];
+    for (const view of [...views].reverse()) {
+      try { await view.close(); views.delete(view); } catch (error) { errors.push(error); }
+    }
+    try { await browser?.close(); } catch (error) { errors.push(error); }
+    // Keep partial observations even when a handled cleanup failure prevents normal completion.
+    try {
+      fs.writeFileSync(path.join(directory, 'results.json'), JSON.stringify(results, null, 2), {flag:'wx'});
+      fs.writeFileSync(path.join(directory, 'cleanup.json'), JSON.stringify({
+        status: errors.length ? 'failed' : 'completed', failures: errors.length, remaining_views: views.size
+      }, null, 2), {flag:'wx'});
+    } catch (error) { errors.push(error); }
+    if (errors.length) throw new AggregateError(errors, 'Synthetic suite cleanup failed');
   });
   function out(relative) {
     const result = path.resolve(directory, relative);
@@ -31,8 +41,10 @@ function createSuite(name) {
     page.observed = view.observed;
     page.runtime = view.runtime;
     page.close = async () => {
-      try { await assertClean(page, view.observed); }
-      finally { views.delete(view); await close(); }
+      const errors = [];
+      try { await assertClean(page, view.observed); } catch (error) { errors.push(error); }
+      try { await close(); views.delete(view); } catch (error) { errors.push(error); }
+      if (errors.length) throw new AggregateError(errors, 'Synthetic page close failed');
     };
     return page;
   }

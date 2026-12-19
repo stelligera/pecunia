@@ -27,12 +27,24 @@ function linkedStyleSheets(){
  return [...html.matchAll(/<link rel="stylesheet" href="\/([^"]+\.css)">/g)].map(match=>'web/'+match[1]);
 }
 function sourceFingerprint(){
- const files=['web/app.js', 'web/api.js', 'web/state.js', 'web/profiles.js', 'web/dashboard.js', 'web/transactions.js', 'web/plans.js', 'web/tables.js', 'web/settings.js', 'web/imports.js', 'web/exports.js', 'web/backups.js', 'web/ui.js', 'web/layout.js', 'web/theme.js', 'web/i18n.js', 'web/index.html', ...linkedStyleSheets(), ...fs.readdirSync(path.join(root,'web/assets')).sort().map(name=>'web/assets/'+name), ...fs.readdirSync(path.join(root,'web/fonts')).sort().map(name=>'web/fonts/'+name), 'web/locales/it-IT.json', 'web/locales/en-GB.json', 'pecunia/api.py', 'tests/gui_runtime_worker.py', 'tests/gui_preview/runtime.cjs', 'tests/gui_preview/contract.cjs', 'tests/gui_preview/scenarios.py', 'tests/test_gui_runtime.cjs', 'tests/test_gui_files.cjs', 'tests/test_gui_preview.cjs', 'tests/test_gui_profiles.cjs', 'tests/test_gui_accounting.cjs', 'tests/test_theme.cjs', 'tests/frozen_clock.py', 'tests/gui_test_support.cjs'];
+ const files=['web/app.js', 'web/api.js', 'web/state.js', 'web/profiles.js', 'web/dashboard.js', 'web/transactions.js', 'web/plans.js', 'web/tables.js', 'web/settings.js', 'web/imports.js', 'web/exports.js', 'web/backups.js', 'web/about.js', 'web/ui.js', 'web/layout.js', 'web/theme.js', 'web/i18n.js', 'web/index.html', ...linkedStyleSheets(), ...fs.readdirSync(path.join(root,'web/assets')).sort().map(name=>'web/assets/'+name), ...fs.readdirSync(path.join(root,'web/fonts')).sort().map(name=>'web/fonts/'+name), 'web/locales/languages.json', 'web/locales/it-IT.json', 'web/locales/en-GB.json', 'pecunia/api.py', 'tests/gui_runtime_worker.py', 'tests/gui_preview/runtime.cjs', 'tests/gui_preview/contract.cjs', 'tests/gui_preview/scenarios.py', 'tests/test_gui_runtime.cjs', 'tests/test_gui_files.cjs', 'tests/test_gui_preview.cjs', 'tests/test_gui_profiles.cjs', 'tests/test_gui_accounting.cjs', 'tests/test_theme.cjs', 'tests/frozen_clock.py', 'tests/gui_test_support.cjs'];
+ const expected=fs.readdirSync(path.join(root,'web'),{recursive:true,withFileTypes:true})
+  .filter(entry=>entry.isFile()).map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).replaceAll(path.sep,'/')).sort();
+ assert.deepEqual(files.filter(name=>name.startsWith('web/')).sort(),expected,'Visual source inventory must cover every web file exactly once');
+ // Record the entry point when a test claims visual provenance; shared fixtures remain listed above.
+ const entry=require.main?.filename;
+ if(entry){
+  const relative=path.relative(root,entry).replaceAll(path.sep,'/');
+  assert(relative.startsWith('tests/')&&!relative.includes('../'),'Visual provenance needs a repository test entry point');
+  if(!files.includes(relative))files.push(relative);
+ }
  return sha(files.map(name=>name+'\0'+sha(fs.readFileSync(path.join(root,name)))).join('\n'));
 }
 const PIXEL_FILES=['light-dashboard.png','light-movements.png','light-import.png','light-movement-dialog.png'];
 function visualProvenance(browser){
- return {format_version:1,source_sha256:sourceFingerprint(),platform:process.platform,os_release:require('node:os').release(),architecture:process.arch,
+ return {format_version:2,source_sha256:sourceFingerprint(),scope:'web sources and listed GUI test prerequisites; not the complete financial engine',platform:process.platform,os_release:require('node:os').release(),architecture:process.arch,
+  test_entry:require.main?.filename?path.relative(root,require.main.filename).replaceAll(path.sep,'/'):null,
+  fixture_files:['tests/gui_preview/scenarios.py','tests/gui_runtime_worker.py','tests/frozen_clock.py'],
   node:process.version,playwright:require('playwright/package.json').version,chromium:browser.version(),
   viewport:{width:1440,height:1000},dpr:1,locale:'it-IT',timezone:'UTC',test_day:TEST_DAY};
 }
@@ -50,4 +62,4 @@ function compareApprovedBaseline(review,baseline){
  }
  return {status:'passed',comparisons:PIXEL_FILES.length};
 }
-module.exports={root,scratch,TEST_DAY,TEST_INSTANT,insideScratch,artifactDirectory,assertLanguageObservations,visualProvenance,compareApprovedBaseline,PIXEL_FILES,sha};
+module.exports={root,scratch,TEST_DAY,TEST_INSTANT,insideScratch,artifactDirectory,assertLanguageObservations,sourceFingerprint,visualProvenance,compareApprovedBaseline,PIXEL_FILES,sha};

@@ -126,16 +126,32 @@ async function ready(page, name = 'Alba') {
 
 async function visit(browser, options = {}) {
   const runtime = await start(options);
-  const context = await browser.newContext({viewport: {width: options.width || 1440, height: options.height || 1000}, hasTouch: options.hasTouch || false, deviceScaleFactor: options.dpr || 1, locale: options.language || 'it-IT', colorScheme: options.scheme || 'light', timezoneId: options.timezone || 'UTC', acceptDownloads: true});
-  const page = await context.newPage(), observed = watch(page);
+  let context, page, observed, contextClosed = false, runtimeStopped = false;
+  async function close() {
+    const errors = [];
+    if (context && !contextClosed) {
+      try { await context.close(); contextClosed = true; } catch (error) { errors.push(error); }
+    }
+    if (!runtimeStopped) {
+      try { await runtime.stop(); runtimeStopped = true; } catch (error) { errors.push(error); }
+    }
+    if (errors.length) throw new AggregateError(errors, 'Synthetic visit cleanup failed');
+  }
   try {
+    context = await browser.newContext({viewport: {width: options.width || 1440, height: options.height || 1000}, hasTouch: options.hasTouch || false, deviceScaleFactor: options.dpr || 1, locale: options.language || 'it-IT', colorScheme: options.scheme || 'light', timezoneId: options.timezone || 'UTC', acceptDownloads: true});
+    page = await context.newPage(); observed = watch(page);
     await page.clock.setFixedTime(new Date(options.instant || INSTANT));
     if (options.beforeVisit) await options.beforeVisit(page);
     await page.goto(runtime.url);
     if (!['empty', 'protected', 'journal-protected', 'multiple', 'profile-problems'].includes(options.scenario)) await ready(page);
     else await expect(page.locator('.definitive-access')).toBeVisible();
-  } catch (error) { await context.close(); await runtime.stop(); throw error; }
-  return {runtime, context, page, observed, async close() { await context.close(); await runtime.stop(); }};
+  } catch (error) {
+    try { await close(); } catch (cleanup) {
+      throw new AggregateError([error, cleanup], 'Synthetic visit failed', {cause: error});
+    }
+    throw error;
+  }
+  return {runtime, context, page, observed, close};
 }
 
 async function assertClean(page, observed) {

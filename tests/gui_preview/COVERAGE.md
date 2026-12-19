@@ -51,6 +51,7 @@ Screenshots and optional pixel comparisons never approve themselves or replace b
 
 | Responsibility | Test file | Preserved checks |
 | --- | --- | --- |
+| Field naming and descriptions | [test_gui_field_validation.cjs](../test_gui_field_validation.cjs) | Three tests cover stable opening-date and shared caption names, author-supplied names, description restoration, first-error focus and mapping-error cleanup; accessibility-tree observations do not establish spoken output |
 | Password policy | [test_gui_profiles.cjs](../test_gui_profiles.cjs) | Independent engine/browser corpus, frozen Unicode ranges, NFC/code-point boundaries, order of reasons, informative strength and no unconfirmed transport |
 | Profile access and exit | [test_gui_profiles.cjs](../test_gui_profiles.cjs) | Missing references, launch fragment removal before authentication, malformed codes, trusted activity, context-loss consent, independent drafts and one real shutdown |
 | Recovery sheets | [test_gui_profiles.cjs](../test_gui_profiles.cjs), [test_gui_accessible_layout.cjs](../test_gui_accessible_layout.cjs) | Create/protect/password-change consumers, password opt-in, print-only sheet, named voluntary region, synchronous cleanup and late-close isolation |
@@ -74,6 +75,14 @@ Screenshots and optional pixel comparisons never approve themselves or replace b
 | About and updates | [test_gui_about_updates.cjs](../test_gui_about_updates.cjs) | Profile-menu order, About facts and identity-block order, served logo bytes, offline licences (full text, 640 px dialogs, 10 px gaps, chevrons, keyboard, plain hyphens, 320 px reflow), the configured donation link, synthetic update states (not configured, unreachable with Retry, current, available), plain-text notes, verified portable download, installer consent, manual-update guidance for an installation for all users (no download or hand-over), the automatic-check preference and its once-a-day notice, focus return and no remote request |
 
 ## Evidence boundaries
+
+`test_gui_infrastructure.cjs` checks explicit runner completeness, web-source provenance and owned-resource cleanup
+with isolated boundary failures. Negative cases include context/page acquisition, view/browser closure and backup
+visit/close failures. No production browser or engine is started by those injections. Partial suite observations and
+cleanup status are separate records; neither represents a completed suite PASS after a failure.
+
+Visual provenance format 2 includes all web files and the executing test entry point, plus listed GUI prerequisites.
+Historical visual approvals remain evidence of their original sources, not approvals of the new format or the full engine.
 
 Unit tests in `test_frontend.cjs`, `test_i18n.cjs`, `test_theme.cjs` and `test_engine_*.cjs` check native
 presentation, mapping and transport contracts. They do not prove a financial write. Browser workflows check

@@ -1,6 +1,99 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {artifactDirectory,insideScratch,assertLanguageObservations,compareApprovedBaseline,PIXEL_FILES,sha}=require('./gui_test_support.cjs');
+const vm=require('node:vm'),{EventEmitter}=require('node:events');
+// Exercise the real helper source with boundary stand-ins; no browser, profile or child engine is started.
+function helper(name,overrides={}){
+ const filename=path.resolve('tests',name),module={exports:{}};
+ const local=require('node:module').createRequire(filename);
+ const load=id=>Object.hasOwn(overrides,id)?overrides[id]:local(id);
+ load.main=require.main;
+ vm.runInThisContext(require('node:module').wrap(fs.readFileSync(filename,'utf8')),{filename})(module.exports,load,module,filename,path.dirname(filename));
+ return module.exports;
+}
+function checkRunner(source){
+ const block=source.match(/\$Suites = @\(([\s\S]*?)\n\s*\)/);assert.ok(block,'Explicit GUI runner exists');
+ const files=[...block[1].matchAll(/'([^']+\.cjs)'/g)].map(match=>match[1]);
+ assert.equal(new Set(files).size,files.length,'No duplicate suite');
+ for(const file of files)assert.ok(fs.existsSync(file),'Suite exists: '+file);
+ const expected=fs.readdirSync('tests').filter(name=>/^test_gui_.*\.cjs$/.test(name)).map(name=>'tests/'+name).sort();
+ assert.deepEqual(files.filter(name=>/\/test_gui_/.test(name)).sort(),expected,'Every public GUI suite is registered');
+ return files;
+}
+test('Explicit GUI selection rejects omissions, duplicates and nonexistent suites',()=>{
+ const source=fs.readFileSync('scripts/dev.ps1','utf8');checkRunner(source);
+ assert.throws(()=>checkRunner(source.replace("'tests/test_gui_field_validation.cjs',",'')),/registered/);
+ assert.throws(()=>checkRunner(source.replace("'tests/test_gui_field_validation.cjs'","'tests/test_gui_field_validation.cjs', 'tests/test_gui_field_validation.cjs'")),/duplicate/);
+ assert.throws(()=>checkRunner(source.replace('test_gui_field_validation.cjs','test_gui_missing_synthetic.cjs')),/Suite exists/);
+});
+test('Visual provenance covers About and registry bytes and rejects a missing web source',()=>{
+ const filename=path.resolve('tests/gui_test_support.cjs');
+ const fingerprint=(changed,missing)=>helper('gui_test_support.cjs',{'node:fs':{
+  ...fs,readFileSync(file,...options){const bytes=fs.readFileSync(file,...options);return path.resolve(file)===path.resolve(changed||filename)&&changed?Buffer.concat([Buffer.from(bytes),Buffer.from('synthetic delta')]):bytes;},
+  readdirSync(folder,options){const entries=fs.readdirSync(folder,options);return missing&&path.resolve(folder)===path.resolve('web')&&options?.recursive?[...entries,{isFile:()=>true,parentPath:path.resolve('web'),name:'synthetic-unlisted.js'}]:entries;}
+ }}).sourceFingerprint();
+ const original=fingerprint();
+ for(const file of ['web/about.js','web/locales/languages.json','tests/test_gui_infrastructure.cjs','tests/gui_preview/scenarios.py'])assert.notEqual(fingerprint(file),original,file);
+ assert.throws(()=>fingerprint(null,true),/inventory/);
+});
+test('Visit releases acquired resources after setup and close failures without losing the primary cause',async()=>{
+ for(const failure of ['none','context','page','context-close','page-and-close']){
+  const calls=[],primary=Error(failure),child=new EventEmitter();child.stdout=new EventEmitter();child.stderr=new EventEmitter();child.exitCode=null;
+  child.stdin={end(){calls.push('STOP');child.exitCode=0;child.emit('exit',0);}};
+  const runtime=helper('gui_preview/runtime.cjs',{'node:child_process':{spawn(){queueMicrotask(()=>child.stdout.emit('data',JSON.stringify({url:'http://127.0.0.1:1234/'})+'\n'));return child;}},
+   'playwright/test':{expect:()=>({not:{toHaveClass:async()=>{}},toHaveText:async()=>{}})}});
+  const page={on(){},addInitScript(){},clock:{setFixedTime:async()=>{}},goto:async()=>{},locator:()=>({})};
+  const cleanup=Error('context release');
+  const context={async newPage(){calls.push('page');if(['page','page-and-close'].includes(failure))throw primary;return page;},async close(){calls.push('context-close');if(failure==='context-close')throw primary;if(failure==='page-and-close')throw cleanup;}};
+  const browser={async newContext(){calls.push('context');if(failure==='context')throw primary;return context;}};
+  if(failure==='page-and-close')await assert.rejects(runtime.visit(browser,{directory:'synthetic'}),error=>error.cause===primary&&error.errors[0]===primary&&error.errors[1].errors.includes(cleanup));
+  else if(['context','page'].includes(failure))await assert.rejects(runtime.visit(browser,{directory:'synthetic'}),error=>error===primary);
+  else{const visit=await runtime.visit(browser,{directory:'synthetic'});if(failure==='context-close')await assert.rejects(visit.close(),error=>error.errors.includes(primary));else{await visit.close();await visit.close();assert.equal(calls.filter(x=>x==='STOP').length,1);}}
+  assert.ok(calls.includes('STOP'),failure);if(failure!=='context')assert.ok(calls.indexOf('context-close')<calls.indexOf('STOP'));
+ }
+});
+test('Suite cleanup continues after view and browser failures and preserves partial results',async()=>{
+ for(const failure of ['none','view','browser','page-close','page-release']){
+  const events=[],hooks={},written={},problem=Error(failure);let sequence=0;
+  const views=[];
+  const contract=helper('gui_preview/contract.cjs',{
+   'node:test':{before:callback=>hooks.before=callback,after:callback=>hooks.after=callback},
+   'node:fs':{writeFileSync(file,value){written[path.basename(file)]=JSON.parse(value);}},
+   'playwright/test':{chromium:{launch:async()=>({async close(){events.push('browser');if(failure==='browser')throw problem;}})}},
+   './runtime.cjs':{artifactDirectory:()=>path.resolve('synthetic-evidence'),assertClean:async()=>{if(failure==='page-close')throw problem;},
+    visit:async()=>{const id=++sequence;let attempts=0;const view={page:{},observed:{errors:[]},runtime:{},async close(){events.push(id);attempts++;if((failure==='view'&&id===2)||(failure==='page-release'&&id===1&&attempts===1))throw problem;}};views.push(view);return view;}}
+  });
+  const suite=contract.createSuite('synthetic');await hooks.before();const first=await suite.open();await suite.open();suite.results.observation='partial';
+  if(['page-close','page-release'].includes(failure))await assert.rejects(first.close(),error=>error.errors.includes(problem));
+  if(['view','browser'].includes(failure))await assert.rejects(hooks.after(),error=>error.errors.includes(problem));else await hooks.after();
+  assert.ok(events.includes(1)&&events.includes(2)&&events.includes('browser'));
+  assert.equal(written['results.json'].observation,'partial');
+  assert.equal(written['cleanup.json'].status,['view','browser'].includes(failure)?'failed':'completed');
+  if(failure==='view')assert.equal(written['cleanup.json'].remaining_views,1);
+  if(failure==='page-release'){assert.deepEqual(events,[1,2,1,'browser']);assert.equal(written['cleanup.json'].remaining_views,0);}
+ }
+});
+test('Backup boundary test independently releases its directory and preserves primary and close failures',()=>{
+ const source=fs.readFileSync('tests/test_gui_auto_backup_notices.cjs','utf8');
+ const start=source.indexOf(' const short=fs.mkdtempSync'),end=source.indexOf('  const state=async',start);
+ assert.ok(start>0&&end>start);
+ const acquisition=source.slice(start,end);
+ const cleanup=source.slice(source.indexOf(' }catch(error){errors.push(error);}',end),source.indexOf('\n});',end));
+ assert.ok(cleanup.includes('fs.rmdirSync(short)'));
+ // Execute the real acquisition and cleanup statements without the unchanged financial/path-boundary body.
+ for(const failure of ['none','visit','close','body-and-close']){
+  const script="const {test}=require('node:test');const assert=require('node:assert/strict');let removed=0,closed=0;"+
+   "test('owner',async context=>{const fs={mkdtempSync:()=> 'owned',rmdirSync:p=>{assert.equal(p,'owned');removed++;}},path=require('node:path'),os=require('node:os'),browser={},language='en-GB';"+
+   "const visit=async()=>{"+(failure==='visit'?"throw Error('primary visit');":"return {close:async()=>{closed++;"+(['close','body-and-close'].includes(failure)?"throw Error('cleanup close');":"")+"}};")+"};await(async()=>{"+acquisition+(failure==='body-and-close'?"throw Error('primary body');":"")+cleanup+"})().catch(error=>{assert.equal(error.cause,error.errors[0]);console.log(JSON.stringify(error.errors.map(item=>item.message)));throw error;});});"+
+   "test('cleanup observed',()=>{assert.equal(removed,1);assert.equal(closed,"+(failure==='visit'?0:1)+");});";
+  // This child is its own native test invocation, not a worker of the parent's serialised reporter.
+  const environment={...process.env};delete environment.NODE_TEST_CONTEXT;
+  const run=require('node:child_process').spawnSync(process.execPath,['--test-reporter=tap','-e',script],{encoding:'utf8',timeout:5000,env:environment});
+  assert.equal(run.error,undefined);assert.equal(run.status,failure==='none'?0:1,run.stdout+run.stderr);
+  assert.match(run.stdout,/ok 2 - cleanup observed/);if(failure!=='none')assert.match(run.stdout,failure==='visit'?/primary visit/:/cleanup close/);
+  if(failure==='body-and-close')assert.match(run.stdout,/primary body/);
+ }
+});
 test('Empty and invalid language observations cannot pass',()=>{
  assert.throws(()=>assertLanguageObservations([],'en-GB'),/At least one/);
  assert.throws(()=>assertLanguageObservations(['en-GB','it-IT'],'en-GB'),/Unexpected/);

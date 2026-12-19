@@ -140,8 +140,9 @@ function inventory(directory){
 for(const language of ['it-IT','en-GB'])test('Automatic backup settings refuse a destination too long for this system and accept a corrected one '+language,{timeout:120000},async()=>{
  const c=catalog(language),out=artifactDirectory('backup-too-long-'+language.toLowerCase());
  const short=fs.mkdtempSync(path.join(os.tmpdir(),'pecunia-'));
- const v=await visit(browser,{scenario:'plain',language}),{page,runtime,observed}=v;
+ let v;const errors=[];
  try{
+  v=await visit(browser,{scenario:'plain',language});const {page,runtime,observed}=v;
   const state=async()=>(await api(page,observed.credentials,'/api/state?year=2026')).body.state;
   // Valid previous settings and one previous automatic backup in the default folder.
   assert.equal((await api(page,observed.credentials,'/api/backups/settings',{auto_enabled:true,frequency:'daily',copies:3,folder:null})).status,200);
@@ -200,9 +201,11 @@ for(const language of ['it-IT','en-GB'])test('Automatic backup settings refuse a
   // Escape closes the dialog; once its closing transition ends, focus returns to the opener.
   await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
   await assertClean(page,observed);
- }finally{
-  await v.close();
+ }catch(error){errors.push(error);}
+ finally{
+  try{await v?.close();}catch(error){errors.push(error);}
   // Not recursive: the folder must be empty again, since the destination is never created and the probe file is removed.
-  fs.rmdirSync(short);
+  try{fs.rmdirSync(short);}catch(error){errors.push(error);}
  }
+ if(errors.length)throw new AggregateError(errors,'Backup boundary test failed',{cause:errors[0]});
 });

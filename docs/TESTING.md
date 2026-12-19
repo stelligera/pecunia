@@ -139,9 +139,23 @@ Automated tests do not replace checks that need a person or real hardware:
 
 ## Qualification scope
 
-The explicit runner currently contains **1,949 engine cases** and **374 public interface tests and controls**:
-373 Node test registrations plus the i18n contract script. Discovery is an inventory, not a pass result. Private
-administrative checks are not part of either public suite.
+The engine runner retains its recorded inventory of **1,949 cases**. The GUI command explicitly selects all
+**32 public `test_gui_*.cjs` files**, alongside its listed presentation and infrastructure controls.
+`test_gui_field_validation.cjs` contributes three caption/description tests. Registration is not a pass result.
+The focused native Node run of `test_gui_infrastructure.cjs` registers ten tests, including negative checks of
+runner completeness, visual provenance and resource cleanup. Private administrative checks belong to neither suite.
+
+The selection remains explicit. Infrastructure checks reject omitted GUI files, duplicate entries and nonexistent
+paths; they do not discover files for execution. Visual provenance format 2 covers every web source, the test entry
+point and the listed GUI fixtures/helpers. It is not a fingerprint of the complete financial engine. Earlier visual
+approvals remain historical evidence but cannot approve this provenance format; do not regenerate or autoapprove them.
+Independent per-file evidence remains usable within its recorded source scope.
+
+Synthetic visits own their context and engine separately: cleanup attempts both, preserving the original failure
+and any release errors. Suite cleanup attempts every remaining view and the browser, then records partial observations
+in `results.json` and cleanup outcome in `cleanup.json`. A completed cleanup is not a test PASS. These records cover
+handled failures, not forced process termination. The backup path-boundary test independently closes its visit and
+removes only its own empty temporary directory, retaining primary and cleanup failures in a native `AggregateError`.
 
 A release qualification requires the full public suites on one stable candidate. Focused results and retained
 evidence support only their recorded scope; exact schema or source-fingerprint changes require explicit
