@@ -194,7 +194,7 @@
   "common.table.show_value": "Mostra il valore completo: {value}",
   "common.table.width_description": "{name}: scegli la larghezza della colonna in pixel oppure adattala automaticamente al contenuto.",
   "common.table.width_minimum": "Valore minimo: {minimum} pixel.",
-  "common.table.width_range": "Intervallo consentito: {minimum}–{maximum} pixel.",
+  "common.table.width_range": "Intervallo consentito: {minimum}-{maximum} pixel.",
   "common.table.width_title": "Larghezza della colonna",
   "currencies.chf": "CHF - Franco svizzero (CHF)",
   "currencies.eur": "EUR - Euro (€)",

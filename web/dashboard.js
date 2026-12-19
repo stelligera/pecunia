@@ -1,9 +1,9 @@
-import {errorMessage,displayText,
+import {errorMessage,
   $, actionMarkup, esc, fmtDate, money, moneyMarkup, monthNames, productFor, productSupports, productTypeBadge, productTypeLabel, productsForConfig, remixIcon, showError, showProductSettings, text, toast
 }
 from './ui.js';
 import {
-  I18n, t
+  I18n
 }
 from './i18n.js';
 import {
@@ -11,7 +11,7 @@ import {
 }
 from './state.js';
 import {
-  message, generation
+  generation
 }
 from './api.js';
 import {

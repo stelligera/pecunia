@@ -112,10 +112,6 @@
   color:var(--muted);
   line-height:inherit;
   margin:0;}
-.sidebar-bottom .text-button {
-  font-size:var(--font-small);
-  padding-left:0
-}
 .sidebar-bottom a {
   display:block;
   white-space:normal;

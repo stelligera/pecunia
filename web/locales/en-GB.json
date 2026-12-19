@@ -194,7 +194,7 @@
   "common.table.show_value": "Show the full value: {value}",
   "common.table.width_description": "{name}: choose the column width in pixels or fit it automatically to the content.",
   "common.table.width_minimum": "Minimum: {minimum} pixels.",
-  "common.table.width_range": "Allowed range: {minimum}–{maximum} pixels.",
+  "common.table.width_range": "Allowed range: {minimum}-{maximum} pixels.",
   "common.table.width_title": "Column width",
   "currencies.chf": "CHF - Swiss franc (CHF)",
   "currencies.eur": "EUR - Euro (€)",

@@ -5,7 +5,7 @@ import {
 }
 from './ui.js';
 import {
-  I18n, t
+  I18n
 }
 from './i18n.js';
 import {
@@ -17,7 +17,7 @@ import {
 }
 from './backups.js';
 import {
-  boot, bootstrap, credential, errorText, fail, generation, hasInstance, message, readSessionReference, rememberSession, revokeAuthority, rpc, sessionId, setSession, stopAuthority, stopped
+  boot, bootstrap, credential, fail, generation, hasInstance, message, readSessionReference, rememberSession, revokeAuthority, rpc, sessionId, setSession, stopAuthority, stopped
 }
 from './api.js';
 import {

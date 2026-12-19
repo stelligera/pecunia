@@ -97,7 +97,6 @@ STATIC_FILES = {
         "palette-line.svg",
         "favicon.svg",
         "file-excel-2-line.svg",
-        "file-pdf-2-line.svg",
         "printer-line.svg",
         "file-list-3-line.svg",
         "file-search-line.svg",

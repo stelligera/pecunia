@@ -223,8 +223,6 @@
   --unclassified-border: #efdfbc;
   --step-muted: #626e66;
   --import-note-text: #5c6d51;
-  --status-label-text: #56673f;
-  --status-warning-text: #805e23;
   --dialog-overlay: #112b2266;
   --budget-good-bg: #e8f0e2;
   --budget-good-text: #4d7441;
@@ -342,8 +340,6 @@
   --dropzone-hover: #303D34;
   --upload-icon-bg: #344E3E;
   --import-note-text: #B1BDB4;
-  --status-label-text: #ABC19C;
-  --status-warning-text: #E8D49B;
   --dialog-overlay: #08110DB8;
   --tooltip-bg: #34443A;
   --tooltip-text: #E6ECE7;
@@ -524,12 +520,6 @@ select:not([multiple]):not([size]) {
   background-position:right 12px center;
   background-size:12px 12px;
   padding-right:36px;
-}
-/* Keep the native arrow until the interface is ready. This needs no data: image blocked by the CSP. */
-:root:not([data-runtime]) select:not([multiple]):not([size]) {
-  appearance:auto;
-  -webkit-appearance:auto;
-  background-image:none
 }
 @media (forced-colors: active) {
   select:not([multiple]):not([size]) {

@@ -8,10 +8,6 @@ import {I18n,
 }
 from './i18n.js';
 import {
-  errorText
-}
-from './api.js';
-import {
   UNGROUPED_SCOPE, assertCurrent, capture, failure, hasLinkedPlan, minor, native, ordinaryPayload, present, product, read, refresh, revision, rows, state, write
 }
 from './state.js';

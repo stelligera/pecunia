@@ -166,6 +166,8 @@ class HttpAccessTests(unittest.TestCase):
                 # first would wait for it and the 5 s client timeout would fail the test.
                 self.assertEqual(self.call(path, b"", token=False, headers={"Content-Length": "2"})[0], 405)
         for path in ("/img/arrow-down-s-line.svg", "/img/favicon.svg", "/assets/missing.svg", "/assets/database-2-line.svg", "/assets/focus-3-line.svg", "/assets/../README.md", "/assets/%2e%2e/README.md", "/select-chevron.svg", "/gui-preview.js", "/gui-preview.html", "/locales/fr.json",
+                     # the unused PDF icon is removed with direct PDF export; printing uses the system dialog.
+                     "/assets/file-pdf-2-line.svg",
                      "/engine-ui.js", "/engine-state.js", "/engine-accounting.js", "/engine-files.js",
                      "/locales.js", "/api.js?token=synthetic", "/_old/app.py",
                      # the former single style sheet is gone; style sheets are served only by their exact names.

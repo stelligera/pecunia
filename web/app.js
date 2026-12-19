@@ -1,5 +1,5 @@
 import {localError,
-  $, bindUiEvents, clearSharedView, esc, fillProductSelect, fillSelect, initializeUI, monthNames, productFor, productGroupLabel, setMonetaryContext, text, toast, updatePageTitle
+  $, bindUiEvents, clearSharedView, esc, fillProductSelect, fillSelect, initializeUI, monthNames, setMonetaryContext, text, toast, updatePageTitle
 }
 from './ui.js';
 import {
@@ -7,7 +7,7 @@ import {
 }
 from './layout.js';
 import {
-  I18n, initializeI18n, languageRegistry, t
+  I18n, initializeI18n, languageRegistry
 }
 from './i18n.js';
 import {

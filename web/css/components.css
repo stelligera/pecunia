@@ -44,15 +44,6 @@ button:disabled {
   padding:var(--button-compact-padding-y) var(--button-compact-padding-x);
   min-height:var(--button-compact-min-height)
 }
-.text-button {
-  background:none;
-  color:var(--green);
-  font-size:var(--font-small);
-  padding:9px
-}
-.text-button:hover {
-  text-decoration:underline
-}
 .muted {
   color:var(--muted)
 }
@@ -167,14 +158,6 @@ label :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"
   font-size:var(--font-small);
   letter-spacing:1px;
   margin-top:6px
-}
-.status-label {
-  font-size:var(--font-small);
-  color:var(--status-label-text);
-  white-space:nowrap
-}
-.status-label.warning {
-  color:var(--status-warning-text)
 }
 dialog {
   border:1px solid var(--line);
@@ -596,27 +579,27 @@ dialog.dialog-shell[open] {
   border-color:var(--success-border);
   color:var(--success-text)
 }
-.notice.warning,.notice.note {
+.notice.warning {
   background:var(--warning-bg);
   border-color:var(--warning-border);
   color:var(--warning-text)
 }
-.notice.danger,.notice.error {
+.notice.danger {
   background:var(--error-bg);
   border-color:var(--error-border);
   color:var(--error-text)
 }
-.notice:is(.info,.success,.warning,.note,.danger,.error) .muted {
+.notice:is(.info,.success,.warning,.danger) .muted {
   color:inherit
 }
 /* A typed box shows its type's toast icon before the text, centred on the first line whatever the content below.
    The icon is generated content: decorative, never announced; the words keep the meaning, so colour and shape are
    never the only cue. Any content (text, paragraphs, lists, buttons) flows in the space beside it. */
-.notice:is(.info,.success,.warning,.note,.danger,.error) {
+.notice:is(.info,.success,.warning,.danger) {
   position:relative;
   padding-inline-start:calc(var(--notice-padding-inline) + var(--message-icon-size) + var(--message-icon-gap))
 }
-.notice:is(.info,.success,.warning,.note,.danger,.error)::before {
+.notice:is(.info,.success,.warning,.danger)::before {
   content:"";
   position:absolute;
   inset-inline-start:var(--notice-padding-inline);
@@ -629,15 +612,15 @@ dialog.dialog-shell[open] {
   forced-color-adjust:none
 }
 @media (forced-colors: active) {
-  .notice:is(.info,.success,.warning,.note,.danger,.error)::before { background-color:CanvasText; }
+  .notice:is(.info,.success,.warning,.danger)::before { background-color:CanvasText; }
 }
 /* The box padding is the only space around its content, so the icon stays on the first line of any content. */
-.notice:is(.info,.success,.warning,.note,.danger,.error) > :first-child { margin-block-start:0 }
-.notice:is(.info,.success,.warning,.note,.danger,.error) > :last-child { margin-block-end:0 }
+.notice:is(.info,.success,.warning,.danger) > :first-child { margin-block-start:0 }
+.notice:is(.info,.success,.warning,.danger) > :last-child { margin-block-end:0 }
 .notice.info { --notice-icon:url("/assets/information-fill.svg") }
 .notice.success { --notice-icon:url("/assets/checkbox-circle-line.svg") }
-.notice:is(.warning,.note) { --notice-icon:url("/assets/alert-line.svg") }
-.notice:is(.danger,.error) { --notice-icon:url("/assets/error-warning-line.svg") }
+.notice.warning { --notice-icon:url("/assets/alert-line.svg") }
+.notice.danger { --notice-icon:url("/assets/error-warning-line.svg") }
 /* Loading and progress bars: the native element, drawn as a thin rounded bar. A determinate bar fills to its value;
    an indeterminate one (no value) moves a segment across, or shows it still in the middle with reduced motion. */
 progress {

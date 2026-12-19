@@ -3,7 +3,7 @@ import {
 }
 from './ui.js';
 import {
-  I18n, t
+  I18n
 }
 from './i18n.js';
 import {
@@ -54,21 +54,7 @@ function openExport(){
     },'download-2-line');
   });
 }
-function printFilters(){
-  const values=[];
-  const add=(key,value)=>values.push({key,value});
-  if($('filter-search').value)add('transactions.filters.search_label',$('filter-search').value);
-  for(const [id,key] of [['filter-account','common.fields.product'],['filter-category','common.fields.category'],['filter-kind','common.fields.type']]){
-    const select=$(id);if(select.value)add(key,select.selectedOptions[0].textContent);
-  }
-  for(const [id,key] of [['filter-from','common.period.from'],['filter-to','common.period.to']]){
-    if($(id).value)add(key,fmtDate($(id).value));
-  }
-  if($('filter-deduction').checked)add('transactions.filters.deductions_only','');
-  if($('filter-unclassified').checked)add('transactions.filters.uncategorised_only','');
-  return values;
-}
-function movementPrintDocument(data,scope,filters){
+function movementPrintDocument(data){
   const sheet=text('section','','movement-print-document');
   sheet.lang=I18n.language;
   const table=document.createElement('table');
@@ -94,7 +80,7 @@ function movementPrintDocument(data,scope,filters){
 }
 function openPrint(){
   if(!validDocumentDates())return;
-  const owner=capture(),all=rows().map(row=>row.id),filtered=getFiltered().map(row=>row.id),filters=printFilters(),language=I18n.language;
+  const owner=capture(),all=rows().map(row=>row.id),filtered=getFiltered().map(row=>row.id),language=I18n.language;
   modal('exports.print.title','exports.print.description',(parent,dialog)=>{
     dialog.classList.add('movements-print-dialog');
     const select=document.createElement('select');select.name='print_scope';
@@ -115,7 +101,7 @@ function openPrint(){
         await document.fonts.ready;
         assertCurrent(owner);
         if(!dialog.isConnected||!dialog.open||I18n.language!==language)throw failure('view.superseded');
-        parent.append(movementPrintDocument(data,scope,filters));
+        parent.append(movementPrintDocument(data));
         document.documentElement.classList.add('printing-movements');
         // Native print() blocks until its dialog closes, including cancellation. Never persist a print copy.
         window.print();

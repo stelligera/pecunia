@@ -1,10 +1,10 @@
-import {updateStickyFooter,displayText,localError,
+import {updateStickyFooter,localError,
   notifyError,
   validateEditorText, $, accountingModal, clearError, confirmDeletion, consentForm, currentView, errorMessage, esc, field, fmtDate, formatAmountInput, guarded, heading, input, list, monetary, money, movementLabel, options, positiveAmount, productFor, productTypeLabel, productsForConfig, remixIcon, rowLine, safeMinor, showError, text, toast
 }
 from './ui.js';
 import {
-  I18n, t
+  I18n
 }
 from './i18n.js';
 import {

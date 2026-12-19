@@ -1,5 +1,5 @@
 import {
-  I18n, t
+  I18n
 }
 from './i18n.js';
 import {
@@ -7,7 +7,7 @@ import {
 }
 from './ui.js';
 import {
-  errorKey, errorText, fail, generation, message, rpc, sessionId
+  errorKey, fail, generation, message, rpc, sessionId
 }
 from './api.js';
 import {

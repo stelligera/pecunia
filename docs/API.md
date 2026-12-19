@@ -124,7 +124,7 @@ Every financial write carries `expected_revision`. A stale revision refuses the 
 
 ## Routes
 
-The allowlist contains 59 API routes (52 `POST`, 7 `GET`), the static root `/` and 76 static files.
+The allowlist contains 59 API routes (52 `POST`, 7 `GET`), the static root `/` and 87 static files.
 
 ### Instance, access and preferences
 

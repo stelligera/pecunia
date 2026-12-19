@@ -2,35 +2,6 @@
    about and updates). */
 
 /* ---- Profiles: access pages, profile pages and dialogs, avatar editor, recovery dialog ---- */
-.profile-create {
-  display:flex;
-  align-items:flex-end;
-  gap:10px;}
-@media (width <= 480px) {
-  .profile-create {
-    min-width:0;
-    width:100%;
-    flex-wrap:wrap
-  }
-}
-.profile-create {
-  margin-left:auto;
-  justify-content:flex-end;
-  min-width:0;
-  flex-shrink:0
-}
-.profile-create>label {
-  width:200px;
-  min-width:0;
-  max-width:100%
-}
-@media (width <= 800px) {
-  .profile-create {
-    margin-left:0;
-    width:100%
-  }
-}
-
 #profile-heading {
   letter-spacing:1.5px;
   text-transform:uppercase;
@@ -690,10 +661,6 @@ button.definitive-avatar:hover, button.definitive-avatar:focus-visible  {
   font-size:var(--font-base);
   color:var(--muted);
   margin:14px 0 22px
-}
-.empty-card .text-button {
-  display:block;
-  margin:7px auto 0
 }
 .category-pill {
   display:inline-block;
@@ -1536,9 +1503,6 @@ body.forecast-active #view-dashboard .metrics {
   .deduction-summary>div {
     min-width:160px
   }
-  .deduction-summary .text-button {
-    padding-left:0
-  }
 }
 .category-search {
   width:240px;
@@ -1857,29 +1821,6 @@ body.forecast-active #view-dashboard .metrics {
 }
 .opening-amount-field {
   min-width:0
-}
-.opening-amount-controls {
-  display:flex;
-  align-items:center;
-  gap:var(--dialog-space-10);
-  margin-top:var(--dialog-space-10)
-}
-.opening-amount-controls .opening-amount {
-  flex:1;
-  min-width:0;
-  width:100%;
-  margin:0
-}
-#opening-dialog .opening-remove {
-  flex:0 0 32px;
-  min-height:32px;
-  padding:6px;
-  border:0;
-  background:transparent;
-  color:var(--danger-button-bg)
-}
-#opening-dialog .opening-remove:is(:hover,:focus-visible) {
-  background:transparent
 }
 .steps {
   display:flex;
@@ -2298,7 +2239,7 @@ body.forecast-active #view-dashboard .metrics {
   font:inherit;
   line-height:normal
 }
-.dialog-shell :is(.date-input-wrap,.opening-amount-controls) {
+.dialog-shell .date-input-wrap {
   margin-block-start:var(--dialog-space-10);
 }
 #view-import .step  {
@@ -3044,43 +2985,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
     white-space:normal
   }
 }
-/* Keep pending changes and save controls accessible. */
-.settings-badge.pending-removal {
-  --type-bg:var(--inactive-bg);
-  --type-ink:var(--inactive-text);
-  --type-border:var(--inactive-border);
-  --type-hover:var(--inactive-hover);
-  background:var(--type-bg);
-  border-color:var(--type-border);
-  color:var(--type-ink);
-  border-style:dashed
-}
-.settings-badge.pending-removal .badge-name {
-  opacity:1;
-  cursor:default
-}
-.settings-badge.pending-removal .badge-name>span:first-child {
-  text-decoration:line-through
-}
-.settings-badge.pending-removal .badge-detail {
-  color:var(--inactive-detail-text)
-}
-.badge-pending-label {
-  display:block;
-  font-size:var(--font-small);
-  color:var(--inactive-label-text);
-  margin-top:3px
-}
-.settings-badge.pending-removal .badge-remove {
-  font-size:20px;
-  color:var(--inactive-action-text);
-  border-color:var(--inactive-border)
-}
-.settings-badge.pending-removal .badge-remove:hover {
-  background:var(--green-light);
-  color:var(--green)
-}
-
+/* Keep save controls accessible. */
 .settings-save-error {
   display:block;
   color:var(--red);
@@ -3301,14 +3206,6 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 }
 :is(#settings-accounts,#settings-models) .badge-detail .product-type-badge {
   font-weight:400
-}
-:is(#settings-accounts,#settings-models) .badge-name>.badge-pending-label {
-  grid-column:2;
-  grid-row:3;
-  margin-top:0
-}
-:is(#settings-accounts,#settings-models) .pending-removal .badge-name>span:not(.badge-detail):not(.badge-pending-label) {
-  text-decoration:line-through
 }
 .settings-badge [data-export-model] {
   color:inherit;

@@ -64,10 +64,6 @@
   }
   .movement-print-document h1 { margin:0 0 8pt; color:#000; font-size:18pt; }
   .movement-print-document p { margin:4pt 0; }
-  .movement-print-filters { display:grid; grid-template-columns:max-content 1fr; gap:2pt 8pt; }
-  .movement-print-filters dt { font-weight:600; }
-  .movement-print-filters dd { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
-  .movement-print-summary { font-weight:600; }
   .movement-print-document table { width:100%; table-layout:fixed; font-size:9pt; border-collapse:collapse; }
   .movement-print-document caption { text-align:left; font-weight:600; padding-block:6pt; }
   .movement-print-document thead { display:table-header-group; }

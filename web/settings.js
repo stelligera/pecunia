@@ -1509,7 +1509,7 @@ function bindSettingsEvents(){
     const row=event.target.closest(".rule-row");if(row){
       if(row.dataset.ruleValidationErrors)validateRuleEditor(row,false);else clearRuleErrors(row);updateRuleRows();
     }
-    if(event.target.closest("#view-settings")&&!event.target.closest(".profile-create"))updateSettingsStatus();
+    if(event.target.closest("#view-settings"))updateSettingsStatus();
   });
   window.addEventListener("beforeunload",event=>{
     if(hasPendingSettings()){
