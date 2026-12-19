@@ -151,7 +151,7 @@ async function openBatch(id,fromView){
     heading(parent,'imports.batches.heading',{file:preview.file_name});
     parent.append(text('p',[preview.sheet_name||'',fmtDate(preview.imported_at.slice(0,10)),preview.batch_id].filter(Boolean).join(' · '),'small-text muted'));
     const coherent=batchModifiedRowsValid(preview),requiresModifiedConsent=preview.needs_second_confirmation===true;
-    effectRows(parent,effects,{tabular:true,modifiedIds:coherent?preview.modified_movements.map(row=>row.id):[]});
+    effectRows(parent,effects,{modifiedIds:coherent?preview.modified_movements.map(row=>row.id):[]});
     const keptTable=parent.querySelector('.summary-table');
     if(keptTable)keptTable.classList.add('deletion-effect-table');
     if(coherent&&requiresModifiedConsent){

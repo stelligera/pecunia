@@ -124,7 +124,7 @@ Every financial write carries `expected_revision`. A stale revision refuses the 
 
 ## Routes
 
-The allowlist contains 59 API routes (52 `POST`, 7 `GET`), the static root `/` and 87 static files.
+The allowlist contains 60 API routes (53 `POST`, 7 `GET`), the static root `/` and 87 static files.
 
 ### Instance, access and preferences
 
@@ -252,6 +252,6 @@ reading the rest; a browser can then report a network error instead of the `413`
 
 ## Static files
 
-`GET /` serves `web/index.html`. The other static files are listed one by one in `STATIC_FILES`: the stylesheet,
-the 15 JavaScript modules, fonts, icons, logos, the EU flag, the language registry and exactly one catalogue per registered
+`GET /` serves `web/index.html`. The other static files are listed one by one in `STATIC_FILES`: the six style sheets,
+the 17 JavaScript modules, fonts, icons, logos, the EU flag, the language registry and exactly one catalogue per registered
 language. Any other path is refused; there is no directory listing and no path is built from the request.

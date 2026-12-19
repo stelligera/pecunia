@@ -458,65 +458,50 @@ function ask(key,context,build,consentKey='common.actions.confirm_changes',{acti
     });
   });
 }
-function effectRows(parent,effects,{
-  tabular=false,modifiedIds=[],showType=false,
-  headingKey=tabular?'imports.batches.would_delete_count':'transactions.delete.to_delete_count'
-}={}){
+// Both callers show the effects as tables. The engine refuses an empty selection and an empty batch, so the
+// movements table always has at least one row.
+function effectRows(parent,effects,{modifiedIds=[],showType=false,headingKey='imports.batches.would_delete_count'}={}){
   heading(parent,headingKey,{
     count:effects.movements_to_delete.length
   });
-  if(tabular&&effects.movements_to_delete.length){
-    const region=text('div','','table-scroll custom-sample deletion-effect-table');
-    region.tabIndex=0;region.setAttribute('role','region');
-    I18n.applyAttribute(region,'aria-label',headingKey,{count:effects.movements_to_delete.length});
-    const table=text('table'),head=text('thead'),labels=text('tr'),body=text('tbody');
-    const headers=['common.fields.date','common.fields.description','common.fields.product'];
-    if(showType)headers.push('common.fields.type');
-    headers.push('common.fields.amount');
-    for(const key of headers){
-      const cell=text('th',I18n.present(key));cell.scope='col';labels.append(cell);
+  const region=text('div','','table-scroll custom-sample deletion-effect-table');
+  region.tabIndex=0;region.setAttribute('role','region');
+  I18n.applyAttribute(region,'aria-label',headingKey,{count:effects.movements_to_delete.length});
+  const table=text('table'),head=text('thead'),labels=text('tr'),body=text('tbody');
+  const headers=['common.fields.date','common.fields.description','common.fields.product'];
+  if(showType)headers.push('common.fields.type');
+  headers.push('common.fields.amount');
+  for(const key of headers){
+    const cell=text('th',I18n.present(key));cell.scope='col';labels.append(cell);
+  }
+  head.append(labels);
+  const edited=new Set(modifiedIds);
+  for(const row of effects.movements_to_delete){
+    const shown=present(row),line=text('tr');line.dataset.movementId=row.id;
+    const description=text('td');description.append(text('span',row.description,'deletion-movement-description'));
+    if(edited.has(row.id)){
+      const marker=text('span',I18n.present('imports.batches.edited'),'deletion-edited-marker status-badge');
+      marker.dataset.status='warning';
+      marker.dataset.modifiedMovement=row.id;
+      description.append(marker);
     }
-    head.append(labels);
-    const edited=new Set(modifiedIds);
-    for(const row of effects.movements_to_delete){
-      const shown=present(row),line=text('tr');line.dataset.movementId=row.id;
-      const description=text('td');description.append(text('span',row.description,'deletion-movement-description'));
-      if(edited.has(row.id)){
-        const marker=text('span',I18n.present('imports.batches.edited'),'deletion-edited-marker status-badge');
-        marker.dataset.status='warning';
-        marker.dataset.modifiedMovement=row.id;
-        description.append(marker);
-      }
-      line.append(text('td',fmtDate(row.date)),description,text('td',shown.account));
-      if(showType)line.append(text('td',movementLabel(shown,true)));
-      line.append(text('td',money(row.amount_minor)));
-      body.append(line);
-    }
-    table.append(head,body);region.append(table);parent.append(region);
-  }else list(parent,effects.movements_to_delete.map(row=>rowLine(present(row))));
+    line.append(text('td',fmtDate(row.date)),description,text('td',shown.account));
+    if(showType)line.append(text('td',movementLabel(shown,true)));
+    line.append(text('td',money(row.amount_minor)));
+    body.append(line);
+  }
+  table.append(head,body);region.append(table);parent.append(region);
   if(effects.surviving_counterparts.length){
     heading(parent,'transactions.delete.kept_count',{
       count:effects.surviving_counterparts.length
     });
     // The heading above already names the table: its caption stays for assistive technologies only.
-    if(tabular)summaryTable(parent,I18n.present('transactions.delete.kept_count',{count:effects.surviving_counterparts.length}),
+    summaryTable(parent,I18n.present('transactions.delete.kept_count',{count:effects.surviving_counterparts.length}),
       ['common.fields.date','common.fields.description','common.fields.product','common.fields.type','common.fields.category','common.fields.amount'],
       effects.surviving_counterparts.map(row=>{
         const source=native.movements.find(item=>item.id===row.id),shown=present({...source,...row});
         return [fmtDate(shown.date),shown.description,shown.account,I18n.present(row.becomes==='income'?'transactions.kinds.income':'transactions.kinds.expense'),shown.category||I18n.present('categories.uncategorised'),money(shown.amount_minor)];
       }),[5]).caption.classList.add('sr-only');
-    else{
-    list(parent,effects.surviving_counterparts.map(row=>{
-      const source=native.movements.find(item=>item.id===row.id),shown=present({
-        ...source,...row
-      });
-        return I18n.join([rowLine(shown),' · ',I18n.present('transactions.unlink.becomes',{
-        kind:I18n.present(row.becomes==='income'?'transactions.kinds.income':'transactions.kinds.expense')
-      }),' · ',I18n.present('transactions.delete.category',{
-        category:shown.category||I18n.present('categories.uncategorised')
-      })]);
-    }));
-    }
   }
   if(effects.affected_plans.length){
     heading(parent,'transactions.delete.plans_unmatched',{
@@ -535,32 +520,21 @@ function effectRows(parent,effects,{
       plans.append(item);
     }
   }
-  if(tabular){
-    const summary=text('div','','deletion-effect-summary');
-    const amountRow=(icon,label,amount)=>{
-      const line=text('div','','deletion-effect-delta'),identity=text('span','','deletion-effect-label');
-      const image=text('span');I18n.applyHTML(image,remixIcon(icon));
-      identity.append(image,text('span',label));line.append(identity,text('span',money(amount),'deletion-effect-amount'));
-      summary.append(line);
-    };
-    heading(summary,'transactions.delete.balance_changes');
-    for(const row of effects.balance_deltas_minor){
-      const target=product(row.product_id);amountRow(productIcon(target.type),target.name,row.delta_minor);
-    }
-    heading(summary,'transactions.delete.total_changes');
-    amountRow('arrow-left-down-line',I18n.present('dashboard.metrics.income'),effects.income_total_delta_minor);
-    amountRow('arrow-right-up-line',I18n.present('dashboard.metrics.expenses'),effects.expense_total_delta_minor);
-    parent.append(summary);
-  }else{
-    heading(parent,'transactions.delete.balance_changes');
-    list(parent,effects.balance_deltas_minor.map(row=>I18n.present('settings.preview.balance_change',{
-      product:product(row.product_id).name,delta:money(row.delta_minor)
-    })));
-    heading(parent,'transactions.delete.total_changes');
-    parent.append(text('p',I18n.present('transactions.delete.totals',{
-      income:money(effects.income_total_delta_minor),expenses:money(effects.expense_total_delta_minor)
-    })));
+  const summary=text('div','','deletion-effect-summary');
+  const amountRow=(icon,label,amount)=>{
+    const line=text('div','','deletion-effect-delta'),identity=text('span','','deletion-effect-label');
+    const image=text('span');I18n.applyHTML(image,remixIcon(icon));
+    identity.append(image,text('span',label));line.append(identity,text('span',money(amount),'deletion-effect-amount'));
+    summary.append(line);
+  };
+  heading(summary,'transactions.delete.balance_changes');
+  for(const row of effects.balance_deltas_minor){
+    const target=product(row.product_id);amountRow(productIcon(target.type),target.name,row.delta_minor);
   }
+  heading(summary,'transactions.delete.total_changes');
+  amountRow('arrow-left-down-line',I18n.present('dashboard.metrics.income'),effects.income_total_delta_minor);
+  amountRow('arrow-right-up-line',I18n.present('dashboard.metrics.expenses'),effects.expense_total_delta_minor);
+  parent.append(summary);
 }
 function showProblem(dialog,status,problem){
   const value=message(problem);

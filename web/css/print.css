@@ -62,10 +62,8 @@
   html.printing-movements .movement-print-document {
     display:block; margin:0; padding:0; color:#000; font-size:9pt;
   }
-  .movement-print-document h1 { margin:0 0 8pt; color:#000; font-size:18pt; }
   .movement-print-document p { margin:4pt 0; }
   .movement-print-document table { width:100%; table-layout:fixed; font-size:9pt; border-collapse:collapse; }
-  .movement-print-document caption { text-align:left; font-weight:600; padding-block:6pt; }
   .movement-print-document thead { display:table-header-group; }
   .movement-print-document tr { break-inside:avoid; }
   .movement-print-document :is(th,td) {

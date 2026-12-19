@@ -87,7 +87,7 @@ async function openDeletion(ids,bulkRequest=null){
   accountingModal('transactions.bulk.delete_selected','transactions.dialog_context',(parent,dialog)=>{
     dialog.classList.replace('modal-standard','modal-large');
     dialog.classList.add('batch-deletion-dialog');
-    effectRows(parent,effects,{tabular:true,showType:true,headingKey:'transactions.delete.to_delete_count'});consentForm(parent,dialog,{
+    effectRows(parent,effects,{showType:true,headingKey:'transactions.delete.to_delete_count'});consentForm(parent,dialog,{
       key:'transactions.bulk.delete_selected',consentKey:'transactions.delete.consent',destructive:true,submit:async()=>{
         assertCurrent(owner);await write('/api/transactions/delete/confirm',{
           expected_revision:effects.revision,as_of_date:effects.as_of_date,ids:selected

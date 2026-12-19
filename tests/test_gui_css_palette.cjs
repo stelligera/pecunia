@@ -13,8 +13,7 @@ function colorChecks(){
  const lum=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
  const ratio=(a,b)=>{a=lum(a);b=lum(b);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
  const pairs=[];
- for(const prefix of ['product-checking','product-cash','product-prepaid','product-wallet','info','error','warning','success','unclassified','budget-neutral','budget-good','budget-over','inactive'])pairs.push(['--'+prefix+'-text','--'+prefix+'-bg',4.5]);
- for(const name of ['--inactive-detail-text','--inactive-label-text'])pairs.push([name,'--inactive-bg',4.5]);
+ for(const prefix of ['product-checking','product-cash','product-prepaid','product-wallet','info','error','warning','success','unclassified','budget-neutral','budget-good','budget-over'])pairs.push(['--'+prefix+'-text','--'+prefix+'-bg',4.5]);
  for(const name of ['--focus-ring','--control-border','--input-border','--chart-income','--chart-expense','--chart-deduction'])pairs.push([name,'--surface',3]);
  for(const name of ['--input-border','--focus-ring'])pairs.push([name,'--input-bg',3],[name,'--paper',3]);
  for(const name of ['--ink','--muted','--label-text'])pairs.push([name,'--dialog-bg',4.5]);

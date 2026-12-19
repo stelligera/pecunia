@@ -1432,9 +1432,6 @@ body.forecast-active #view-dashboard .metrics {
   overflow-wrap:anywhere;
   font-weight:550
 }
-.planned-actions {
-  display:flex
-}
 .planned-status {
   white-space:nowrap
 }
@@ -1657,9 +1654,6 @@ body.forecast-active #view-dashboard .metrics {
   z-index:2;
   border-top:1px solid var(--line)
 }
-.planned-actions {
-  min-width:0
-}
 #toggle-bulk {
   flex:0 0 auto;
   margin-top:6px
@@ -1701,9 +1695,11 @@ body.forecast-active #view-dashboard .metrics {
   color:var(--green)
 }
 .planned-actions {
+  display:flex;
   align-items:center;
   gap:6px;
-  flex-wrap:nowrap
+  flex-wrap:nowrap;
+  min-width:0
 }
 .planned-actions>.icon-button {
   flex:0 0 34px;
