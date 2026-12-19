@@ -1,5 +1,6 @@
 /* Accounting contracts use the real engine and independent SQL oracles. */
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
@@ -435,7 +436,7 @@ test('Bulk categories: native effects, preserved drafts, single consent and atom
   await expect(page.locator('#settings-categories .settings-badge:not([hidden])')).toHaveCount(1);
   await expect(page.locator('#delete-all-categories')).toHaveAccessibleDescription(/tutte le categorie.*nascoste/i);
   const preview=await bulkCategoryPreview(page),dialog=page.locator('#delete-categories-dialog');
-  await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+  await settleMotion(page);
   assert.equal(await dialog.evaluate(node=>node.getBoundingClientRect().width),480);
   assert.equal(preview.removed_categories.length,before.categories.length);
   for(const [field,table,column,key] of [['transaction_ids','transactions','category_id','movements'],['planned_ids','planned','category_id','plans'],['removed_rule_ids','rules','category_id','rules'],['previous_category_transaction_ids','transactions','category_before_transfer_id',null]]){

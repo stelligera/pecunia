@@ -1,5 +1,6 @@
 /* Native CSS, palette, footer and focused WCAG contracts use synthetic runtimes only. */
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
@@ -48,7 +49,7 @@ test('CSS palette: native text, semantic states, controls and essential chart co
   for(const theme of ['light','dark']){
    await page.evaluate(async theme=>(await import('/theme.js')).Theme.set(theme),theme);await page.evaluate(()=>document.fonts.ready);
    const pairs=await page.evaluate(colorChecks);assert.deepEqual(pairs.filter(pair=>pair.ratio<pair.minimum),[],JSON.stringify(pairs.filter(pair=>pair.ratio<pair.minimum)));results[theme]=pairs;
-   for(const route of ['dashboard','transactions','import','settings']){await page.locator('[data-view='+route+']').click();await page.evaluate(async()=>{for(const animation of document.getAnimations()){if(!Number.isFinite(animation.effect?.getComputedTiming().iterations))continue;try{await animation.finished;}catch(error){if(error.name!=='AbortError')throw error;}}});assert.deepEqual(await page.evaluate(visibleTextChecks),[],theme+'/'+route);}
+   for(const route of ['dashboard','transactions','import','settings']){await page.locator('[data-view='+route+']').click();await settleMotion(page,'.view:not([hidden])');assert.deepEqual(await page.evaluate(visibleTextChecks),[],theme+'/'+route);}
    const search=page.locator('#category-search');
    await search.fill('No synthetic category matches');
    await expect(page.locator('#category-search-status')).toBeVisible();
@@ -214,7 +215,7 @@ test('Import column widths: width button, drag, arrows and double-click fit pres
    await input.fill('180');
    await dialog.locator('[type=submit]').click();
    await expect(modelButton).toBeFocused();
-   await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+   await settleMotion(page);
    const modelWidth=await page.locator('#model-preview-sample-head th').first().boundingBox();
    assert.ok(Math.abs(modelWidth.width-180)<1,'Model editor shares the numeric resize control: '+JSON.stringify(modelWidth));
    await page.keyboard.press('Escape');

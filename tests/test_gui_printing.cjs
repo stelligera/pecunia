@@ -1,4 +1,5 @@
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
@@ -8,7 +9,7 @@ const {printPdfText}=require('./gui_preview/print_pdf_text.cjs');
 let browser;
 before(async()=>{browser=await chromium.launch();});
 after(async()=>{await browser?.close();});
-const settle=page=>page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+const settle=page=>settleMotion(page,'dialog, .dashboard-sticky-controls, .transaction-sticky-actions, #view-transactions thead');
 async function observePrint(page){
  await page.addInitScript(()=>{
   globalThis.__prints=[];

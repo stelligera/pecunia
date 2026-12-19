@@ -1,4 +1,5 @@
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict'),{test}=require('node:test');
 const {expect}=require('playwright/test');
 const suite=require('./gui_preview/contract.cjs').createSuite('interaction-contracts');
@@ -7,7 +8,7 @@ test('Native controls, row spacing and shared password frame',async()=>{
  const page=await open('plain');try{
   const row=await page.locator('.recent-row').first().evaluate(e=>({left:parseFloat(getComputedStyle(e).paddingLeft),right:parseFloat(getComputedStyle(e).paddingRight)}));
   await view(page,'settings');await page.getByRole('button',{name:'Nuovo profilo',exact:true}).click();await page.locator('dialog[open] input[name=protect]').check();
-  await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+  await settleMotion(page);
   const geometry=await page.locator('dialog[open] .password-control').first().evaluate(e=>{const input=e.querySelector('input').getBoundingClientRect(),button=e.querySelector('button').getBoundingClientRect(),frame=e.getBoundingClientRect();return {left:button.left-input.right,right:frame.right-button.right,width:button.width,height:button.height};});
   results.controls={row,geometry};
   assert.ok(row.left>=8&&row.right===row.left,'Symmetric row padding');
@@ -369,7 +370,7 @@ test('Native select clipping, forecast alignment, spinner and narrow password ge
    await page.setViewportSize({width:320,height:640});
    await page.evaluate(()=>{const sheet=new CSSStyleSheet();sheet.replaceSync('*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];});
    await expect(page.locator('dialog[open] .password-control:has([name=confirmation]) button')).toHaveCount(0);
-   await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+   await settleMotion(page);
    for(const forcedColors of ['none','active']){await page.emulateMedia({forcedColors});const inputs=await page.locator('dialog[open] .password-control:has(button)').evaluateAll(nodes=>nodes.map(e=>{const input=e.querySelector('input').getBoundingClientRect(),b=e.querySelector('button').getBoundingClientRect(),r=e.getBoundingClientRect();return {inside:b.x>=r.x&&b.right<=r.right&&b.y>=r.y&&b.bottom<=r.bottom,width:b.width,height:b.height,gap:b.x-input.right};}));assert.equal(inputs.length,1);for(const geometry of inputs){assert.ok(geometry.inside);assert.ok(geometry.width>=32&&geometry.height>=32);assert.ok(geometry.gap>=0);}}
   }finally{await page.close();}
  }

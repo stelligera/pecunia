@@ -4,9 +4,14 @@ const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
 const {visit,ready,assertClean,overflow}=require('./gui_preview/runtime.cjs');
 const {join}=require('node:path');
-let browser;
-before(async()=>{browser=await chromium.launch();});
-after(async()=>{await browser?.close();});
+const {cleanupWithin}=require('./gui_preview/cleanup.cjs');
+let browser,browserLaunch;
+before(()=>{browserLaunch=chromium.launch().then(value=>{browser=value;});return browserLaunch;});
+after(async()=>{
+ // A zero-match selection can enter teardown while the asynchronous before hook is still acquiring the browser.
+ try{await cleanupWithin(()=>browserLaunch,'browser acquisition');}
+ finally{await cleanupWithin(()=>browser?.close(),'browser');}
+});
 const table=(page,body)=>page.locator('table:has(#'+body+')');
 const heading=(page,body,key)=>table(page,body).locator('th:has([data-table-sort="'+key+'"])');
 const handle=(page,body,key)=>heading(page,body,key).locator('> .import-column-resize');

@@ -1,4 +1,5 @@
 "use strict";
+const {settleMotion}=require('./gui_preview/motion.cjs');
 // Actual browser file selection and downloads over the native loopback runtime.
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
@@ -1256,7 +1257,7 @@ test('Batch deletion GUI: complete 300-row table, exact deltas, literal text and
   assert.equal(preview.effects.movements_to_delete.length,300);await assertBatchPresentation(page,preview);
   // The details dialog enters with a translateX step transition: while it runs, the box edges are
   // fractional and the measured width can read 799.99994. Measure the 800 px once its own transitions end.
-  assert.equal(await dialog.evaluate(async node=>{await Promise.allSettled(node.getAnimations().map(animation=>animation.finished));return node.getBoundingClientRect().width;}),800);
+  await settleMotion(page,'.batch-deletion-dialog');assert.equal(await dialog.evaluate(node=>node.getBoundingClientRect().width),800);
   await expect(dialog.locator('td').filter({hasText:long})).toHaveCount(1);
   await expect(dialog.locator('tbody b')).toHaveCount(0);
   await dialog.locator('td').filter({hasText:long}).scrollIntoViewIfNeeded();
@@ -1401,7 +1402,7 @@ test('Import history detail: authoritative table, same filenames, product icons,
   // The dialog opens only after its native read, so wait for its rows first: before that,
   // getAnimations() is empty and the width could be measured inside the entrance scale(.98).
   await expect(history.locator('tbody tr')).toHaveCount(13);
-  await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+  await settleMotion(page);
   assert.ok(await history.locator('.import-history-table').evaluate(node=>{const cells=[node.querySelector('th:nth-child(3)'),...node.querySelectorAll('td:nth-child(3)')];return cells.every(cell=>getComputedStyle(cell).textAlign==='center')&&getComputedStyle(node.querySelector('tbody tr:last-child td')).borderBottomWidth==='0px'&&parseFloat(getComputedStyle(node).borderBottomWidth)>0&&parseFloat(getComputedStyle(node.querySelector('tbody tr:first-child td')).borderBottomWidth)>0;}));
   await expect(history.locator('.danger-action')).toHaveCount(0);
   assert.equal(await history.evaluate(node=>node.getBoundingClientRect().width),800);

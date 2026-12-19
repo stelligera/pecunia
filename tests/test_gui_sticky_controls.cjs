@@ -1,4 +1,5 @@
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
@@ -23,7 +24,7 @@ const bounds=locator=>locator.evaluate(element=>{const r=element.getBoundingClie
 const shot=(v,name)=>v.page.screenshot({path:join(v.runtime.directory,'..',name+'.png')});
 const scroll=(page,top)=>page.evaluate(top=>window.scrollTo(0,top),top);
 async function finishTransitions(page){
- await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+ await settleMotion(page,'dialog, .dashboard-sticky-controls, .transaction-sticky-actions, #view-transactions thead');
 }
 async function aligned(page){
  const pairs=await page.locator('#transactions-body').evaluate(body=>{

@@ -284,7 +284,7 @@ above. Internal executable tests do not establish public distribution readiness.
 | --- | --- |
 | `.\scripts\dev.ps1 check` | Environment verification, `scripts/check_repository.py` (schema version, line endings, language registry), `node --check` of every interface module, the frontend and localisation contracts, theme and test-infrastructure tests |
 | `.\scripts\dev.ps1 engine` | The explicit list of Python `unittest` modules, with `ResourceWarning` as an error |
-| `.\scripts\dev.ps1 gui` | The explicit list of Node and Playwright browser tests, one file at a time; evidence goes to a new folder under `.local/gui-evidence/` |
+| `.\scripts\dev.ps1 gui -GuiSeconds <approved-seconds>` | The explicit Node and Playwright selection, sequentially, with a caller-chosen useful wall-time budget and a separate cleanup window; evidence goes to a new folder under `.local/gui-evidence/` |
 
 The lists are explicit on purpose: there is no test discovery. See [TESTING.md](TESTING.md) for when to run each.
 

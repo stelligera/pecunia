@@ -1,5 +1,6 @@
 /* Focused notifications over the real synthetic runtime; component injections are explicit. */
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {join,dirname}=require('node:path');
@@ -60,7 +61,7 @@ test('Notifications component: native nested dialogs, close/focus, no overlap, t
     modal('profiles.avatar.editor_title','profiles.avatar.editor_help',(parent)=>parent.append(field('profiles.avatar.zoom',input('text','synthetic'))));
    });
    const first=page.locator('dialog[open]');await first.locator('input').focus();
-   await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+   await settleMotion(page);
    const original=await first.boundingBox();
    await emit(page,'Synthetic modal message that wraps without covering buttons. '.repeat(3),'warning');
    await expect(first.locator('#toast')).toBeVisible();await expect(first.locator('input')).toBeFocused();

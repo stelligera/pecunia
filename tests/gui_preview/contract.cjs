@@ -6,22 +6,32 @@ const path = require('node:path');
 const {before, after} = require('node:test');
 const {chromium, expect} = require('playwright/test');
 const {visit, assertClean, artifactDirectory} = require('./runtime.cjs');
+const {cleanupWithin, describeFailure} = require('./cleanup.cjs');
 
 function createSuite(name) {
   const directory = artifactDirectory(name), results = {}, views = new Set();
-  let browser;
-  before(async () => { browser = await chromium.launch(); });
+  let browser, browserLaunch;
+  before(() => {
+    browserLaunch = chromium.launch().then(value => { browser = value; });
+    return browserLaunch;
+  });
   after(async () => {
     const errors = [];
+    // With no matching tests Node can enter after before the asynchronous before hook has completed.
+    try { await cleanupWithin(()=>browserLaunch,'browser acquisition'); } catch (error) { errors.push(error); }
     for (const view of [...views].reverse()) {
-      try { await view.close(); views.delete(view); } catch (error) { errors.push(error); }
+      try { await cleanupWithin(()=>view.close(),'visit'); views.delete(view); } catch (error) { errors.push(error); }
     }
-    try { await browser?.close(); } catch (error) { errors.push(error); }
+    try { await cleanupWithin(()=>browser?.close(),'browser'); } catch (error) { errors.push(error); }
     // Keep partial observations even when a handled cleanup failure prevents normal completion.
     try {
       fs.writeFileSync(path.join(directory, 'results.json'), JSON.stringify(results, null, 2), {flag:'wx'});
+    } catch (error) { errors.push(error); }
+    try {
       fs.writeFileSync(path.join(directory, 'cleanup.json'), JSON.stringify({
-        status: errors.length ? 'failed' : 'completed', failures: errors.length, remaining_views: views.size
+        status: errors.length ? 'failed' : 'completed', failures: errors.length, remaining_views: views.size,
+        unresolved_resources:[...views].map(view=>view.cleanupState||{visit:'unconfirmed'}),
+        errors: errors.map(error=>describeFailure(error))
       }, null, 2), {flag:'wx'});
     } catch (error) { errors.push(error); }
     if (errors.length) throw new AggregateError(errors, 'Synthetic suite cleanup failed');
@@ -42,8 +52,8 @@ function createSuite(name) {
     page.runtime = view.runtime;
     page.close = async () => {
       const errors = [];
-      try { await assertClean(page, view.observed); } catch (error) { errors.push(error); }
-      try { await close(); views.delete(view); } catch (error) { errors.push(error); }
+      try { await cleanupWithin(()=>assertClean(page, view.observed),'page diagnostics'); } catch (error) { errors.push(error); }
+      try { await cleanupWithin(()=>close(),'visit'); views.delete(view); } catch (error) { errors.push(error); }
       if (errors.length) throw new AggregateError(errors, 'Synthetic page close failed');
     };
     return page;

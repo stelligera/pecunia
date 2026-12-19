@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('check', 'engine', 'gui')]
-    [string]$Command
+    [string]$Command,
+    [int]$GuiSeconds = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +44,7 @@ try {
             Invoke-Checked $Python (@('-B','-E','-s','-W','error::ResourceWarning','-m','unittest') + $Modules + '-v')
         }
         'gui' {
+            if ($GuiSeconds -le 0) { throw 'Supply -GuiSeconds with the useful execution budget approved for this selection.' }
             # Responsibilities are mapped in tests/gui_preview/COVERAGE.md.
             # Keep the order and sequential execution: browser workflows share the qualified toolchain.
             $Suites = @(
@@ -63,6 +65,7 @@ try {
                 'tests/test_gui_about_updates.cjs',
                 'tests/test_i18n.cjs',
                 'tests/test_theme.cjs', 'tests/test_gui_infrastructure.cjs',
+                'tests/gui_preview/supervisor_checks.cjs',
                 'tests/test_overflow_diagnostics.cjs', 'tests/test_engine_state.cjs',
                 'tests/test_engine_accounting.cjs', 'tests/test_engine_files.cjs'
             )
@@ -72,7 +75,8 @@ try {
                 $Run = Get-Date -Format 'yyyyMMdd-HHmmss-ffff'
                 $env:PECUNIA_GUI_EVIDENCE = Join-Path $Base $Run
                 New-Item -ItemType Directory -Path $env:PECUNIA_GUI_EVIDENCE -ErrorAction Stop | Out-Null
-                Invoke-Checked node (@('--test', '--test-concurrency=1') + $Suites)
+                Invoke-Checked $Python (@('-B', '-E', '-s', 'scripts/gui_supervisor.py', '--directory',
+                    (Join-Path $env:PECUNIA_GUI_EVIDENCE 'supervised'), '--seconds', [string]$GuiSeconds) + $Suites)
             } finally {
                 $env:PECUNIA_GUI_EVIDENCE = $PreviousEvidence
             }

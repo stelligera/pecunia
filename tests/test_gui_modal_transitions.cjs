@@ -1,4 +1,5 @@
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {expect}=require('playwright/test');
@@ -6,8 +7,33 @@ const suite=require('./gui_preview/contract.cjs').createSuite('modal-transitions
 const {open,view,results}=suite;
 const {PASSWORD,ready,INSTANT}=require('./gui_preview/runtime.cjs');
 async function settled(page){
-  await page.evaluate(async()=>{await Promise.allSettled(document.getAnimations().map(a=>a.finished));});
+  await settleMotion(page);
 }
+
+test('Component motion waits for its finite transition while ignoring perpetual, paused and scroll-driven effects',async()=>{
+ const page=await suite.blankPage();
+ try{
+  await page.setContent('<div id="component">Synthetic</div><div id="scroller" style="height:40px;overflow:auto"><div style="height:200px">Scroll</div></div>');
+  await page.evaluate(()=>{
+   const element=document.getElementById('component');
+   globalThis.finiteEffect=element.animate([{opacity:.2},{opacity:1}],{duration:180,fill:'forwards'});
+   globalThis.perpetualEffect=element.animate([{color:'red'},{color:'blue'}],{duration:1000,iterations:Infinity});
+   globalThis.pausedEffect=element.animate([{marginLeft:'0px'},{marginLeft:'1px'}],{duration:1000});pausedEffect.pause();
+   globalThis.scrollEffect=element.animate([{paddingLeft:'0px'},{paddingLeft:'1px'}],{timeline:new ScrollTimeline({source:document.getElementById('scroller')}),fill:'both'});
+  });
+  await settleMotion(page,'#component');
+  assert.deepEqual(await page.evaluate(()=>({finite:finiteEffect.playState,perpetual:perpetualEffect.playState,paused:pausedEffect.playState,scroll:scrollEffect.timeline instanceof ScrollTimeline})),
+   {finite:'finished',perpetual:'running',paused:'paused',scroll:true});
+ }finally{await page.close();}
+});
+
+test('Closing the owned page actually rejects a nonresponding evaluation',async()=>{
+ const page=await suite.blankPage();
+ const pending=page.evaluate(()=>{globalThis.evaluationStarted=true;return new Promise(()=>{});}).then(()=>null,error=>error);
+ await page.waitForFunction(()=>globalThis.evaluationStarted,undefined,{timeout:5000});
+ await page.close();
+ assert.match((await pending).message,/closed/i);
+});
 async function create(page,id){
   return page.evaluate(async id=>{
     const ui=await import('/ui.js');

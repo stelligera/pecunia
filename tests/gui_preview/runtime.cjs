@@ -6,6 +6,7 @@ const {mkdirSync, existsSync, lstatSync} = require('node:fs');
 const {resolve, join, sep, dirname} = require('node:path');
 const {randomUUID} = require('node:crypto');
 const {expect} = require('playwright/test');
+const {cleanupWithin} = require('./cleanup.cjs');
 
 const root = resolve(__dirname, '../..');
 const local = join(root, '.local');
@@ -60,7 +61,12 @@ async function start({scenario = 'plain', language = 'it-IT', theme = 'system', 
   const timeout = setTimeout(() => launchReject(Error('Synthetic runtime did not publish its launch URL')), 15000);
   let url;
   try { url = await launch; }
-  catch (error) { child.stdin.end('STOP\n'); await exited; throw error; }
+  catch (error) {
+    child.stdin.end('STOP\n');
+    try { await cleanupWithin(()=>exited,'engine launch'); }
+    catch (cleanup) { throw new AggregateError([error,cleanup],'Synthetic launch failed',{cause:error}); }
+    throw error;
+  }
   finally { clearTimeout(timeout); }
   return {
     url, directory, child,
@@ -75,7 +81,7 @@ async function start({scenario = 'plain', language = 'it-IT', theme = 'system', 
     },
     async stop() {
       if (child.exitCode === null) child.stdin.end('STOP\n');
-      assert.equal(await exited, 0, 'Synthetic runtime must stop normally');
+      assert.equal(await cleanupWithin(()=>exited,'engine'), 0, 'Synthetic runtime must stop normally');
       if(credentialFailureExpected){
         // One deliberately wrong password emits this native SQLCipher triplet on Windows.
         const lines=stderr.replaceAll('\0','').trim().split(/\r?\n/);
@@ -127,18 +133,26 @@ async function ready(page, name = 'Alba') {
 async function visit(browser, options = {}) {
   const runtime = await start(options);
   let context, page, observed, contextClosed = false, runtimeStopped = false;
-  async function close() {
+  const cleanupState={context:'not-acquired',engine:'acquired'};
+  let closing;
+  function close() { return closing ||= release(); }
+  async function release() {
     const errors = [];
     if (context && !contextClosed) {
-      try { await context.close(); contextClosed = true; } catch (error) { errors.push(error); }
+      cleanupState.context='attempted';
+      try { await cleanupWithin(()=>context.close(),'context'); contextClosed = true; cleanupState.context='released'; }
+      catch (error) { cleanupState.context=error.code==='test.cleanup_unconfirmed'?'unconfirmed':'failed';errors.push(error); }
     }
     if (!runtimeStopped) {
-      try { await runtime.stop(); runtimeStopped = true; } catch (error) { errors.push(error); }
+      cleanupState.engine='attempted';
+      try { await cleanupWithin(()=>runtime.stop(),'engine'); runtimeStopped = true; cleanupState.engine='released'; }
+      catch (error) { cleanupState.engine=error.code==='test.cleanup_unconfirmed'?'unconfirmed':'failed';errors.push(error); }
     }
     if (errors.length) throw new AggregateError(errors, 'Synthetic visit cleanup failed');
   }
   try {
     context = await browser.newContext({viewport: {width: options.width || 1440, height: options.height || 1000}, hasTouch: options.hasTouch || false, deviceScaleFactor: options.dpr || 1, locale: options.language || 'it-IT', colorScheme: options.scheme || 'light', timezoneId: options.timezone || 'UTC', acceptDownloads: true});
+    cleanupState.context='acquired';
     page = await context.newPage(); observed = watch(page);
     await page.clock.setFixedTime(new Date(options.instant || INSTANT));
     if (options.beforeVisit) await options.beforeVisit(page);
@@ -151,7 +165,7 @@ async function visit(browser, options = {}) {
     }
     throw error;
   }
-  return {runtime, context, page, observed, close};
+  return {runtime, context, page, observed, close, cleanupState};
 }
 
 async function assertClean(page, observed) {

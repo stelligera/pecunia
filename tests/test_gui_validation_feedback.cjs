@@ -1,4 +1,5 @@
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 // Validation and feedback contracts over real, isolated native profiles.
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
@@ -68,7 +69,7 @@ async function configuration(page,mode){
   const summary=page.locator('#model-exchange-items summary').first();
   await summary.focus();await page.keyboard.press('Enter');
   await expect(page.locator('#model-exchange-items details').first()).toHaveAttribute('open','');
-  await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+  await settleMotion(page);
   const colors=[];
   for(const theme of ['light','dark']){
     await page.emulateMedia({colorScheme:theme});await expect(page.locator('html')).toHaveAttribute('data-theme',theme);

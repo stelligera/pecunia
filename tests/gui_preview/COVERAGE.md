@@ -81,6 +81,12 @@ with isolated boundary failures. Negative cases include context/page acquisition
 visit/close failures. No production browser or engine is started by those injections. Partial suite observations and
 cleanup status are separate records; neither represents a completed suite PASS after a failure.
 
+Component motion uses `motion.cjs` rather than document-wide animation promises. Modal tests cover a relevant
+finite transition alongside perpetual, paused and scroll-driven effects, plus actual cancellation by page closure.
+Infrastructure tests cover failed or pending cleanup and both evidence-write failure directions. Native supervisor
+checks cover positive and empty selections, forced collection with partial evidence and an unrelated sentinel.
+The supervisor also records the exact source inventory and selected filter before any browser or engine starts.
+
 Visual provenance format 2 includes all web files and the executing test entry point, plus listed GUI prerequisites.
 Historical visual approvals remain evidence of their original sources, not approvals of the new format or the full engine.
 

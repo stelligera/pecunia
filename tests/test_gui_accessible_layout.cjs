@@ -1,10 +1,11 @@
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {expect}=require('playwright/test');
 const suite=require('./gui_preview/contract.cjs').createSuite('accessible-layout');
 const {open,view,results}=suite;
-const settled=page=>page.evaluate(()=>Promise.allSettled(document.getAnimations().map(a=>a.finished)));
+const settled=page=>settleMotion(page);
 
 test('Forced colors first and repeated activation retain native controls',async()=>{
  const p=await open('plain');try{

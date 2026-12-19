@@ -75,10 +75,12 @@ Run one Python module:
 .\.venv\Scripts\python.exe -B -E -s -W error::ResourceWarning -m unittest tests.test_balances -v
 ```
 
-Run one browser test file (set `PLAYWRIGHT_BROWSERS_PATH` first, see [DEVELOPMENT.md](DEVELOPMENT.md)):
+Run a bounded browser selection on Windows with the installed pinned browser (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+Choose the useful budget before running. For example, the three field-validation tests declare 30, 60 and 90 seconds;
+195 seconds covers those budgets and 15 seconds of acquisition. The evidence folder must not already exist:
 
 ```powershell
-node --test --test-concurrency=1 tests/test_gui_profiles.cjs
+.\.venv\Scripts\python.exe -B -E -s scripts/gui_supervisor.py --directory .local/gui-evidence/field-validation --seconds 195 tests/test_gui_field_validation.cjs
 ```
 
 The network-process tests use real contained Windows children, local HTTP and synthetic resolver/protocol
@@ -142,7 +144,7 @@ Automated tests do not replace checks that need a person or real hardware:
 The engine runner retains its recorded inventory of **1,949 cases**. The GUI command explicitly selects all
 **32 public `test_gui_*.cjs` files**, alongside its listed presentation and infrastructure controls.
 `test_gui_field_validation.cjs` contributes three caption/description tests. Registration is not a pass result.
-The focused native Node run of `test_gui_infrastructure.cjs` registers ten tests, including negative checks of
+The focused native Node run of `test_gui_infrastructure.cjs` registers thirteen tests, including negative checks of
 runner completeness, visual provenance and resource cleanup. Private administrative checks belong to neither suite.
 
 The selection remains explicit. Infrastructure checks reject omitted GUI files, duplicate entries and nonexistent
@@ -156,6 +158,49 @@ and any release errors. Suite cleanup attempts every remaining view and the brow
 in `results.json` and cleanup outcome in `cleanup.json`. A completed cleanup is not a test PASS. These records cover
 handled failures, not forced process termination. The backup path-boundary test independently closes its visit and
 removes only its own empty temporary directory, retaining primary and cleanup failures in a native `AggregateError`.
+
+## Finite GUI execution and partial evidence
+
+The official GUI command requires `-GuiSeconds` explicitly. A focused selection can use `scripts/gui_supervisor.py`
+with `--seconds` and optional `--pattern`. The supervisor uses the existing creation-time Windows Job primitive:
+the native Node worker and all browser/engine descendants belong to that Job before they can execute. No process
+is selected for termination by name or by a later PID lookup. The supervisor needs Windows; it does not qualify
+other platforms. It reuses the process-control implementation without changing any production launch path.
+
+Native Node defaults individual tests to 120 seconds, matching the established ordinary long-case budget;
+explicit test declarations retain their own limits, including longer cases. The caller's useful process budget
+is separate. At its end, the supervisor requests native Node cancellation and grants 15 seconds for cleanup:
+five seconds each for context, engine and browser. Finally it terminates only its owned Job if required and
+confirms descendant collection, retaining the actual root exit code. The underlying Job collector has its own
+two-second collection bound; the supervisor also allows two seconds to observe the root exit code.
+
+A cleanup deadline means release is **unconfirmed**, not cancelled or successful. Other independent releases are
+still attempted. Shared visits retain one release operation, so a later caller cannot start a conflicting close.
+The browser and external Job provide escalation; `Promise.race` alone is never treated as resource collection.
+Native page closure is tested to reject an already-started nonresponding evaluation. Test timeout by itself is
+not proof that an evaluation, browser or engine has ended.
+
+Motion checks use native Playwright polling within the same five-second state budget as existing expectations.
+They name the relevant dialog, row or sticky controls and observe finite running DocumentTimeline effects only.
+Unrelated infinite, paused and scroll-driven effects are not completion dependencies. Dedicated transition tests
+still assert the motion itself. No animation is disabled to make a wait pass.
+
+Each supervised run preserves source hashes, explicit selection, native TAP stdout, stderr, synchronous JSONL
+events and a supervisor result outside the worker's memory. Completed cases, last observed progress, cancellation,
+exit code and forced collection are separate facts. Results are PASS only after complete positive native results
+and confirmed process collection. An empty selection is NOT-RUN (exit 3); failures and TIMEOUT/ABORTED exit 1.
+Unobserved cases have no invented result. A partially written last JSONL record does not count as a completed case.
+No guarantee covers loss of the disk, system crash or loss of the supervising process itself.
+
+`results.json` and `cleanup.json` are attempted independently, retaining both write errors and earlier errors.
+The external supervisor reports its state to stderr if its own result file cannot be written. The synthetic
+supervisor fixture deliberately blocks or owns a child; it is not part of ordinary browser-case discovery.
+`tests/gui_preview/supervisor_checks.cjs` explicitly runs the Windows containment checks in the GUI gate.
+
+With a zero-match selection the installed Node runner can enter an after hook before an asynchronous before hook
+finishes. Shared suite setup and the column-sizing suite therefore retain the acquisition promise and await it
+during cleanup. A bounded diagnostic fixture retains the unsafe ordering as a negative control; it must not be
+used as an application regression case. Empty selection never qualifies a feature.
 
 A release qualification requires the full public suites on one stable candidate. Focused results and retained
 evidence support only their recorded scope; exact schema or source-fingerprint changes require explicit

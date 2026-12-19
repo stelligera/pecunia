@@ -94,6 +94,47 @@ test('Backup boundary test independently releases its directory and preserves pr
   if(failure==='body-and-close')assert.match(run.stdout,/primary body/);
  }
 });
+
+test('Cleanup deadline reports unconfirmed ownership without claiming cancellation',async()=>{
+ const {cleanupWithin}=require('./gui_preview/cleanup.cjs');
+ let finish,released=false;
+ const release=new Promise(resolve=>{finish=()=>{released=true;resolve();};});
+ await assert.rejects(cleanupWithin(()=>release,'synthetic',20),error=>error.code==='test.cleanup_unconfirmed');
+ assert.equal(released,false,'The underlying operation has not been cancelled or collected');
+ finish();await release;assert.equal(released,true);
+ const primary=Error('release refused');await assert.rejects(cleanupWithin(()=>Promise.reject(primary),'synthetic'),error=>error===primary);
+});
+
+test('Each evidence write is attempted independently and retains earlier cleanup errors',async()=>{
+ for(const fail of ['results.json','cleanup.json','both']){
+  const hooks={},attempts=[],original=Error('browser release refused'),writes=[];
+  const contract=helper('gui_preview/contract.cjs',{
+   'node:test':{before:callback=>hooks.before=callback,after:callback=>hooks.after=callback},
+   'node:fs':{writeFileSync(file){const name=path.basename(file);attempts.push(name);if(fail===name||fail==='both'){const error=Error(name);writes.push(error);throw error;}}},
+   'playwright/test':{chromium:{launch:async()=>({close:async()=>{throw original;}})}},
+   './runtime.cjs':{artifactDirectory:()=>path.resolve('synthetic-evidence')}
+  });
+  contract.createSuite('synthetic');await hooks.before();
+  await assert.rejects(hooks.after(),error=>error.errors[0]===original&&writes.every(item=>error.errors.includes(item)));
+  assert.deepEqual(attempts,['results.json','cleanup.json']);
+ }
+});
+
+test('A pending view release does not block browser escalation or partial evidence',async()=>{
+ const hooks={},calls=[],written=[];
+ const {cleanupWithin}=require('./gui_preview/cleanup.cjs');
+ const contract=helper('gui_preview/contract.cjs',{
+  'node:test':{before:callback=>hooks.before=callback,after:callback=>hooks.after=callback},
+  './cleanup.cjs':{cleanupWithin:(operation,label)=>cleanupWithin(operation,label,20),describeFailure:require('./gui_preview/cleanup.cjs').describeFailure},
+  'node:fs':{writeFileSync(file){written.push(path.basename(file));}},
+  'playwright/test':{chromium:{launch:async()=>({close:async()=>{calls.push('browser');}})}},
+  './runtime.cjs':{artifactDirectory:()=>path.resolve('synthetic-evidence'),
+   visit:async()=>({page:{},observed:{errors:[]},close:()=>{calls.push('view');return new Promise(()=>{});}})}
+ });
+ const suite=contract.createSuite('synthetic');await hooks.before();await suite.open();
+ await assert.rejects(hooks.after(),error=>error.errors[0].code==='test.cleanup_unconfirmed');
+ assert.deepEqual(calls,['view','browser']);assert.deepEqual(written,['results.json','cleanup.json']);
+});
 test('Empty and invalid language observations cannot pass',()=>{
  assert.throws(()=>assertLanguageObservations([],'en-GB'),/At least one/);
  assert.throws(()=>assertLanguageObservations(['en-GB','it-IT'],'en-GB'),/Unexpected/);

@@ -1,5 +1,6 @@
 /* Profile and recovery contracts. Only isolated synthetic runtimes and credentials. */
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {test,before,after}=require('node:test');
@@ -354,7 +355,7 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
       await expect(form.locator('.notice.info')).toHaveText(c['profiles.password.keep_safe']);
       // The dialog is open (its text was checked above), so its entrance scale(.98) transition is already listed:
       // measure after it ends, because the two boxes below are read at different moments.
-      await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+      await settleMotion(page);
       const recovery=form.getByRole('button',{name:c['profiles.recovery.create'],exact:true});
       assert.ok(Math.abs((await recovery.boundingBox()).width-(await form.boundingBox()).width)<1,'Full-width recovery action');
       await expect(form.locator('button.primary')).not.toHaveClass(/danger-action/);

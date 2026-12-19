@@ -1,4 +1,5 @@
 "use strict";
+const {settleMotion}=require('./gui_preview/motion.cjs');
 // The profile menu's About and Check for updates dialogs over real synthetic runtimes. Update answers come from a
 // synthetic in-process channel of the test worker (tests/gui_runtime_worker.py); the page never contacts a remote
 // host (tests/gui_preview/runtime.cjs fails any request that is not loopback, blob: or data:).
@@ -220,9 +221,9 @@ test('New version, portable: plain-text notes, official changelog link, verified
   await expect(dialog.locator('.updates-latest-version > strong')).toHaveText('1.2.0');
   await expect(dialog.locator('.updates-latest-version > strong')).toHaveCSS('font-weight','700');
   await expect(dialog.locator('.updates-publication-date')).toHaveCSS('font-weight','400');
-  const identityGap=await dialog.evaluate(async node=>{
+  await settleMotion(page,'dialog.updates-dialog');
+  const identityGap=await dialog.evaluate(node=>{
     // The entry animation scales bounding boxes; measure the settled layout without changing its duration.
-    await Promise.allSettled(node.getAnimations().map(animation=>animation.finished));
     return node.querySelector('.updates-changelog h3').getBoundingClientRect().top-node.querySelector('.updates-latest-version').getBoundingClientRect().bottom;
   });
   assert.equal(identityGap,25,'25px between the latest version row and the changelog heading');

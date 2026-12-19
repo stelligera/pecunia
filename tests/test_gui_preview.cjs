@@ -2,6 +2,7 @@
  * Responsibilities and current test names are mapped in tests/gui_preview/COVERAGE.md.
  */
 'use strict';
+const {settleMotion}=require('./gui_preview/motion.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {expect}=require('playwright/test');
@@ -27,7 +28,7 @@ async function noOverflow(page){
 }
 async function checkOnboardingAvatar(container){
   const avatar=container.locator(".definitive-avatar");
-  await avatar.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+  await settleMotion(avatar.page(),'.definitive-access');
   const box=await avatar.boundingBox();
   assert.equal(box.width,96);
   assert.equal(box.height,96);
@@ -44,7 +45,7 @@ async function checkSelectChevron(control){
   assert.equal(style.position,"calc(100% - 12px) 50%");
 }
 async function checkCornerClose(dialog,button){
-  await dialog.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+  await settleMotion(dialog.page(),'dialog');
   const frame=await dialog.boundingBox();
   const target=await button.boundingBox();
   const top=target.y-frame.y,right=frame.x+frame.width-target.x-target.width;
@@ -407,10 +408,10 @@ test("Planned row distinguishes pointer hover from restored keyboard focus",asyn
     const dialog=page.locator("#planned-dialog");
     const background=()=>row.evaluate(el=>getComputedStyle(el).backgroundColor);
     await edit.hover();
-    await row.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
+    await settleMotion(page,'#planned-body tr');
     assert.notEqual(await background(),"rgba(0, 0, 0, 0)");
     await edit.click();
-    await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+    await settleMotion(page);
     assert.equal((await dialog.boundingBox()).width,640);
     assert.equal(await dialog.locator(".dialog-scroll > p:first-child").innerText(),"Indica tipo, data e importo del movimento che vuoi pianificare.");
     await shot(page,"planned-edit-it-light");
@@ -422,7 +423,7 @@ test("Planned row distinguishes pointer hover from restored keyboard focus",asyn
     }));
     assert.deepEqual(state,{hover:false,focus:true,keyboard:false});
     // Let the CSS transition finish before checking the paint.
-    await row.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
+    await settleMotion(page,'#planned-body tr');
     assert.equal(await background(),"rgba(0, 0, 0, 0)");
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
@@ -432,13 +433,13 @@ test("Planned row distinguishes pointer hover from restored keyboard focus",asyn
     await expect(edit).toBeFocused();
     assert.equal(await edit.evaluate(el=>el.matches(":focus-visible")),true);
     await page.locator("#new-plan").click();
-    await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+    await settleMotion(page);
     assert.equal((await dialog.boundingBox()).width,640);
     await page.keyboard.press("Escape");
     await row.locator("[data-plan-match]").click();
     // The real candidate reader is asynchronous; measure only the opened dialog.
     await expect(page.locator("#planned-match-dialog")).toBeVisible();
-    await page.evaluate(async()=>Promise.allSettled(document.getAnimations().map(animation=>animation.finished)));
+    await settleMotion(page);
     assert.equal((await page.locator("#planned-match-dialog").boundingBox()).width,640);
     assert.match(await page.locator("#planned-match-dialog .dialog-scroll > p:first-child").innerText(),/^Collega il movimento previsto/);
     await shot(page,"planned-match-it-light");
