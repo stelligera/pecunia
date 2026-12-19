@@ -12,7 +12,7 @@ function colorChecks(){
  const rgb=value=>{probe.style.color=value;return getComputedStyle(probe).color.match(/[\d.]+/g).map(Number).slice(0,3);};
  const lum=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
  const ratio=(a,b)=>{a=lum(a);b=lum(b);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
- const pairs=[];
+ const pairs=[['--status-inactive-text','--status-inactive-bg',4.5]];
  for(const prefix of ['product-checking','product-cash','product-prepaid','product-wallet','info','error','warning','success','unclassified','budget-neutral','budget-good','budget-over'])pairs.push(['--'+prefix+'-text','--'+prefix+'-bg',4.5]);
  for(const name of ['--focus-ring','--control-border','--input-border','--chart-income','--chart-expense','--chart-deduction'])pairs.push([name,'--surface',3]);
  for(const name of ['--input-border','--focus-ring'])pairs.push([name,'--input-bg',3],[name,'--paper',3]);
@@ -48,7 +48,7 @@ test('CSS palette: native text, semantic states, controls and essential chart co
   for(const theme of ['light','dark']){
    await page.evaluate(async theme=>(await import('/theme.js')).Theme.set(theme),theme);await page.evaluate(()=>document.fonts.ready);
    const pairs=await page.evaluate(colorChecks);assert.deepEqual(pairs.filter(pair=>pair.ratio<pair.minimum),[],JSON.stringify(pairs.filter(pair=>pair.ratio<pair.minimum)));results[theme]=pairs;
-   for(const route of ['dashboard','transactions','import','settings']){await page.locator('[data-view='+route+']').click();await settleMotion(page,'.view:not([hidden])');assert.deepEqual(await page.evaluate(visibleTextChecks),[],theme+'/'+route);}
+   for(const route of ['dashboard','transactions','import','settings']){await page.locator('[data-view='+route+']').click();await expect(page.locator('.view:not([hidden])')).toBeVisible();await expect(page.locator('.sidebar')).toBeVisible();await settleMotion(page,'.view:not([hidden]), .sidebar');assert.deepEqual(await page.evaluate(visibleTextChecks),[],theme+'/'+route);}
    const search=page.locator('#category-search');
    await search.fill('No synthetic category matches');
    await expect(page.locator('#category-search-status')).toBeVisible();
@@ -65,6 +65,49 @@ test('CSS palette: native text, semantic states, controls and essential chart co
   await page.keyboard.press('Escape');
   await expect(page.locator('#new-movement')).toBeFocused();
   assert.deepEqual(await runtime.control('ORACLE','oracle'),before);await assertClean(page,observed);fs.writeFileSync(path.join(out,'ratios.json'),JSON.stringify(results,null,2)+'\n',{flag:'wx'});
+ }finally{await v.close();}
+});
+
+test('Inactive import badges use the measured semantic palette in both themes',{timeout:120000},async()=>{
+ const v=await visit(browser,{scenario:'plain'}),{page,runtime,observed}=v;
+ try{
+  // Import once through the real consent flow; rereading the same bytes produces the actual existing-row badge.
+  const file={name:'synthetic-inactive.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description;Currency\n2026-11-28;1.23;Synthetic inactive badge;EUR\n')};
+  const preview=async()=>{
+   await page.locator('#import-file').setInputFiles(file);
+   await expect(page.locator('#custom-mapping-panel')).toBeVisible();
+   await page.selectOption('#custom-date-format','ymd');await page.selectOption('#custom-decimal','dot');
+   for(const [field,column] of Object.entries({date:'1',amount:'2',description:'3',currency:'4'}))await page.selectOption('#custom-map-'+field,column);
+   await page.locator('#custom-preview').click();await expect(page.locator('#preview-body tr')).toHaveCount(1);
+  };
+  await page.locator('[data-view=import]').click();await preview();
+  await page.locator('#confirm-import').click();await expect(page.locator('#delete-confirm-dialog')).toBeVisible();
+  await page.locator('#accept-delete-confirm').click();await expect(page.locator('#import-done')).toBeVisible();
+  const before=await runtime.control('ORACLE','oracle');
+  await page.locator('#import-another').click();await preview();
+  const badge=page.locator('#preview-body .status-badge[data-status=not_executable]');
+  await expect(badge).toHaveCount(1);await expect(badge).toBeVisible();
+  await expect(page.locator('#preview-body [data-file-select]')).toBeDisabled();
+  await expect(page.locator('#confirm-import')).toBeDisabled();
+  for(const theme of ['light','dark']){
+   await page.evaluate(async theme=>(await import('/theme.js')).Theme.set(theme),theme);
+   await expect(page.locator('.sidebar')).toBeVisible();
+   await settleMotion(page,'#preview-body, .sidebar');
+   const pairs=await page.evaluate(colorChecks);
+   const inactive=pairs.filter(pair=>pair.foreground==='--status-inactive-text'&&pair.background==='--status-inactive-bg');
+   assert.equal(inactive.length,1);assert.equal(inactive[0].minimum,4.5);
+   assert.deepEqual(inactive.filter(pair=>pair.ratio<pair.minimum),[],theme+'/inactive tokens');
+   const colours=await badge.evaluate(node=>{
+    const probe=document.createElement('span');node.append(probe);
+    probe.style.color='var(--status-inactive-text)';probe.style.backgroundColor='var(--status-inactive-bg)';
+    const actual=getComputedStyle(node),expected=getComputedStyle(probe);
+    const result={actual:[actual.color,actual.backgroundColor],expected:[expected.color,expected.backgroundColor]};probe.remove();return result;
+   });
+   assert.deepEqual(colours.actual,colours.expected,theme+'/rendered inactive badge');
+   assert.deepEqual(await page.evaluate(visibleTextChecks),[],theme+'/inactive preview');
+  }
+  await page.locator('#cancel-preview').click();
+  assert.deepEqual(await runtime.control('ORACLE','oracle'),before);await assertClean(page,observed);
  }finally{await v.close();}
 });
 

@@ -162,6 +162,8 @@ test('Deletion preview: keyboard scrolling reaches every row and expired plans u
       await expect(review).toHaveText(C['plans.status.needs_review']);await expect(review).toHaveAttribute('data-status','warning');
       assert.ok(!C['transactions.delete.consent'].endsWith('.'));
       await expect(dialog.locator('label:has([name=consent])')).toHaveText(C['transactions.delete.consent']);
+      await expect(dialog).toBeVisible();
+      await settleMotion(page,'dialog.batch-deletion-dialog[open]');
       const separation=await dialog.locator('.deletion-effect-summary').evaluate(node=>node.getBoundingClientRect().top-node.previousElementSibling.getBoundingClientRect().bottom);
       assert.equal(separation,25);
       await expect(dialog.locator('[name=consent]')).not.toBeChecked();await expect(dialog.locator('.primary')).toBeDisabled();

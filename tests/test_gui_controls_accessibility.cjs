@@ -442,8 +442,11 @@ test('Manual refinements: password controls retain native fields and real unlock
  for(const locale of ['it-IT','en-GB']){
   const page=await open('protected',{lang:locale,theme:locale==='it-IT'?'light':'dark'});
   try{
-   const field=page.locator('input[name=unlock]'),toggle=page.locator('.password-control button').first();
+   const field=page.locator('input[name=unlock]');
    const show=locale==='it-IT'?'Mostra password':'Show password',hide=locale==='it-IT'?'Nascondi password':'Hide password';
+   const toggle=page.locator('.password-control').filter({has:field}).getByRole('button');
+   await expect(toggle).toHaveCount(1);
+   assert.ok(await page.locator('.password-control button').count()>1,'Other password-control buttons coexist');
    await expect(field).toHaveAttribute('type','password');await expect(toggle).toHaveAccessibleName(show);
    await field.fill(require('./gui_preview/runtime.cjs').PASSWORD);
    await page.setViewportSize({width:390,height:844});
@@ -472,7 +475,8 @@ test('Manual refinements: password controls retain native fields and real unlock
    await view(page,'settings');await page.getByRole('button',{name:(locale==='it-IT'?IT:EN)['profiles.password.change_title'],exact:true}).click();
    assert.equal(await page.locator('dialog[open] .password-control').count(),3);
    const old=page.locator('dialog[open] input[name=old]');
-   await page.locator('dialog[open] .password-control button').first().click();
+   const oldToggle=page.locator('dialog[open] .password-control').filter({has:page.locator('input[name=old]')}).getByRole('button');
+   await expect(oldToggle).toHaveCount(1);await oldToggle.click();
    await expect(old).toHaveAttribute('type','text');
    await page.keyboard.press('Escape');
    await page.getByRole('button',{name:(locale==='it-IT'?IT:EN)['profiles.password.change_title'],exact:true}).click();
@@ -483,7 +487,8 @@ test('Manual refinements: password controls retain native fields and real unlock
    await page.getByRole('button',{name:(locale==='it-IT'?IT:EN)['profiles.create.title'],exact:true}).click();
    const creation=page.locator('form').filter({has:page.locator('input[name=confirmation]')});
    await creation.locator('input[name=protect]').check();
-   const first=creation.locator('.password-control button').first();await first.click();
+   const first=creation.locator('.password-control').filter({has:page.locator('input[name=password]')}).getByRole('button');
+   await expect(first).toHaveCount(1);await first.click();
    await expect(creation.locator('input[name=password]')).toHaveAttribute('type','text');
    await expect(creation.locator('input[name=confirmation]')).toHaveAttribute('type','password');
   }finally{await page.close();}

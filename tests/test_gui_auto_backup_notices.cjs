@@ -24,7 +24,7 @@ test('Automatic backup messages respect confirmed status, preserve other warning
     [result('completed',null,['backup.retention_unconfirmed','backup.retention_incomplete','backup.cleanup','unknown.sensitive','unknown.sensitive']),['errors.backup.retention_unconfirmed','backups.automatic.status.warnings'],'warning'],
     [result('failed_unrecorded','backup.collision',['backup.retention_incomplete']),['backups.automatic.status.unconfirmed','backups.automatic.status.warnings'],'error'],
     [result('published_unrecorded','backup.collision',['backup.retention_unconfirmed'],false),['backups.automatic.status.unrecorded','backups.automatic.status.warnings','errors.session.unavailable'],'warning'],
-    [result('unconfirmed',null,[],false),['backups.automatic.status.unconfirmed','errors.session.unavailable'],'error'],
+    [result('unconfirmed',null,[],false),['backups.automatic.status.unconfirmed','errors.session.unavailable'],'warning'],
     [result('unknown.status','unknown.sensitive',['unknown.sensitive']),['backups.automatic.status.unconfirmed','backups.automatic.status.warnings'],'warning'],
    ];
    const actual=await page.evaluate(async values=>{const {backupMessage,backupNoticeType}=await import('/backups.js');return values.map(value=>({message:backupMessage(value),type:backupNoticeType(value)}));},cases.map(row=>row[0]));
@@ -43,6 +43,7 @@ for(const language of ['it-IT','en-GB'])test('Automatic backup important outcome
  const c=catalog(language),out=artifactDirectory('backup-notices-'+language.toLowerCase());
  for(const [name,value,key,type]of [
   ['collision',result('failed','backup.collision'),'errors.backup.collision','error'],
+  ['unconfirmed',result('unconfirmed',null,[],false),'backups.automatic.status.unconfirmed','warning'],
   ['incomplete',result('completed',null,['backup.retention_incomplete']),'errors.backup.retention_incomplete','warning'],
   ['unconfirmed-retention',result('completed',null,['backup.retention_unconfirmed']),'errors.backup.retention_unconfirmed','warning'],
   ['mixed',result('completed',null,['backup.retention_incomplete','backup.cleanup']),'errors.backup.retention_incomplete','warning'],

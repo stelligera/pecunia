@@ -329,7 +329,7 @@ test('Native select clipping, forecast alignment, spinner and narrow password ge
    await view(page,'import');
    await page.locator('#import-file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description;Currency\n2026-11-28;-1.23;Synthetic;EUR\n')});
    await expect(page.locator('#custom-mapping-panel')).toBeVisible();
-   const dateLabels=language==='it-IT'?['Automatico (gg/mm)','gg/mm/aaaa','mm/gg/aaaa','aaaa/mm/gg']:['Automatic (dd/mm)','dd/mm/yyyy','mm/dd/yyyy','yyyy/mm/dd'];
+   const dateLabels=language==='it-IT'?['Automatico','gg/mm/aaaa','mm/gg/aaaa','aaaa/mm/gg']:['Automatic','dd/mm/yyyy','mm/dd/yyyy','yyyy/mm/dd'];
    for(const prefix of ['custom','model-preview'])assert.deepEqual(await page.locator('#'+prefix+'-date-format option').evaluateAll(nodes=>nodes.map(node=>({value:node.value,text:node.textContent}))),['auto','dmy','mdy','ymd'].map((value,index)=>({value,text:dateLabels[index]})));
    const measurement=await page.locator('#custom-amount-mode').evaluate((e,old)=>{const s=getComputedStyle(e),ctx=document.createElement('canvas').getContext('2d');ctx.font=s.font;const available=e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);return {available,current:ctx.measureText(e.selectedOptions[0].textContent).width,previous:ctx.measureText(old).width};},language==='it-IT'?'Positivo per entrate, negativo per uscite (1 colonna)':'Positive for income, negative for expenses (1 column)');
    assert.ok(measurement.current<=measurement.available,'Selected amount label fits its real native field');results['amount_'+language]=measurement;

@@ -190,9 +190,26 @@ test('Transfer-link preview follows exact selection and rejects incompatible pai
     const link=page.locator('#bulk-link-transfer'),unlink=page.locator('#bulk-unlink-transfer');
     await expect(link).toBeDisabled();await choose([ordinary[0].id]);await expect(link).toBeDisabled();
     await choose([ordinary[0].id,ordinary[1].id]);await expect(link).toBeDisabled();
-    await choose(pair.map(row=>row.id));await expect(unlink).toBeEnabled();await unlink.click();await expect(dialog(page).locator('li')).toHaveCount(2);
+    const expectedSides=await page.evaluate(async rows=>{
+      const {fmtDate,money}=await import('/ui.js'),{t}=await import('/i18n.js');
+      return rows.map(row=>[fmtDate(row.date),row.description,row.account,
+        t(row.amount_minor<0?'transactions.kinds.expense':'transactions.kinds.income'),money(row.amount_minor)]);
+    },pair.map(row=>({...row,account:initial.products.find(product=>product.id===row.product_id).name})));
+    const checkSides=async()=>{
+      const table=dialog(page).locator('.transfer-unlink-table');
+      await expect(table).toBeVisible();await expect(table).toHaveAttribute('role','region');
+      await expect(table).toHaveAttribute('tabindex','0');await expect(table).toHaveAccessibleName(it['transactions.unlink.movements']);
+      await expect(table.locator('tbody tr')).toHaveCount(2);
+      assert.deepEqual(await table.locator('thead th').allTextContents(),['Data','Descrizione','Prodotto','Tipo','Importo']);
+      const rows=await table.locator('tbody tr').evaluateAll(nodes=>nodes.map(node=>[...node.children].map(cell=>cell.textContent)));
+      assert.deepEqual(rows.sort((a,b)=>a.join('|').localeCompare(b.join('|'))),expectedSides.slice().sort((a,b)=>a.join('|').localeCompare(b.join('|'))));
+      await expect(table.locator('tbody th[scope=row]')).toHaveCount(2);
+      await expect(dialog(page).locator('[name=consent]')).not.toBeChecked();
+      await expect(dialog(page).locator('button.primary')).toBeDisabled();
+    };
+    await choose(pair.map(row=>row.id));await expect(unlink).toBeEnabled();await unlink.click();await checkSides();
     await expect(dialog(page)).toContainText(it['transactions.unlink.categories_restored']);await page.keyboard.press('Escape');await expect(unlink).toBeFocused();
-    await choose([pair[0].id]);await expect(unlink).toBeEnabled();await unlink.click();await expect(dialog(page).locator('li')).toHaveCount(2);await page.keyboard.press('Escape');
+    await choose([pair[0].id]);await expect(unlink).toBeEnabled();await unlink.click();await checkSides();await page.keyboard.press('Escape');
     await choose([pair[0].id,ordinary[0].id]);await unlink.click();await expect(page.locator('dialog[open]')).toHaveCount(0);
     // A local validation refusal keeps its persistent contextual alert, not a transient toast.
     const notice=page.locator('#global-error');

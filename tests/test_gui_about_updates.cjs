@@ -116,6 +116,8 @@ test('About: version from the engine, licence and support sections, offline lice
     // The engine serves the text with LF line ends whatever the checkout uses; otherwise it is the whole file.
     assert.equal(await child.locator('pre.licence-text').textContent(),fs.readFileSync('LICENSE','utf8').replace(/\r\n/g,'\n'),'the full original text');
     await expect(child).toHaveClass(/modal-medium/);
+    await expect(child).toBeVisible();
+    await settleMotion(page,'dialog.licence-dialog');
     assert.ok((await child.boundingBox()).width<=640);
     await suite.shot(page,'licence-'+language+'-'+scheme);
     await expect(dialog).toBeHidden();
@@ -125,6 +127,8 @@ test('About: version from the engine, licence and support sections, offline lice
     await dialog.getByRole('button',{name:C['about.licence.third_party'],exact:true}).click();
     const third=page.locator('dialog.licence-dialog');
     await expect(third).toHaveClass(/modal-medium/);
+    await expect(third).toBeVisible();
+    await settleMotion(page,'dialog.licence-dialog');
     assert.ok((await third.boundingBox()).width<=640);
     const titles=await third.locator('summary').allTextContents();
     for(const name of ['Python','SQLCipher','OpenSSL','openpyxl','defusedxml','XlsxWriter'])assert.ok(titles.includes(name),name);
@@ -218,8 +222,8 @@ test('New version, portable: plain-text notes, official changelog link, verified
   await expect(dialog.locator('.updates-headline')).toHaveText(IT['updates.status.available']);
   await expect(dialog.locator('.updates-version')).toHaveText('1.0.0');
   await expect(dialog.locator('.updates-latest-version')).toHaveText('1.2.0 (25/11/2026)');
-  await expect(dialog.locator('.updates-latest-version > strong')).toHaveText('1.2.0');
-  await expect(dialog.locator('.updates-latest-version > strong')).toHaveCSS('font-weight','700');
+  await expect(dialog.locator('.updates-latest-version > span:first-child')).toHaveText('1.2.0');
+  await expect(dialog.locator('.updates-latest-version > span:first-child')).toHaveCSS('font-weight','600');
   await expect(dialog.locator('.updates-publication-date')).toHaveCSS('font-weight','400');
   await settleMotion(page,'dialog.updates-dialog');
   const identityGap=await dialog.evaluate(node=>{
@@ -290,8 +294,8 @@ test('Unreachable service: no claim of being offline, Retry repeats the manual c
   await expect(dialog.locator('.updates-headline')).toHaveText(IT['updates.status.failed']);
   await expect(dialog.getByText(IT['errors.update.network'])).toBeVisible();
   await expect(dialog.locator('.updates-latest-version')).toHaveText(IT['updates.version.unverifiable']);
-  await expect(dialog.locator('.updates-latest-version > strong')).toHaveText(IT['updates.version.unverifiable']);
-  await expect(dialog.locator('.updates-latest-version > strong')).toHaveCSS('font-weight','700');
+  await expect(dialog.locator('.updates-latest-version > span:first-child')).toHaveText(IT['updates.version.unverifiable']);
+  await expect(dialog.locator('.updates-latest-version > span:first-child')).toHaveCSS('font-weight','600');
   await expect(dialog.locator('.updates-publication-date')).toBeEmpty();
   await expect(dialog.locator('.updates-status .notice.danger')).toHaveAttribute('role','alert');
   await expect(dialog.locator('hr')).toHaveCount(0);
@@ -317,14 +321,23 @@ test('Publication dates: localised UTC day, normal-weight date and invalid or mi
       published=value;
       const dialog=await choose(page,C['updates.menu'],'updates');
       await expect(dialog.locator('.updates-headline')).toHaveText(C['updates.status.available']);
-      await expect(dialog.locator('.updates-latest-version > strong')).toHaveText('1.2.0');
+      await expect(dialog.locator('.updates-latest-version > span:first-child')).toHaveText('1.2.0');
       const valid=value==='2026-11-25T23:30:00Z';
       const expected=valid?' ('+new Intl.DateTimeFormat(language,{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(value))+')':'';
       await expect(dialog.locator('.updates-publication-date')).toHaveText(expected);
       await expect(dialog.locator('.updates-publication-date')).toHaveCSS('font-weight','400');
-      await expect(dialog.locator('.updates-latest-version > strong')).toHaveCSS('font-weight','700');
-      const colours=await dialog.evaluate(node=>[node,node.querySelector('.updates-latest-label'),node.querySelector('.updates-latest-version')].map(element=>getComputedStyle(element).color));
-      assert.equal(new Set(colours).size,1,'Latest version label and value use the existing ink colour');
+      await expect(dialog.locator('.updates-latest-version > span:first-child')).toHaveCSS('font-weight','600');
+      const colours=await dialog.evaluate(node=>{
+        const root=getComputedStyle(document.documentElement),probe=document.createElement('span');node.append(probe);
+        const resolved=name=>{probe.style.color=root.getPropertyValue(name);return getComputedStyle(probe).color;};
+        const result={labels:[...node.querySelectorAll('.updates-versions > dt')].map(e=>getComputedStyle(e).color),
+          values:[...node.querySelectorAll('.updates-versions > dd')].map(e=>getComputedStyle(e).color),
+          date:getComputedStyle(node.querySelector('.updates-publication-date')).color,muted:resolved('--muted'),ink:resolved('--ink')};
+        probe.remove();return result;
+      });
+      assert.deepEqual(colours.labels,[colours.muted,colours.muted],'Version labels use the muted colour');
+      assert.deepEqual(colours.values,[colours.ink,colours.ink],'Version values use ink');
+      assert.equal(colours.date,colours.muted,'The normal-weight date uses the muted colour');
       await noHorizontalOverflow(dialog);
       await expect(dialog.locator('.notice.info')).toContainText(C['updates.automatic.description']);
       await expect(dialog.locator('script')).toHaveCount(0);
