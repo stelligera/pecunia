@@ -8,7 +8,7 @@ before(async()=>{({createTheme}=await import('../web/theme.js'));});
 function fixture({saved=null,dark=false,unreadable=false,unwritable=false,noMedia=false}={}){
   const values=new Map(saved===null?[]:[['theme',saved]]),mediaListeners=[];
   const media={matches:dark,addEventListener(type,listener){assert.equal(type,'change');mediaListeners.push(listener);}};
-  const root={dataset:{}};
+  const root={dataset:{},getAnimations(){return [];}};
   const api=createTheme({preference:unreadable?undefined:saved,root,media:noMedia?null:media,
     async savePreference(change){
       if(unwritable)throw Object.assign(Error('Synthetic preference failure'),{preferences:{theme:values.get('theme')||'system'}});

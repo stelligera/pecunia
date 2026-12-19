@@ -405,3 +405,219 @@ test('Narrow window: licence dialogs reflow without cutting the original text an
     await page.close();
   }
 });
+
+// Hold the genuine accepted reply until the owned synthetic engine has exited. No asset or reply is fabricated.
+test('Installed update clears Import and Transactions without rendering resources after the engine exits',async()=>{
+ const page=await suite.open('plain',{language:'en-GB',updates:'available-installed'}),late=[];
+ // Keep actual prepared Import state and a bulk selection alive until the terminal handler clears them.
+ await page.locator('[data-view=import]').click();
+ await page.locator('#import-file').setInputFiles({name:'synthetic-stop.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description;Currency\n2026-11-28;1.23;Synthetic shutdown draft;EUR\n')});
+ await expect(page.locator('#custom-mapping-panel')).toBeVisible();
+ await page.selectOption('#custom-date-format','ymd');await page.selectOption('#custom-decimal','dot');
+ for(const [field,column] of Object.entries({date:'1',amount:'2',description:'3',currency:'4'}))await page.selectOption('#custom-map-'+field,column);
+ await page.locator('#custom-preview').click();await expect(page.locator('#preview-body tr')).toHaveCount(1);
+ assert.equal(await page.evaluate(async()=>{const imports=await import('/imports.js');return Boolean(imports.customUpload&&imports.preview&&imports.hasPendingImport());}),true);
+ await page.locator('[data-view=transactions]').click();await page.locator('#toggle-bulk').click();
+ await page.locator('#transactions-body [data-bulk-id]').first().check();await expect(page.locator('#bulk-preview')).toBeEnabled();
+ let exited=false;
+ await page.route('**/api/public/updates/install',async route=>{
+  const response=await route.fetch();assert.equal(response.status(),202);
+  const child=page.runtime.child;if(child.exitCode===null)await require('node:events').once(child,'exit');
+  assert.equal(child.exitCode,0);exited=true;await route.fulfill({response});
+ });
+ page.on('request',request=>{if(exited&&new URL(request.url()).pathname.startsWith('/assets/'))late.push(new URL(request.url()).pathname);});
+ const dialog=await choose(page,EN['updates.menu'],'updates');
+ await dialog.getByRole('button',{name:EN['updates.installed.update']}).click();
+ assert.equal(page.observed.calls.filter(call=>call.path==='/api/public/updates/install').length,0);
+ await dialog.getByRole('button',{name:EN['updates.installed.confirm']}).click();
+ await expect(page.locator('#delete-confirm-dialog')).toBeVisible();
+ await page.locator('#accept-delete-confirm').click();
+ await expect(page.getByRole('heading',{name:EN['app.exit.goodbye_title']})).toBeVisible();
+ // A rendering frame drains resource creation from the stop handler, without a wall-clock delay.
+ await page.evaluate(()=>new Promise(requestAnimationFrame));
+ assert.equal(exited,true);assert.deepEqual(late,[],'terminal clearing must not request new icons');
+ const cleared=await page.evaluate(async()=>{
+  const imports=await import('/imports.js'),transactions=await import('/transactions.js'),state=await import('/state.js'),api=await import('/api.js');
+  return {upload:imports.customUpload,preview:imports.preview,pendingImport:imports.hasPendingImport(),models:imports.settingsModels,baseline:imports.settingsModelsBaseline,rows:document.querySelector('#preview-body').childElementCount,transactions:transactions.getFiltered().length,transactionRows:transactions.currentTransactionView().rows.length,transactionProducts:transactions.currentTransactionView().products.length,native:state.native,activeProfile:state.activeProfile,session:api.sessionId,stopped:api.stopped,pickers:[...document.querySelectorAll('#import-product-options,#import-model-options')].map(node=>node.childElementCount),dialogs:document.querySelectorAll('dialog[open]').length,search:document.querySelector('#filter-search').value};
+ });
+ assert.deepEqual(cleared,{upload:null,preview:null,pendingImport:false,models:[],baseline:'[]',rows:0,transactions:0,transactionRows:0,transactionProducts:0,native:null,activeProfile:'',session:'',stopped:true,pickers:[0,0],dialogs:0,search:''});
+ assert.equal(page.observed.calls.filter(call=>call.path==='/api/public/updates/install').length,1);
+ await page.close();
+});
+
+async function terminalSnapshot(page){
+ return page.evaluate(async()=>{
+  const api=await import('/api.js'),state=await import('/state.js'),imports=await import('/imports.js');
+  return {stopped:api.stopped,sessionCleared:api.sessionId==='',referenceCleared:api.readSessionReference()===null,nativeCleared:state.native===null,profileCleared:state.activeProfile==='',rows:state.state.rows.length,profiles:state.state.profiles.length,pendingImport:imports.hasPendingImport(),uploadCleared:imports.customUpload===null,previewCleared:imports.preview===null,pickers:[...document.querySelectorAll('#import-product-options,#import-model-options')].map(node=>node.childElementCount),dialogs:document.querySelectorAll('dialog[open]').length,search:document.querySelector('#filter-search').value,headers:document.querySelectorAll('#definitive-profile').length};
+ });
+}
+const emptyTerminal={stopped:true,sessionCleared:true,referenceCleared:true,nativeCleared:true,profileCleared:true,rows:0,profiles:0,pendingImport:false,uploadCleared:true,previewCleared:true,pickers:[0,0],dialogs:0,search:'',headers:0};
+
+async function terminalPresentation(page){
+ const screen=page.locator('.definitive-stopped');
+ await expect(screen.locator('h1')).toHaveText(EN['app.exit.goodbye_title']);
+ await expect(screen.locator(':scope > p')).toHaveText([EN['app.exit.goodbye_text'],EN['app.open_from_launch_link']]);
+ await expect(page).toHaveTitle('Pecunia - '+EN['app.exit.goodbye_title']);
+ const presentation=await screen.evaluate(section=>{
+  const notice=section.querySelector('.notice.info'),style=getComputedStyle(notice);
+  const ordinary=document.querySelector('#view-import .notice.info'),ordinaryStyle=getComputedStyle(ordinary);
+  const dependencies=[];
+  // Inspect generated boxes only: a suppressed pseudo-element does not consume its inherited mask URL.
+  for(const node of [document.documentElement,document.body,section,...section.querySelectorAll('*')]){
+   for(const pseudo of [null,'::before','::after']){
+    const computed=getComputedStyle(node,pseudo);
+    if(pseudo&&['none','normal'].includes(computed.content))continue;
+    for(const property of ['background-image','mask-image','border-image-source','list-style-image','content']){
+     const value=computed.getPropertyValue(property);
+     if(value.includes('url('))dependencies.push({element:node.tagName,pseudo,property,value});
+    }
+   }
+  }
+  return {
+   tags:[...section.querySelectorAll('*')].map(node=>node.tagName),
+   icon:getComputedStyle(notice,'::before').content,
+   mask:getComputedStyle(notice,'::before').maskImage,
+   padding:[style.paddingInlineStart,style.paddingInlineEnd],
+   colours:[style.color,style.backgroundColor,style.borderColor],
+   ordinaryColours:[ordinaryStyle.color,ordinaryStyle.backgroundColor,ordinaryStyle.borderColor],
+   ordinaryIcon:getComputedStyle(ordinary,'::before').content,
+   ordinaryMask:getComputedStyle(ordinary,'::before').maskImage,
+   dependencies,
+   fonts:[...document.fonts].map(face=>({family:face.family,status:face.status})),
+   fontsAvailable:[...section.querySelectorAll('h1,p')].every(node=>{const s=getComputedStyle(node);return document.fonts.check(s.fontStyle+' '+s.fontWeight+' '+s.fontSize+' '+s.fontFamily);}),
+   lang:document.querySelector('title').lang,
+   focusSafe:document.activeElement===document.body||section.contains(document.activeElement),
+   overflow:section.scrollWidth>section.clientWidth,
+   role:notice.getAttribute('role'),live:notice.getAttribute('aria-live')
+  };
+ });
+ assert.deepEqual(presentation.tags,['H1','P','P']);
+ assert.equal(presentation.icon,'none');
+ assert.equal(presentation.mask,'none');
+ assert.equal(presentation.padding[0],presentation.padding[1]);
+ assert.ok(parseFloat(presentation.padding[0])>0);
+ assert.deepEqual(presentation.colours,presentation.ordinaryColours,'keep the ordinary informational palette');
+ assert.equal(presentation.ordinaryIcon,'""','ordinary notices keep their decorative pseudo-element');
+ assert.ok(presentation.ordinaryMask.includes('/assets/information-fill.svg'));
+ assert.deepEqual(presentation.dependencies,[],'the terminal subtree and generated boxes need no external resource');
+ assert.equal(presentation.fontsAvailable,true,'terminal text uses fonts already available; never load them here');
+ assert.ok(presentation.fonts.filter(face=>/Inter|Literata/.test(face.family)).every(face=>face.status==='loaded'));
+ assert.equal(presentation.lang,'en-GB');assert.equal(presentation.focusSafe,true);assert.equal(presentation.overflow,false);
+ assert.equal(presentation.role,null);assert.equal(presentation.live,null,'preserve the existing notice semantics');
+ return presentation;
+}
+
+for(const mode of ['update','exit'])test('Terminal '+mode+' clears two tabs and refuses late work without bootstrap or icon reconstruction',{timeout:120000},async()=>{
+ const {watch,assertClean}=require('./gui_preview/runtime.cjs');
+ const page=await suite.open('plain',{language:'en-GB',updates:'available-installed'}),other=await page.context().newPage(),observed=watch(other);
+ const releases=[],deliveries=[],requests=[],failures=[];let terminalReply=false;
+ results['terminal_'+mode]={requests,failures};
+ try{
+  const storage=await page.evaluate(()=>({instance:sessionStorage.getItem('pecunia.instance'),session:sessionStorage.getItem('pecunia.session')}));
+  await other.addInitScript(({instance,session})=>{sessionStorage.setItem('pecunia.instance',instance);sessionStorage.setItem('pecunia.session',session);},storage);
+  await other.goto(new URL('/#transactions',page.url()).href);
+  await expect(other.locator('body')).not.toHaveClass(/definitive-locked/);
+  assert.equal(await page.evaluate(async()=>Boolean((await import('/state.js')).native?.movements.length)),true);
+  assert.equal(await other.evaluate(async()=>Boolean((await import('/state.js')).native?.movements.length)),true);
+  await page.locator('[data-view=transactions]').click();await page.locator('#filter-search').fill('Synthetic terminal filter');
+  await other.locator('[data-view=import]').click();
+  await other.locator('#import-file').setInputFiles({name:'synthetic-other-tab.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description;Currency\n2026-11-28;1.23;Synthetic other-tab draft;EUR\n')});
+  await expect(other.locator('#custom-mapping-panel')).toBeVisible();
+  assert.equal(await other.evaluate(async()=>Boolean((await import('/imports.js')).customUpload)),true);
+  for(const tab of [page,other]){
+   tab.on('request',request=>{if(terminalReply)requests.push({tab:tab===page?'initiator':'recipient',path:new URL(request.url()).pathname});});
+   tab.on('requestfailed',request=>{if(terminalReply)failures.push({tab:tab===page?'initiator':'recipient',path:new URL(request.url()).pathname,error:request.failure()?.errorText});});
+   await tab.evaluate(()=>{
+    window.terminalProbe={messages:[]};
+    window.terminalProbe.channel=new BroadcastChannel('pecunia.runtime');
+    window.terminalProbe.channel.onmessage=event=>window.terminalProbe.messages.push(event.data?.kind);
+   });
+  }
+  // Hold real, already completed backend replies at the browser boundary. The server has no blocked request.
+  for(const [name,pattern] of [
+   ['bootstrap','**/api/public/bootstrap'],
+   ['state','**/api/state?*'],
+   ['activity','**/api/session/activity']
+  ]){
+   let ready,release;const arrived=new Promise(resolve=>ready=resolve),gate=new Promise(resolve=>release=resolve);releases.push(release);let claimed=false;
+   await other.route(pattern,route=>{
+    if(claimed)return route.continue();claimed=true;
+    const delivery=(async()=>{const response=await route.fetch();assert.equal(response.status(),200);ready();await gate;await route.fulfill({response});})();
+    deliveries.push(delivery);return delivery;
+   });
+   // Passing the function itself keeps this on the actual module path, without source evaluation or fake replies.
+   if(name==='bootstrap')await other.evaluate(()=>{window.lateBootstrap=import('/api.js').then(api=>api.bootstrap()).then(()=> 'accepted',error=>error.code);});
+   if(name==='state')await other.evaluate(()=>{window.lateState=import('/state.js').then(state=>state.refresh()).then(()=> 'accepted',error=>error.code);});
+   if(name==='activity')await other.evaluate(()=>{window.lateActivity=import('/api.js').then(api=>api.rpc('/api/session/activity',{})).then(()=> 'accepted',error=>error.code);});
+   await arrived;
+  }
+  const endpoint=mode==='update'?'/api/public/updates/install':'/api/app/exit';
+  await page.route('**'+endpoint,async route=>{
+   const response=await route.fetch();assert.equal(response.status(),202);
+   const child=page.runtime.child;if(child.exitCode===null)await require('node:events').once(child,'exit');
+   assert.equal(child.exitCode,0);terminalReply=true;await route.fulfill({response});
+  });
+  if(mode==='update'){
+   const dialog=await choose(page,EN['updates.menu'],'updates');
+   await dialog.getByRole('button',{name:EN['updates.installed.update']}).click();
+   await dialog.getByRole('button',{name:EN['updates.installed.confirm']}).click();
+  }else{
+   await menu(page);await page.locator('#definitive-profile-menu').getByRole('button',{name:EN['app.exit.title'],exact:true}).click();
+   await page.locator('dialog[open] .primary').click();
+  }
+  for(const tab of [page,other])await expect(tab.getByRole('heading',{name:EN['app.exit.goodbye_title']})).toBeVisible();
+  await other.waitForFunction(()=>window.terminalProbe.messages.includes('stop'));
+  await other.evaluate(()=>new Promise(requestAnimationFrame));
+  results['terminal_'+mode].messages=await other.evaluate(()=>window.terminalProbe.messages);
+  results['terminal_'+mode].noticeStyles=await Promise.all([page,other].map(tab=>tab.locator('.definitive-access .notice.info').evaluate(node=>({
+   screenClass:node.parentElement.className,content:getComputedStyle(node,'::before').content,mask:getComputedStyle(node,'::before').maskImage,
+   padding:[getComputedStyle(node).paddingInlineStart,getComputedStyle(node).paddingInlineEnd]
+  }))));
+  assert.deepEqual(requests.filter(request=>request.path==='/api/public/bootstrap'),[],'stop must not trigger ordinary bootstrap in either tab');
+  assert.deepEqual(requests.filter(request=>request.path.startsWith('/assets/')),[],'stop must not reconstruct resource-bearing controls');
+  results['terminal_'+mode].presentation=[];
+  for(const tab of [page,other]){
+   results['terminal_'+mode].presentation.push(await terminalPresentation(tab));
+   await suite.shot(tab,mode+'-'+(tab===page?'initiator':'recipient')+'-terminal',{fullPage:true});
+  }
+  for(const release of releases)release();await Promise.all(deliveries);
+  const late=await other.evaluate(async()=>Promise.all([window.lateBootstrap,window.lateState,window.lateActivity]));
+  assert.deepEqual(late,['view.superseded','view.superseded','view.superseded']);
+  for(const tab of [page,other]){
+   assert.deepEqual(await terminalSnapshot(tab),emptyTerminal);
+   await tab.evaluate(async()=>{window.terminalProbe.heading=document.querySelector('.definitive-access h1');window.terminalProbe.generation=(await import('/api.js')).generation;});
+  }
+  await page.evaluate(()=>{
+   const channel=new BroadcastChannel('pecunia.runtime');
+   for(const kind of ['stop','stop','invalidate','files-replaced','request','session','activity'])channel.postMessage({kind,sender:'synthetic-terminal-check',previous:null,area:'import',profile:null,sid:'',target:'synthetic-unused',at:Date.now()});
+   channel.close();
+  });
+  await other.waitForFunction(()=>window.terminalProbe.messages.filter(kind=>kind==='stop').length===3&&window.terminalProbe.messages.includes('activity'));
+  for(const tab of [page,other]){
+   assert.deepEqual(await terminalSnapshot(tab),emptyTerminal);
+   assert.equal(await tab.evaluate(async()=>window.terminalProbe.heading===document.querySelector('.definitive-access h1')&&window.terminalProbe.generation===(await import('/api.js')).generation),true,'repeated stop must preserve the terminal screen and cleared generation');
+  }
+  assert.equal(await other.evaluate(async()=>{try{await(await import('/api.js')).bootstrap();return 'accepted';}catch(error){return error.code;}}),'view.superseded');
+  // The stopped document must remain self-sufficient when native media and layout rules change too.
+  for(const [scheme,width,forcedColors] of [['dark',320,'none'],['light',1440,'none'],['light',320,'active']]){
+   await other.setViewportSize({width,height:844});await other.emulateMedia({colorScheme:scheme,forcedColors});
+   await expect(other.locator('html')).toHaveAttribute('data-theme',scheme);
+   results['terminal_'+mode].presentation.push(await terminalPresentation(other));
+   await suite.shot(other,mode+'-terminal-'+scheme+'-'+forcedColors,{fullPage:true});
+  }
+  assert.deepEqual(requests,[],'late messages and continuations must not start any new request');
+  await other.locator('.definitive-stopped h1').click();await other.keyboard.press('Tab');
+  await other.evaluate(()=>{
+   document.dispatchEvent(new Event('visibilitychange'));
+   dispatchEvent(new Event('pageshow'));dispatchEvent(new Event('focus'));
+   dispatchEvent(new Event('resize'));document.dispatchEvent(new Event('scroll'));
+   return new Promise(requestAnimationFrame);
+  });
+  assert.deepEqual(await terminalSnapshot(other),emptyTerminal);
+  assert.deepEqual(requests,[],'remaining global events must not revive operational work');
+  await assertClean(other,observed);await page.close();
+ }finally{
+  for(const release of releases)release();
+  await Promise.all(deliveries);await other.close();
+ }
+});

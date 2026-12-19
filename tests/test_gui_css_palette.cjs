@@ -353,3 +353,95 @@ test('Visual palette: native filter sizing, necessary borders, decorative button
   }finally{await v.close();}
  }
 });
+
+// Measure actual foregrounds over every ancestor background, including alpha composition.
+function measuredPalette(){
+ const parse=value=>{const parts=value.match(/[\d.]+/g).map(Number);return [...parts.slice(0,3),parts[3]??1];};
+ const blend=(a,b)=>a.slice(0,3).map((value,index)=>value*a[3]+b[index]*(1-a[3]));
+ const luminance=rgb=>rgb.map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;}).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+ const selectors=['.nav-item > span[data-i18n]','.sidebar-bottom > p[data-i18n]','.sidebar-bottom a strong','#view-dashboard .page-header p','#dashboard-new-movement > span','#new-plan > span'];
+ return [...document.querySelectorAll(selectors.join(','))].filter(node=>node.getClientRects().length).map(node=>{
+  const ancestors=[];for(let parent=node;parent;parent=parent.parentElement)ancestors.push(getComputedStyle(parent));
+  if(ancestors.some(style=>style.backgroundImage!=='none'||Number(style.opacity)!==1))throw Error('Unsupported background composition');
+  let background=[255,255,255];for(const style of ancestors.reverse())background=blend(parse(style.backgroundColor),background);
+  const foreground=blend(parse(getComputedStyle(node).color),background),a=luminance(foreground),b=luminance(background);
+  return {element:node.closest('[data-view]')?.dataset.view||node.parentElement.id||node.parentElement.className,foreground,background,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+ });
+}
+
+test('Global theme changes finish chromatic transitions synchronously and preserve interactive motion',{timeout:120000},async()=>{
+ const v=await visit(browser,{scenario:'plain',width:1440,height:1000}),{page,observed}=v;
+ try{
+  await page.mouse.move(900,900);await page.locator('[data-view=settings]').focus();
+  for(const reducedMotion of ['no-preference','reduce']){
+   await page.emulateMedia({reducedMotion});
+   for(const theme of ['dark','light','dark','light']){
+    const result=await page.evaluate(async theme=>{
+     const focused=document.activeElement;await(await import('/theme.js')).Theme.set(theme);
+     // getAnimations forces the style update; observe within the same turn as Theme.set, before a frame can elapse.
+     const running=document.documentElement.getAnimations({subtree:true}).filter(animation=>animation instanceof CSSTransition&&/(color|fill|stroke)$/.test(animation.transitionProperty)&&animation.playState!=='finished').map(animation=>animation.transitionProperty);
+     return {running,theme:document.documentElement.dataset.theme,focusPreserved:focused===document.activeElement};
+    },theme);
+    assert.deepEqual(result,{running:[],theme,focusPreserved:true});
+    assert.deepEqual((await page.evaluate(measuredPalette)).filter(value=>value.ratio<4.5),[]);
+   }
+  }
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.evaluate(async()=>{const {Theme}=await import('/theme.js');for(const theme of ['dark','light','dark','light']){await Theme.set(theme);if(document.documentElement.getAnimations({subtree:true}).some(animation=>animation instanceof CSSTransition&&/(color|fill|stroke)$/.test(animation.transitionProperty)&&animation.playState!=='finished'))throw Error('Rapid theme change left a colour transition');}});
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+  // The actual hover still starts native colour transitions after repeated global changes.
+  await page.locator('[data-view=settings]').hover();
+  assert.ok(await page.evaluate(()=>document.querySelector('[data-view=settings]').getAnimations().some(animation=>animation instanceof CSSTransition&&animation.transitionProperty==='background-color')));
+  await settleMotion(page,'.sidebar');
+  await page.mouse.move(900,900);
+  await page.evaluate(async()=>(await import('/theme.js')).Theme.set('system'));
+  for(const colorScheme of ['dark','light']){
+   await page.emulateMedia({colorScheme});await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme);
+   assert.deepEqual(await page.evaluate(()=>document.documentElement.getAnimations({subtree:true}).filter(animation=>animation instanceof CSSTransition&&/(color|fill|stroke)$/.test(animation.transitionProperty)&&animation.playState!=='finished').map(animation=>animation.transitionProperty)),[]);
+  }
+  await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme-preference','system');
+  await assertClean(page,observed);
+ }finally{await v.close();}
+});
+
+test('Sidebar actual hover and focus retain text contrast throughout native transitions in both themes',{timeout:120000},async()=>{
+ const v=await visit(browser,{scenario:'plain',width:1440,height:1000}),{page,observed}=v,out=artifactDirectory('sidebar-interaction'),results=[];
+ try{
+  for(const theme of ['light','dark']){
+   await page.mouse.move(900,900);await page.evaluate(async theme=>(await import('/theme.js')).Theme.set(theme),theme);await settleMotion(page,'.sidebar');
+   for(const route of ['settings','dashboard','transactions','import']){
+    const item=page.locator('[data-view='+route+']');
+    await page.mouse.move(900,900);await item.focus();
+    assert.deepEqual((await page.evaluate(measuredPalette)).filter(value=>value.ratio<4.5),[],theme+'/'+route+'/normal-focus');
+    await item.hover();
+    // Seek the real browser-created transitions. Every sample is deterministic, including both endpoints.
+    await item.evaluate(node=>{const animations=node.getAnimations().filter(animation=>animation instanceof CSSTransition);for(const animation of animations)animation.pause();return animations.map(animation=>animation.effect.getTiming().duration);});
+    for(let step=0;step<=20;step++){
+     await item.evaluate((node,progress)=>{for(const animation of node.getAnimations())if(animation instanceof CSSTransition)animation.currentTime=animation.effect.getTiming().duration*progress;},step/20);
+     const readings=await page.evaluate(measuredPalette);results.push({theme,route,progress:step/20,readings});
+    }
+    await item.evaluate(node=>{for(const animation of node.getAnimations())animation.finish();});
+    if(route==='settings')await page.locator('.sidebar').screenshot({path:path.join(out,'settings-hover-'+theme+'.png')});
+    assert.deepEqual(results.filter(result=>result.theme===theme&&result.route===route).flatMap(result=>result.readings.filter(value=>value.ratio<4.5).map(value=>({...value,progress:result.progress}))),[],theme+'/'+route);
+    await item.click();await settleMotion(page,'.sidebar');
+    assert.deepEqual((await page.evaluate(measuredPalette)).filter(value=>value.ratio<4.5),[],theme+'/'+route+'/selected-hover');
+    await page.mouse.move(900,900);
+    await item.evaluate(node=>{for(const animation of node.getAnimations())if(animation instanceof CSSTransition)animation.pause();});
+    for(let step=0;step<=20;step++){
+     await item.evaluate((node,progress)=>{for(const animation of node.getAnimations())if(animation instanceof CSSTransition)animation.currentTime=animation.effect.getTiming().duration*progress;},step/20);
+     const readings=await page.evaluate(measuredPalette);results.push({theme,route,exitProgress:step/20,readings});
+     assert.deepEqual(readings.filter(value=>value.ratio<4.5),[],theme+'/'+route+'/hover-exit/'+step);
+    }
+    await item.evaluate(node=>{for(const animation of node.getAnimations())animation.finish();});
+    assert.deepEqual((await page.evaluate(measuredPalette)).filter(value=>value.ratio<4.5),[],theme+'/'+route+'/selected-focus');
+   }
+  }
+  await page.emulateMedia({forcedColors:'active'});
+  for(const theme of ['light','dark']){
+   await page.evaluate(async theme=>(await import('/theme.js')).Theme.set(theme),theme);
+   await page.locator('[data-view=settings]').focus();await page.locator('[data-view=settings]').hover();await settleMotion(page,'.sidebar');
+   assert.deepEqual((await page.evaluate(measuredPalette)).filter(value=>value.ratio<4.5),[],'forced colours/'+theme);
+  }
+  await assertClean(page,observed);
+ }finally{fs.writeFileSync(path.join(out,'measurements.json'),JSON.stringify(results,null,2)+'\n',{flag:'wx'});await v.close();}
+});

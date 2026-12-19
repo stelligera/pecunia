@@ -233,7 +233,7 @@ navigation replaces the current history entry and remembers the canonical route 
 | Typefaces | Literata (titles, wordmark) and Inter (text, controls, tables, charts), local variable WOFF2 files, `font-display: swap` |
 | Base sizes | Body 13 px, section 15 px, small 11.5 px, chart 11 px; page titles Literata 36 px (32 px on compact screens), dialog titles 24 px |
 | Colour | Semantic custom properties in `css/foundation.css` (`--ink`, `--paper`, `--surface`, `--green`, `--red`, roles for controls, tables and notices); separate light and dark values |
-| Themes | System, light, dark; `theme.js` applies the choice through `data-theme` |
+| Themes | System, light, dark; `theme.js` applies the choice instantly through `data-theme`, finishing native colour transitions before the next paint |
 | Icons | Remix Icon 4.6.0 SVG files served locally (Apache-2.0) |
 | Logo | Two original Pecunia SVG files for light and dark themes, 38 by 38 CSS pixels, decorative (empty alternative text); the wordmark is "Pecunia" |
 | Amounts | Tabular numerals; negative values carry a sign, not only colour |
@@ -332,6 +332,7 @@ Conventions the sheets follow:
   colours (Canvas, Highlight, CanvasText border). Chromium and WebKit draw the value with
   `::-webkit-progress-value`, Firefox with `::-moz-progress-bar`; the indeterminate segment is a background of the
   element itself in all of them.
+- **Theme changes.** Global palette changes do not interpolate foregrounds and surfaces: intermediate colours can lose text contrast. The shared theme renderer finishes native colour transitions synchronously only when the effective theme changes. Ordinary hover and focus transitions retain their CSS timing, as do dialog opacity and transform motion. Nonselected light-sidebar hover uses the existing green foreground over the track surface; the selected state keeps its green tint.
 - **Native controls.** The native file button (`::file-selector-button`) keeps its light system appearance in both
   themes through `color-scheme: light` on the button alone; the field, the file name and the dialog follow the
   theme. In option pickers, hover and keyboard focus use the neutral `--picker-hover` surface and the selected
@@ -635,6 +636,15 @@ flowchart LR
   synthetic events and presence messages do not extend a protected session. A warning appears 60 seconds before
   the inactivity lock.
 - **Revocation.** A lock, session loss or stop clears views, dialogs, caches and avatar object URLs.
+- **Terminal screen.** A stopped tab clears and invalidates pending work without rebuilding operational controls.
+  Its stop notification ends other tabs directly; it does not trigger an ordinary bootstrap. Repeated stops and late
+  replies or ordinary notifications cannot reactivate it. Broadcast delivery is not guaranteed: the existing
+  connection-loss handling and backend authority remain necessary. The final screen uses resources already
+  available in the document and must not request anything from the stopped server, including fonts, images or CSS
+  generated content. Its informational notice keeps its text, colours and semantics, with no decorative icon and
+  equal inline padding. Ordinary notices retain their icons.
+  System palette changes remain local after stop. Operational theme controls are unbound, and the profile theme
+  observer stops updating its hidden SVG; neither control creates new resource references in the terminal document.
 
 ## Making a change
 

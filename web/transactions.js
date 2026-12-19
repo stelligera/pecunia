@@ -365,14 +365,14 @@ function deductionEditValues(){
     fiscal_deduction_enabled,fiscal_deduction_minor
   };
 }
-function resetMovementFilters(){
+function resetMovementFilters({render=true}={}){
   clearTimeout(searchTimer);
   searchTimer=null;
   for(const id of ["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"])$(id).value="";
   for(const id of ["filter-from","filter-to"])clearFieldValidation($(id));
   $("filter-unclassified").checked=false;
   $("filter-deduction").checked=false;
-  clearBulkSelection(false);
+  clearBulkSelection(false,{render});
   page=0;
 }
 function showCategoryMovements(categoryId,snapshot){
@@ -476,11 +476,11 @@ function selectAfterSearch(id){
 function invalidateBulkPreview(){
   bulkSequence++;
 }
-function clearBulkSelection(notify=true){
+function clearBulkSelection(notify=true,{render=true}={}){
   const had=bulkSelection.size;
   bulkSelection.clear();
   invalidateBulkPreview();
-  renderBulkControls();
+  if(render)renderBulkControls();
   if(had&&notify)toast(I18n.present("transactions.bulk.selection_cleared"),'info');
 }
 function renderBulkControls(){
@@ -642,10 +642,11 @@ function bindTransactionsEvents(){
 function selectedRows() {
   return state.rows.filter(row => bulkSelection.has(row.id));
 }
-function clearTransactions() {
+function clearTransactions({render=true}={}) {
   transactionSort?.clear();
   transactionResize?.clear();
-  resetMovementFilters();
+  // Keep invalidation and clearing on terminal shutdown without rebuilding the hidden bulk button.
+  resetMovementFilters({render});
   editRevision = null;
   editSequence++;
   transactionView = null;

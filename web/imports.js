@@ -1184,9 +1184,9 @@ function chooseImportProduct(id){
   updateImportProduct();
   closeImportPicker(true);
 }
-function setImportBusy(busy){
+function setImportBusy(busy,{render=true}={}){
   $("import-account").disabled=busy;
-  renderImportPicker();
+  if(render)renderImportPicker();
   if(busy)closeImportPicker();
 }
 function setupImportPicker(){
@@ -1347,15 +1347,15 @@ function renderImportModels(selectedId=$("custom-template").value){
   $("custom-template").disabled=!state.capabilities?.model_only_import;
   renderModelPicker();
 }
-function setCustomBusy(busy){
+function setCustomBusy(busy,{render=true}={}){
   customBusy=busy;
   for(const id of ["custom-sheet","custom-header","custom-delimiter","custom-reinspect","custom-amount-mode","custom-decimal","custom-date-format","custom-preview","custom-template","custom-reset",...customFields.map(f=>"custom-map-"+f)])$(id).disabled=busy;
   updateCurrentImportOnly();
   $("custom-template").disabled=busy||!state.capabilities?.model_only_import;
   $("custom-delimiter").disabled=busy||customInspection?.file_format==='xlsx';
   $("import-file").disabled=busy||!productsForConfig().length;
-  setImportBusy(busy);
-  renderModelPicker();
+  setImportBusy(busy,{render});
+  if(render)renderModelPicker();
   if(busy)closeModelPicker();
 }
 function mappingControl(prefix,id){
@@ -2176,11 +2176,12 @@ function clearImportView() {
   $('import-done').hidden = true;
   $('dropzone').hidden = false;
 }
-function clearImports() {
+function clearImports({render=true}={}) {
   batchSequence++;batchView=null;
   resetFile();
   $('import-auto-categories').checked=false;updateAutoCategories();
-  setCustomBusy(false);
+  // Terminal teardown still clears state and controls, but must not create external SVG references.
+  setCustomBusy(false,{render});
   modelOwner = null;
   $('files-missing-currency').querySelector('input').checked=false;
   reviewResize?.clear();

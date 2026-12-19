@@ -107,12 +107,12 @@ function navigate(name, previous) {
   updateSettingsStatus();
   if (name === 'transactions') renderTransactions();
 }
-function clearViews() {
+function clearViews({render=true}={}) {
   clearDashboard();
-  clearTransactions();
+  clearTransactions({render});
   clearPlans();
   clearSettings();
-  clearImports();
+  clearImports({render});
   clearBackups();
   clearSharedView();
 }

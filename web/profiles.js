@@ -53,7 +53,7 @@ function revokeUrls(){
   urls.clear();
   avatarUrl='';
 }
-function clearView(){
+function clearView({render=!stopped}={}){
   pendingSessionRequests.clear();
   document.title='Pecunia';
   revokeAuthority();
@@ -70,7 +70,7 @@ function clearView(){
     if(field.type!=='checkbox'&&field.type!=='radio')field.value='';
     else field.checked=false;
   }
-  onClear();
+  onClear({render});
   $('definitive-profile')?.remove();
   $('definitive-profile-trigger')?.replaceChildren();
   document.body.classList.add('definitive-locked');
@@ -169,6 +169,7 @@ async function avatarPng(file,isCurrent=()=>true){
   }finally{image.close();}
 }
 async function reconcileUncertain(e,{creating=false}={}){
+  if(stopped)return true;
   // Creation only: a refused copy of a creation that already committed (a POST resent by the
   // browser after a lost reply) is indistinguishable from a real clash with an existing profile.
   // Neither case is proof of identity, so the list is reread and nothing is opened by name.
@@ -187,8 +188,8 @@ async function reconcileUncertain(e,{creating=false}={}){
     access(true);
     notice(nameTaken?I18n.present('errors.profile.name_conflict_create'):errorMessage(e,true));
   }catch{
-    stopAuthority();
-    showStopped();
+    if(stopped)return true;
+    runtimeStopped();
     if(nameTaken)notice(I18n.present('errors.profile.name_conflict_create_unverified'));
   }
   return true;
@@ -203,6 +204,7 @@ async function adopt(accessValue,previous,started=Date.now(),{
 }
 ={
 }){
+  if(stopped)throw fail('view.superseded');
   if(!accessValue?.session){
     clearView();
     await bootstrap();
@@ -215,6 +217,7 @@ async function adopt(accessValue,previous,started=Date.now(),{
   setAdmission(started);
   if(invalidate)notifyInvalidation(previous);
   await bootstrap();
+  if(sid!==sessionId||context!==generation)throw fail('view.superseded');
   setActiveProfile(accessValue.session.profile_id);
   await refresh();
   if(sid!==sessionId||context!==generation)throw fail('view.superseded');
@@ -569,6 +572,7 @@ function newProfile(){
   });
 }
 function access(forceChooser=false){
+  if(stopped)return;
   accessPage?.remove();
   accessPage=text('section','','profile-page profile-onboarding definitive-access');
   document.body.classList.add('definitive-locked');
@@ -912,7 +916,7 @@ function showStopped(voluntary=false){
   const title=I18n.present(confirmedUserExit?'app.exit.goodbye_title':'app.stopped');
   document.title='Pecunia - '+title.text;document.querySelector('title').lang=title.language;
   accessPage?.remove();
-  accessPage=text('section','','profile-page profile-onboarding definitive-access');
+  accessPage=text('section','','profile-page profile-onboarding definitive-access definitive-stopped');
   accessPage.append(text('h1',title));
   if(confirmedUserExit)accessPage.append(text('p',I18n.present('app.exit.goodbye_text')));
   accessPage.append(text('p',I18n.present('app.open_from_launch_link'),'notice info'));
@@ -934,9 +938,21 @@ function exitPecunia(){
 // After the engine accepted a stop requested by the user (exit, or closing for the update installer): end this tab
 // and tell the other tabs, exactly as the exit command always did.
 function stoppedByUser(){
-  notifyInvalidation(null);channel?.postMessage({
-    kind:'stop',sender:nonce
-  });clearView();stopAuthority();clearInterval(presenceTimer);showStopped(true);
+  finishStop(true);
+  // Stop already revokes authority and clears state in every receiving tab; ordinary invalidation would reread.
+  channel?.postMessage({kind:'stop',sender:nonce});
+}
+function finishStop(voluntary=false){
+  if(stopped){
+    if(voluntary&&!confirmedUserExit)showStopped(true);
+    return;
+  }
+  // Mark terminal intent before closing dialogs or cancelling work, so their continuations cannot restart access.
+  stopAuthority();
+  Theme?.unbind();
+  clearView({render:false});
+  clearInterval(presenceTimer);
+  showStopped(voluntary);
 }
 function header(){
   const avatar=text('button','·','definitive-avatar');
@@ -979,6 +995,7 @@ function header(){
     });
   }
   const update=()=>{
+    if(stopped)return;
     trigger.querySelector('use').setAttribute('href',document.documentElement.dataset.theme==='dark'?'/assets/moon-line.svg':'/assets/sun-line.svg');
     for(const {
       mode,button
@@ -1170,6 +1187,8 @@ async function recoverSession(){
   channel.onmessage=event=>{
     const m=event.data;
     if(!m||m.sender===nonce)return;
+    if(m.kind==='stop'){finishStop(true);return;}
+    if(stopped)return;
     if(m.kind==='request'&&sessionId&&credential(sessionId)){
       // A simultaneous opener may ask before our first state read finishes.
       // Defer this same reply until native authorization, never share a provisional token.
@@ -1179,16 +1198,11 @@ async function recoverSession(){
       else if(m.kind==='session'&&m.target===nonce&&credential(m.sid))answer?.(m);
     else if(m.kind==='invalidate'&&(!m.previous||m.previous===sessionId)){
       clearView();
-      bootstrap().then(()=>access(true)).catch(()=>showStopped());
+      bootstrap().then(()=>access(true)).catch(runtimeStopped);
     }
       else if(m.kind==='files-replaced'){
       replaceImport(m.area,m.profile);
       replaceRestore(m.area);
-    }
-      else if(m.kind==='stop'){
-      clearView();
-      stopAuthority();
-      showStopped(true);
     }
       else if(m.kind==='activity'&&m.sid===sessionId&&Number.isFinite(m.at)&&m.at<=Date.now()&&m.at>lastAdmission){
       setAdmission(m.at);
@@ -1290,13 +1304,12 @@ function admitted(at) {
   scheduleLock();
 }
 function sessionLost() {
+  if(stopped)return;
   clearView();
   access(true);
 }
 function runtimeStopped() {
-  clearView();
-  stopAuthority();
-  showStopped();
+  finishStop();
 }
 async function loseSession() {
   clearView();
@@ -1314,7 +1327,7 @@ async function startProfiles() {
   header();
   $('toggle-bulk').hidden = false;
   if (!hasInstance()) {
-    showStopped();
+    finishStop();
     return;
   }
   presenceTimer = setInterval(() => {

@@ -79,6 +79,8 @@
   text-align:center;
   line-height:1
 }
+/* The light hover surface needs a stronger foreground than the normal navigation label. */
+:root[data-theme="light"] .nav-item:not(.active):hover { color:var(--green); }
 .nav-item:hover {
   background:var(--surface-track)
 }

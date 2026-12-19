@@ -48,6 +48,7 @@ async function rpc(path,body,{
 }
 ={
 }){
+  if(stopped)throw fail('view.superseded');
   const started=Date.now(),captured=generation,headers={
     'X-Pecunia-Token':instance
   };
@@ -65,8 +66,9 @@ async function rpc(path,body,{
   try{
     response=await fetch(path,options);
   }catch{
-    throw fail('engine.uncertain');
+    throw fail(stopped?'view.superseded':'engine.uncertain');
   }
+  if(stopped)throw fail('view.superseded');
   if(body===undefined&&!png&&!file&&rawJson===null&&!publicCall&&(captured!==generation||sid!==sessionId))throw fail('view.superseded');
   if(download&&response.ok){
     if(response.headers.get('Content-Type')!==download)throw fail('files.invalid_download');
@@ -86,7 +88,7 @@ async function rpc(path,body,{
     }
     const length=response.headers.get('Content-Length');
     if(!length||!/^\d+$/.test(length)||BigInt(length)!==BigInt(blob.size))throw fail('files.invalid_download');
-    if(captured!==generation||(!publicCall&&sid!==sessionId))throw fail('view.superseded');
+    if(stopped||captured!==generation||(!publicCall&&sid!==sessionId))throw fail('view.superseded');
     if(path==='/api/backups/download'&&sid===sessionId)notifyAdmission(started);
     return {
       blob,name,warnings:response.headers.get('X-Pecunia-Warnings')
@@ -95,6 +97,8 @@ async function rpc(path,body,{
   const payload=binary&&response.ok?(response.status===204?null:await response.blob()):await response.json().catch(()=>{
     throw fail(body!==undefined||png||file||rawJson!==null?'engine.uncertain':'engine.failed');
   });
+  // Public replies can also carry profile access. A stopped tab must never publish a late result.
+  if(stopped)throw fail('view.superseded');
   if(!response.ok&&!(payload?.access||payload?.result||payload?.reference||payload?.outcome)){
     const code=payload?.error?.code;
     if(code?.startsWith('session.')&&sid===sessionId&&captured===generation){
@@ -118,6 +122,7 @@ async function bootstrap(){
   const result=await rpc('/api/public/bootstrap',undefined,{
     publicCall:true
   });
+  if(stopped)throw fail('view.superseded');
   boot=result;
   preferences=result.preferences;
   return result;
@@ -131,9 +136,11 @@ async function savePreferences(change){
     },{
       publicCall:true
     });
+    if(stopped)throw fail('view.superseded');
     preferences=result.preferences;
     return preferences;
   }catch(error){
+    if(stopped)throw error;
       // A lost reply is not evidence that the write failed. Re-read, never retry it.
 
     try{

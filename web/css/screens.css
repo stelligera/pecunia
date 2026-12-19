@@ -86,6 +86,14 @@
 .definitive-access  {
   margin: clamp(16px, 4vw, 48px) auto;
 }
+/* The engine has stopped: the final notice must not fetch a decorative mask from it. */
+.definitive-stopped > .notice.info {
+  padding-inline-start:var(--notice-padding-inline);
+}
+.definitive-stopped > .notice.info::before {
+  content:none;
+  mask:none;
+}
 .definitive-access:has(.definitive-access-actions)  {
   max-width: 480px;
 }
