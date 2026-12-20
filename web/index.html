@@ -631,9 +631,10 @@
               <select id="custom-map-expense" aria-describedby="custom-income-expense-hint"></select>
             </label>
             <label id="custom-field-description">
-              <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
+              <span id="custom-map-description-caption" data-field-caption data-i18n="common.fields.description">Descrizione</span>
               <span class="required-marker" aria-hidden="true">*</span>
-              <select aria-required="true" id="custom-map-description"></select>
+              <select aria-required="true" id="custom-map-description" aria-labelledby="custom-map-description-caption"></select>
+              <span id="custom-map-description-multiple" class="sub-text" hidden="" data-i18n="imports.mapping.replace_description_headers">La descrizione usa più colonne. Scegliere una colonna diversa sostituisce tutte le associazioni della descrizione.</span>
             </label>
             <label id="custom-field-category">
               <span data-field-caption data-i18n="common.fields.category">Categoria</span>
@@ -649,8 +650,9 @@
               <select id="custom-map-note"></select>
             </label>
             <label id="custom-field-currency">
-              <span data-field-caption data-money-label="imports.mapping.currency_profile_only">Divisa</span>
-              <select id="custom-map-currency"></select>
+              <span id="custom-map-currency-caption" data-field-caption data-money-label="imports.mapping.currency_profile_only">Divisa</span>
+              <select id="custom-map-currency" aria-labelledby="custom-map-currency-caption"></select>
+              <span id="custom-map-currency-multiple" class="sub-text" hidden="" data-i18n="imports.mapping.replace_currency_headers">La divisa usa più colonne. Scegliere una colonna diversa o Non presente sostituisce l’intera associazione della divisa.</span>
             </label>
           </div>
           <p id="custom-income-expense-hint" class="small-text muted required-hint" hidden=""><span class="required-marker" aria-hidden="true">*</span> <span data-i18n="imports.mapping.income_or_expense_hint">Entrate e Uscite: seleziona almeno una delle due colonne.</span></p>
@@ -1373,17 +1375,19 @@
             <select id="model-preview-map-category"></select>
           </label>
           <label id="model-preview-field-description">
-            <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
+            <span id="model-preview-map-description-caption" data-field-caption data-i18n="common.fields.description">Descrizione</span>
             <span class="required-marker" aria-hidden="true">*</span>
-            <select aria-required="true" id="model-preview-map-description"></select>
+            <select aria-required="true" id="model-preview-map-description" aria-labelledby="model-preview-map-description-caption"></select>
+            <span id="model-preview-map-description-multiple" class="sub-text" hidden="" data-i18n="imports.mapping.replace_description_headers">La descrizione usa più colonne. Scegliere una colonna diversa sostituisce tutte le associazioni della descrizione.</span>
           </label>
           <label id="model-preview-field-note">
             <span data-field-caption data-i18n="common.fields.notes">Note</span>
             <select id="model-preview-map-note"></select>
           </label>
           <label id="model-preview-field-currency">
-            <span data-field-caption data-i18n="imports.mapping.currency">Divisa</span>
-            <select id="model-preview-map-currency"></select>
+            <span id="model-preview-map-currency-caption" data-field-caption data-i18n="imports.mapping.currency">Divisa</span>
+            <select id="model-preview-map-currency" aria-labelledby="model-preview-map-currency-caption"></select>
+            <span id="model-preview-map-currency-multiple" class="sub-text" hidden="" data-i18n="imports.mapping.replace_currency_headers">La divisa usa più colonne. Scegliere una colonna diversa o Non presente sostituisce l’intera associazione della divisa.</span>
           </label>
         </div>
         <div class="form-grid model-preview-name">

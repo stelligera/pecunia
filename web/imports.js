@@ -1,6 +1,6 @@
 import {bindColumnResize,bindTableResize} from './tables.js';
 import {displayText,restoreFocus,
-  summaryTable, clearToast, monetary, clearFieldValidation, showFieldValidation, notifyError, nativeLength, $, accountingModal, action, actionMarkup, badgeSortKey, check, clearError, confirmDeletion, consentForm, download, effectRows, errorMessage, esc, field, fileError, localError, fmtDate, guarded, handleDialogCancel, heading, list, money, operation, productFor, productIcon, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, showError, showProductSettings, text, toast
+  summaryTable, clearToast, monetary, clearFieldValidation, showFieldValidation, notifyError, nativeLength, nativeTrim, $, accountingModal, action, actionMarkup, badgeSortKey, check, clearError, confirmDeletion, consentForm, download, effectRows, errorMessage, esc, field, fileError, localError, fmtDate, guarded, handleDialogCancel, heading, list, money, operation, productFor, productIcon, productTone, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, showError, showProductSettings, text, toast
 }
 from './ui.js';
 import {
@@ -200,11 +200,12 @@ async function openBatch(id,fromView){
 //   columns:  neither income nor expense is chosen; resolved for both when either gets a column.
 //   refused:  the engine could not decide this setting from the file; resolved when the value differs from the
 //             refused one (the new value is not known to be right: the next check tells).
+//   unresolved: the selected header cannot be used with this sample; resolved by an explicit edit or reread.
 //   native:   the browser's own constraint (the header row's range); resolved when the value is valid.
 //   source:   the header row could not be read (sheet and row, described by the section's box); resolved only by
 //             the next action, which reads the file again.
-// Amount indication changes which columns are required, so it resolves the required, columns marks of the amount
-// controls. A new action, a new file or a model clears every mark first (clearMappingError without a control).
+// Changing the amount mode releases marks on its amount fields. A new action, file or model clears every mark
+// first (clearMappingError without a control).
 function clearMappingError(prefix,changed=null){
   const panel=$(prefix+'-mapping-panel');
   if(!changed){
@@ -214,7 +215,8 @@ function clearMappingError(prefix,changed=null){
   }
   const control=id=>mappingControl(prefix,id),amountControls=[control('map-amount'),control('map-income'),control('map-expense')];
   if(changed===control('amount-mode')){
-    for(const marked of amountControls)if(['required','columns'].includes(marked.dataset.mappingInvalid))unmarkMappingControl(marked);
+    for(const marked of amountControls)if(['required','columns','unresolved'].includes(marked.dataset.mappingInvalid))unmarkMappingControl(marked);
+    if(changed.dataset.mappingInvalid==='unresolved')unmarkMappingControl(changed);
     return;
   }
   const kind=changed.dataset.mappingInvalid;
@@ -222,6 +224,8 @@ function clearMappingError(prefix,changed=null){
     if(control('map-income').value||control('map-expense').value)for(const marked of amountControls.slice(1))unmarkMappingControl(marked);
   }else if(kind==='required'){
     if(changed.value.trim())unmarkMappingControl(changed);
+  }else if(kind==='unresolved'){
+    unmarkMappingControl(changed);
   }else if(kind==='refused'){
     if(changed.value!==changed.dataset.mappingRefusedValue)unmarkMappingControl(changed);
   }else if(kind==='native'){
@@ -231,13 +235,13 @@ function clearMappingError(prefix,changed=null){
 // Marks one control. With a message key (or a native constraint) the reason is shown under the control; its label
 // would then put the reason in the control's name too, so shared validation owns the caption reference. Without
 // a key the control is described by another element (the shared income or expense reason, the section's box).
-function markMappingControl(control,kind,{key=null,describedBy=null}={}){
+function markMappingControl(control,kind,{key=null,message=null,describedBy=null}={}){
   if(control.dataset.mappingInvalid)unmarkMappingControl(control);
   control.dataset.mappingInvalid=kind;
   if(key)control.dataset.mappingKey=key;
   if(kind==='refused')control.dataset.mappingRefusedValue=control.value;
-  if(key||kind==='native'){
-    if(key)control.setCustomValidity(t(key));
+  if(key||message||kind==='native'){
+    if(key||message)control.setCustomValidity(message??t(key));
     showFieldValidation(control);
   }else{
     control.dataset.mappingDescription=control.getAttribute('aria-describedby')||'';
@@ -291,22 +295,39 @@ function mappingError(prefix,id,key){
 // native bubble or invalid event competes with these messages. Focus goes to the first marked control in the
 // document order, which is also the visual and reading order. Problems only the engine can find (a date order, a
 // separator) come from its answer afterwards, one per request.
-function validateMapping(prefix){
-  const panel=$(prefix+'-mapping-panel'),options=customOptions(prefix),mapping=options.mapping;
+function validateMapping(prefix,withSample){
+  const panel=$(prefix+'-mapping-panel'),options=customOptions(prefix),inspection=fileInspection(prefix);
+  const mapping=inspection?.mapping??{};
   const control=id=>mappingControl(prefix,id),required=(field,key='imports.mapping.required.'+field)=>{
-    if(!mapping[field])markMappingControl(control('map-'+field),'required',{key});
+    if(!mapping[field]?.length)markMappingControl(control('map-'+field),'required',{key});
   };
   // The reading settings (today the header row's range). The model name keeps its own check where it is saved.
   for(const input of panel.querySelectorAll('.custom-source-options :is(input,select)'))if(!input.disabled&&!input.closest('[hidden]')&&!input.validity.valid)markMappingControl(input,'native');
   const split=SEPARATE_AMOUNT_MODES.includes(options.amount_mode);
   required('date');
-  if(split&&!mapping.income&&!mapping.expense){
+  if(split&&!mapping.income?.length&&!mapping.expense?.length){
     const income=control('map-income');
     markMappingControl(income,'columns',{key:'imports.mapping.required.income_or_expense'});
     markMappingControl(control('map-expense'),'columns',{describedBy:income.closest('label').querySelector('.field-validation').id});
   }
   required('description');
   if(!split)required('amount','imports.mapping.required.amount');
+  const inactiveProblems=[];
+  if(withSample){
+    const active=activeCustomFields(prefix);
+    for(const [field,headers] of Object.entries(mapping)){
+      const problems=[...new Set(headers)].flatMap(header=>{
+        const problem=mappedHeaderProblem(inspection,header);
+        return problem?[I18n.present(HEADER_PROBLEM_KEYS[problem],{header}).text]:[];
+      });
+      if(!problems.length)continue;
+      if(active.includes(field))markMappingControl(control('map-'+field),'unresolved',{message:problems.join(' ')});
+      else inactiveProblems.push(...problems);
+    }
+    if(inactiveProblems.length)markMappingControl(control('amount-mode'),'unresolved',{
+      message:[...inactiveProblems,t('imports.mapping.inactive_headers')].join(' ')
+    });
+  }
   const first=panel.querySelector('[data-mapping-invalid]');
   if(!first)return;
   const error=localError('import.mapping_invalid',first.dataset.mappingKey||'validation.field_invalid');error.shownUnderControl=true;
@@ -342,86 +363,78 @@ async function mappingAction(action){
   }
 }
 function updateAutoCategories(){
-  const selected=$('custom-map-category').value;
-  const mapped=Boolean(customInspection?.columns.some(column=>column.id===selected&&column.usable!==false));
+  const header=customInspection?.mapping.category?.[0];
+  const mapped=Boolean(header&&!mappedHeaderProblem(customInspection,header));
   $('import-auto-categories-panel').hidden=!mapped;
   $('import-auto-categories').disabled=!mapped;
   if(!mapped)$('import-auto-categories').checked=false;
 }
-function modelAt(prefix,base={
-}){
-  // Without a usable header row there are no columns to choose: report that cause, not the empty mappings it leaves.
-  if(fileInspection(prefix)?.valid===false)throw fileError('import.header_invalid');
-  validateMapping(prefix);
-  const options=customOptions(prefix),inspection=fileInspection(prefix);
-  requireSampleMapping(prefix);
-  const columns=[...(inspection?.columns||[]),...(inspection?.unseenColumns||[])];
-  const labels=Object.fromEntries(Object.entries(options.mapping).map(([key,id])=>[key,columns.find(column=>column.id===id)?.label||'']));
-  const {
-    description,currency,...ordinary
-  }
-  =labels;
-  const keep=(values,label)=>label?(values?.[0]===label?values:[label]):[];
-  const result={
-    name:base.name||t('imports.mapping.current'),columns:Object.fromEntries(Object.entries(ordinary).filter(([,label])=>label)),
-        description_headers:keep(base.description_headers,description),currency_headers:keep(base.currency_headers,currency),
-        sheet_names:base.sheet_names||[],header_row:options.header_row||null,amount_mode:options.amount_mode,delimiter:options.delimiter,decimal:options.decimal,date_format:options.date_format,
-        ...(base.product_type?{
-      product_type:base.product_type
-    }:{
-    })
+function modelHeaders(model){
+  return {
+    ...Object.fromEntries(Object.entries(model.columns??{}).map(([field,header])=>[field,[header]])),
+    description:[...(model.description_headers??[])],
+    currency:[...(model.currency_headers??[])]
   };
-  requireSampleMapping(prefix,[...result.description_headers,...result.currency_headers]);
-  return result;
 }
-function requireSampleMapping(prefix,headers=[]){
+function mappedHeaders(inspection){
+  const {description=[],currency=[],...ordinary}=inspection.mapping;
+  return {
+    columns:Object.fromEntries(Object.entries(ordinary).map(([field,[header]])=>[field,header])),
+    description_headers:description,currency_headers:currency
+  };
+}
+function modelAt(prefix,base={}){
+  requireSampleMapping(prefix);
+  validateMapping(prefix,true);
+  const options=customOptions(prefix);
+  return {
+    name:base.name||t('imports.mapping.current'),...mappedHeaders(fileInspection(prefix)),
+    sheet_names:base.sheet_names||[],header_row:options.header_row||null,amount_mode:options.amount_mode,
+    delimiter:options.delimiter,decimal:options.decimal,date_format:options.date_format,
+    ...(base.product_type?{product_type:base.product_type}:{})
+  };
+}
+function requireSampleMapping(prefix){
   const inspected=fileInspection(prefix);
   if(!inspected||inspected.valid===false)throw fileError('import.header_invalid');
   const now=customOptions(prefix),read=inspected.options;
-  if(now.sheet!==Number(read.sheet)||Number(now.header_row)!==Number(read.header_row)||now.delimiter!==read.delimiter)throw fileError('files.reinspect_required');
-  for(const id of Object.values(now.mapping))if(id){
-    const column=inspected.columns.find(c=>c.id===id);
-    if(!column||column.usable===false)throw fileError('import.columns_missing');
+  if(now.sheet!==Number(read.sheet)||Number(now.header_row)!==Number(read.header_row)||now.delimiter!==read.delimiter){
+    // Report the native range constraint instead of asking the user to reread an impossible row.
+    const header=mappingControl(prefix,'header');
+    if(!header.validity.valid)return;
+    throw fileError('files.reinspect_required');
   }
-  // Retained multi-column descriptions/currencies must also exist, not just their first visible header.
-  for(const label of headers)if(!inspected.columns.some(column=>column.usable&&column.label===label))throw fileError('import.columns_missing');
 }
-function inspectionView(raw,base={
-},prior=null){
-  const options=prior?{...prior}:{
-    sheet:0,header_row:base.header_row===null&&base.columns?.date?0:base.header_row??1,delimiter:base.delimiter||'auto',amount_mode:base.amount_mode||'signed',decimal:base.decimal||'auto',date_format:base.date_format||'auto',mapping:{
-    }
-  };
-  const table=raw.tables[options.sheet],header=table?.sample.find(row=>row.row===Number(options.header_row))||(!options.header_row?table?.sample[0]:null);
-      // These are real inspection cells or the saved model's exact header names,
-      // never a guessed mapping or a synthetic sample of financial transactions.
-
-  // `id` stays the 1-based physical position used by the controls; `letter` only displays it.
-  const columns=(header?.values||[]).map((value,index)=>({
-    id:String(index+1),letter:columnLetter(index+1),label:displayCell(value),usable:typeof value==='string'&&value!==''&&header.values.filter(v=>v===value).length===1,samples:(table?.sample||[]).filter(row=>row.row>header.row).map(row=>displayCell(row.values[index]??null))
+function usableHeader(header){
+  return Boolean(nativeTrim(header))&&header.isWellFormed()&&[...header].length<=512;
+}
+const HEADER_PROBLEM_KEYS={
+  ambiguous:'imports.mapping.header_ambiguous',
+  missing:'imports.mapping.header_missing',
+  unusable:'imports.mapping.header_unusable'
+};
+function mappedHeaderProblem(inspection,header){
+  if(!usableHeader(header))return 'unusable';
+  const column=inspection.columns.find(column=>column.header===header);
+  return column?column.problem:'missing';
+}
+function inspectionView(raw,options,mapping,sampleHeader=options.header_row){
+  const table=raw.tables[options.sheet];
+  const header=table?.sample.find(row=>row.row===Number(sampleHeader))||(!sampleHeader?table?.sample[0]:null);
+  const counts=new Map();
+  for(const value of header?.values??[])counts.set(value,(counts.get(value)??0)+1);
+  // Matching uses the unmodified text. The display label can also represent a cell that cannot be chosen.
+  const columns=(header?.values??[]).map((value,index)=>({
+    id:String(index+1),letter:columnLetter(index+1),label:displayCell(value),
+    header:typeof value==='string'?value:null,
+    problem:typeof value!=='string'||!usableHeader(value)?'unusable':counts.get(value)>1?'ambiguous':null,
+    samples:table.sample.filter(row=>row.row>header.row).map(row=>displayCell(row.values[index]??null))
   }));
-  const labels={
-    ...base.columns,description:base.description_headers?.[0],currency:base.currency_headers?.[0]
-  },unseenColumns=[];
-  const mapping={
-  };
-  for(const [key,label] of Object.entries(labels)){
-    if(!label)continue;
-    let column=columns.find(item=>item.label===label&&item.usable);
-    if(!column){
-      column={
-        id:'saved-'+unseenColumns.length,label,samples:[],unseen:true
-      };
-      unseenColumns.push(column);
-    }
-    mapping[key]=column.id;
-  }
   return {
-    valid:Boolean(header?.values.some(value=>typeof value==='string'&&value!=='')),file_format:raw.file_format,native_notes:warnings(raw.warnings,raw.encoding),sheets:raw.tables.map((item,index)=>({
-      id:index,name:item.name
-    })),columns,unseenColumns,missing_headers:unseenColumns.map(column=>column.label),options:{
-      ...options,mapping
-    },initialSheet:options.sheet
+    valid:Boolean(header?.values.some(value=>typeof value==='string'&&value!=='')),
+    file_format:raw.file_format,native_notes:warnings(raw.warnings,raw.encoding),
+    sheets:raw.tables.map((item,index)=>({id:index,name:item.name})),
+    columns,mapping:{...mapping},originalMapping:mapping,options,initialSheet:options.sheet
   };
 }
 // A row problem names the field with the label of its own mapping control. A field this table does not know keeps
@@ -673,17 +686,15 @@ async function saveCustomModel(){
   }
 }
 function savedModelInspection(model){
-  const labels={
-    ...model.columns,description:model.description_headers?.[0],currency:model.currency_headers?.[0]
-  };
-  const columns=[...new Set([...Object.values(model.columns),...model.description_headers,...model.currency_headers])].map((label,index)=>({
-    id:String(index+1),label,samples:[]
+  const mapping=modelHeaders(model);
+  const columns=[...new Set(Object.values(mapping).flat())].map((header,index)=>({
+    id:String(index+1),header,label:header,samples:[],problem:usableHeader(header)?null:'unusable'
   }));
   return {
-    columns,unseenColumns:[],missing_headers:[],sheets:model.sheet_names.map((name,index)=>({
-      id:index,name
-    })),initialSheet:0,options:{
-      sheet:0,header_row:model.header_row??'',delimiter:model.delimiter,amount_mode:model.amount_mode,decimal:model.decimal,date_format:model.date_format,mapping:Object.fromEntries(Object.entries(labels).filter(([,label])=>label).map(([key,label])=>[key,columns.find(column=>column.label===label).id]))
+    columns,mapping,originalMapping:mapping,sheets:model.sheet_names.map((name,index)=>({id:index,name})),
+    initialSheet:0,options:{
+      sheet:0,header_row:model.header_row??'',delimiter:model.delimiter,amount_mode:model.amount_mode,
+      decimal:model.decimal,date_format:model.date_format
     }
   };
 }
@@ -1001,15 +1012,16 @@ async function commitImport(){
 async function inspectRequest(body){
   if(!upload)throw fileError('files.choose_file');
   const owner=captureFile(),file=upload,prefix=body.prefix||(body.model_sample?'model-preview':'custom');
-  const previous=fileInspection(prefix),labels=previous?fileLabels(prefix):null;
-  const options={...(body.options||{})},base=body.base||body.options||{};
+  const previous=fileInspection(prefix),base=body.base||body.options||{};
+  const options=body.options??{},mapping=previous?.mapping??modelHeaders(base);
   const xlsx=/\.xlsx$/i.test(file.name),initial=!file.raw;
   const automatic=base.header_row===null&&Boolean(base.columns?.date)&&(options.header_row===null||options.header_row===undefined);
   const headerRow=options.header_row===undefined?(base.header_row??1):Number(options.header_row);
   const delimiter=xlsx?'auto':options.delimiter||base.delimiter||'auto';
+  let sampleHeader;
   const readOptions={sheet:options.sheet??0,header_row:automatic?null:headerRow,
     delimiter:options.delimiter||base.delimiter||'auto',amount_mode:options.amount_mode||base.amount_mode||'signed',
-    decimal:options.decimal||base.decimal||'auto',date_format:options.date_format||base.date_format||'auto',mapping:{}};
+    decimal:options.decimal||base.decimal||'auto',date_format:options.date_format||base.date_format||'auto'};
   const chooseSheet=tables=>{
     if(options.sheet!==undefined){
       const table=tables[options.sheet];
@@ -1046,28 +1058,22 @@ async function inspectRequest(body){
         throw error;
       }
       check();
-      value=await rpc('/api/import/inspect',{file_id:file.id,delimiter,sheet_name:sheetName,header_row:tested.application.header_row});check();
+      sampleHeader=tested.application.header_row;
+      value=await rpc('/api/import/inspect',{file_id:file.id,delimiter,sheet_name:sheetName,header_row:sampleHeader});check();
       file.raw=value.inspection;
     }else if(initial&&(headerRow!==1||(xlsx&&readOptions.sheet!==0))){
       value=await rpc('/api/import/inspect',{file_id:file.id,delimiter,sheet_name:sheetName,header_row:headerRow});check();
       file.raw=value.inspection;
     }
-    const result=inspectionView(file.raw,base,readOptions);
+    const result=inspectionView(file.raw,readOptions,mapping,sampleHeader);
     if(!result.valid)throw fileError('import.header_invalid');
-    if(labels){
-      result.options.mapping={};result.unseenColumns=[];result.missing_headers=[];
-      for(const [field,label]of Object.entries(labels))if(label){
-        const column=result.columns.find(column=>column.usable&&column.label===label);
-        if(column)result.options.mapping[field]=column.id;else result.missing_headers.push(label);
-      }
-    }
     return result;
   }catch(error){
     check();
     if(initial&&file.raw){
-      // An unusable initial header still leaves real sheet/row controls available, with no valid mapping.
-      const invalid=inspectionView(file.raw,base,readOptions);
-      invalid.valid=false;invalid.options.mapping={};invalid.unseenColumns=[];
+      // An unusable initial header leaves the saved associations and the real source controls available.
+      const invalid=inspectionView(file.raw,readOptions,mapping,sampleHeader);
+      invalid.valid=false;
       fileRenderInspection(prefix,invalid,file.name);
       $(prefix+'-mapping-panel').hidden=false;
     }
@@ -1364,29 +1370,62 @@ function mappingControl(prefix,id){
 function customOptions(prefix="custom"){
   const value=id=>mappingControl(prefix,id).value;
   return {
-    sheet:Number(value("sheet")),header_row:value("header")===""?null:Number(value("header")),delimiter:value("delimiter")||"auto",amount_mode:value("amount-mode")||"signed",decimal:value("decimal")||"auto",date_format:value("date-format")||"auto",mapping:Object.fromEntries(activeCustomFields(prefix).map(field=>[field,value("map-"+field)]))
+    sheet:Number(value("sheet")),header_row:value("header")===""?null:Number(value("header")),delimiter:value("delimiter")||"auto",amount_mode:value("amount-mode")||"signed",decimal:value("decimal")||"auto",date_format:value("date-format")||"auto"
   };
 }
 function activeCustomFields(prefix){
   const split=SEPARATE_AMOUNT_MODES.includes(mappingControl(prefix,"amount-mode").value);
   return customFields.filter(field=>split?field!=="amount":field!=="income"&&field!=="expense");
 }
-function updateCustomMappingChoices(prefix="custom",inspection=customInspection){
+function updateCustomMappingChoices(prefix,inspection){
   if(!inspection)return;
-  const fields=activeCustomFields(prefix),values={
-  },used=new Set();
+  const fields=activeCustomFields(prefix),{columns,mapping}=inspection;
+  // Secondary headers also reserve their columns. A saved shared assignment continues to show its own selection.
   for(const field of fields){
-    const value=mappingControl(prefix,"map-"+field).value;
-    values[field]=value&&!used.has(value)?value:"";
-    if(values[field])used.add(value);
+    const select=mappingControl(prefix,'map-'+field),headers=mapping[field]??[],header=headers[0];
+    const current=header===undefined?null:columns.find(column=>column.header===header&&!column.problem);
+    const required=field==='date'||field==='description'||field==='amount';
+    const blank=required?'imports.mapping.choose_column':field==='currency'?'imports.mapping.not_present':'imports.mapping.do_not_import';
+    I18n.applyHTML(select,I18n.optionHTML(blank,''));
+    for(const column of columns){
+      if(column!==current&&fields.some(other=>other!==field&&mapping[other]?.includes(column.header)))continue;
+      const option=new Option(column.letter?column.label+' ['+column.letter+']':column.label,column.id);
+      option.disabled=Boolean(column.problem);
+      select.add(option);
+    }
+    if(header!==undefined&&!current){
+      const reason=I18n.present(HEADER_PROBLEM_KEYS[mappedHeaderProblem(inspection,header)],{header});
+      const unavailable=new Option(reason.text,'unresolved');
+      unavailable.disabled=true;
+      unavailable.lang=reason.language;
+      select.add(unavailable);
+    }
+    select.value=current?.id??(header===undefined?'':'unresolved');
+    const hint=$(select.id+'-multiple');
+    if(hint&&hint.hidden!==(headers.length<2)){
+      hint.hidden=headers.length<2;
+      if(hint.hidden)select.removeAttribute('aria-describedby');
+      else select.setAttribute('aria-describedby',hint.id);
+    }
   }
-  for(const field of customFields){
-    const current=values[field]||"";
-    const select=mappingControl(prefix,"map-"+field);
-    const required=field==="date"||field==="description"||(field==="amount"&&!SEPARATE_AMOUNT_MODES.includes(mappingControl(prefix,"amount-mode").value));
-    I18n.applyHTML(select,I18n.optionHTML(required?"imports.mapping.choose_column":field==="currency"?"imports.mapping.not_present":"imports.mapping.do_not_import","")+[...inspection.columns,...(inspection.unseenColumns||[])].filter(c=>!used.has(c.id)||c.id===current).map(c=>'<option '+(c.usable===false||c.unseen?'disabled ':'')+'value="'+esc(c.id)+'"'+(c.unseen?' lang="'+esc(I18n.present("models.sample.column_missing").language)+'"':'')+'>'+esc(c.label)+(c.unseen?' · '+esc(t("models.sample.column_missing")):c.letter?' ['+c.letter+']':'')+'</option>').join(""));
-    select.value=current;
-  }
+}
+function changeMapping(prefix,field){
+  const inspection=fileInspection(prefix);
+  if(!inspection)return;
+  const select=mappingControl(prefix,'map-'+field);
+  const column=inspection.columns.find(column=>column.id===select.value&&!column.problem);
+  if(column)inspection.mapping[field]=[column.header];
+  else if(select.value==='')delete inspection.mapping[field];
+  updateCustomMappingChoices(prefix,inspection);
+  if(prefix==='custom')updateAutoCategories();
+}
+function changeAmountMode(prefix){
+  const inspection=fileInspection(prefix);
+  if(!inspection)return;
+  // Changing the mode explicitly releases the associations that the new mode does not use.
+  const active=activeCustomFields(prefix);
+  for(const field of ['amount','income','expense'])if(!active.includes(field))delete inspection.mapping[field];
+  updateCustomAmountFields(prefix,inspection);
 }
 function currentImportOnly(){
   return CURRENT_IMPORT_ONLY_AMOUNT_MODES.includes($("custom-amount-mode").value);
@@ -1438,10 +1477,6 @@ function renderColumnMapping(prefix,result){
   control("amount-mode").value=result.options.amount_mode;
   control("decimal").value=result.options.decimal;
   control("date-format").value=result.options.date_format;
-  for(const field of customFields){
-    I18n.applyHTML(control("map-"+field),[...result.columns,...(result.unseenColumns||[])].map(c=>'<option '+(c.usable===false||c.unseen?'disabled ':'')+'value="'+esc(c.id)+'">'+esc(c.label)+'</option>').join(""));
-    control("map-"+field).value=result.options.mapping[field]||"";
-  }
   control("sample-table").classList.remove("table-user-widths");
   // No usable columns leave the heading empty, which hides the whole sample (title and box).
   I18n.applyHTML(control("sample-head"),result.columns.length?'<tr>'+result.columns.map(c=>{
@@ -1455,16 +1490,8 @@ function renderColumnMapping(prefix,result){
   I18n.applyHTML(control("sample-body"),Array.from({
     length:count
   },(_,i)=>'<tr>'+result.columns.map(c=>'<td><span class="custom-sample-text" title="'+esc(c.samples[i]||"")+'">'+esc(c.samples[i]||"")+'</span></td>').join("")+'</tr>').join(""));
-  control("warning").hidden=!result.missing_headers.length;
-  I18n.applyResolvedText(control("warning"),I18n.join([I18n.present("models.test.missing_columns")," ",result.missing_headers.join(", "),I18n.present("models.test.correct_matches")]));
+  fileWarning(prefix,I18n.join(result.native_notes??[],' '));
   updateCustomAmountFields(prefix,result);
-  if(result.native_notes?.length){
-    const warning=control('warning');
-    if(warning.hidden)warning.replaceChildren();
-    else if(warning.textContent)warning.append(' ');
-    warning.append(text('span',I18n.join(result.native_notes,' ')));
-    warning.hidden=false;
-  }
 }
 async function inspectCustom(templateId="", options={
 }){
@@ -1481,7 +1508,7 @@ function hasPendingImport({languageChange=false}={}){
   if(languageChange)return true;
   const read=customInspection.options,now=customOptions();
   return ['sheet','header_row','delimiter','amount_mode','decimal','date_format'].some(key=>String(now[key])!==String(read[key]))||
-    Object.entries(now.mapping).some(([field,value])=>value!==(read.mapping?.[field]||''));
+    modelDefinitionKey(customInspection.mapping)!==modelDefinitionKey(customInspection.originalMapping);
 }
 
 function bindImportDropzone(zone,input,load){
@@ -1641,17 +1668,10 @@ function resetPreviewModelForm(){
   $("model-change-file").hidden=true;
   clearPreviewModelTest();
 }
-function modelPreviewLabels(mapping){
-  const columns=[...modelPreviewInspection.columns,...modelPreviewInspection.unseenColumns];
-  return Object.fromEntries(Object.entries(mapping).map(([field,id])=>[field,columns.find(column=>column.id===id)?.label||""]));
-}
 async function inspectPreviewModel(upload){
   const previous=modelPreviewInspection&&customOptions(modelMappingPrefix),base=modelEditorBase;
   const newFile=upload!==modelEditorUpload;
   modelEditorUpload=upload;
-  const labels=previous?modelPreviewLabels(previous.mapping):{
-    ...base.columns,description:base.description_headers?.[0],currency:base.currency_headers?.[0]
-  };
   const owner=activeProfile,generation=modelEditorGeneration,sequence=++modelSampleSequence;
   setModelEditorBusy(true);
   try{
@@ -1660,27 +1680,12 @@ async function inspectPreviewModel(upload){
     }:{
       ...base
     };
-    delete options.mapping;
     if(newFile){delete options.sheet;if(modelEditorId===null)options.header_row=1;}
     const result=await inspectRequest({
       ...upload,options,base,model_sample:true
     });
     if(owner!==activeProfile||generation!==modelEditorGeneration||sequence!==modelSampleSequence)return;
     if(previous?.header_row===null||(!previous&&modelEditorId!==null&&base.header_row==null))result.options.header_row="";
-    if(previous||modelEditorId!==null){
-      const unseen=[];
-      result.options.mapping=Object.fromEntries(Object.entries(labels).filter(([,label])=>label).map(([field,label])=>{
-        let column=[...result.columns,...unseen].find(column=>column.label===label&&column.usable!==false);
-        if(!column){
-          column={
-            id:"unseen-"+unseen.length,label,unseen:true
-          };unseen.push(column);
-        }
-        return [field,column.id];
-      }));
-      result.unseenColumns=unseen;
-    }
-    result.unseenColumns??=[];
     result.initialSheet=newFile?result.options.sheet:modelPreviewInspection?.initialSheet??result.options.sheet;
     modelPreviewInspection=result;
     modelEditorUpload=upload;
@@ -1697,28 +1702,18 @@ async function inspectPreviewModel(upload){
   }
 }
 function readPreviewModel(model){
-  validateMapping(modelMappingPrefix);
+  const inspection=modelPreviewInspection;
+  if(!inspection)throw localError(undefined,'models.sample.upload');
   if(modelEditorUpload)requireSampleMapping(modelMappingPrefix);
-  if(!modelPreviewInspection)throw localError(undefined,"models.sample.upload");
-  const {
-    sheet,header_row,delimiter,amount_mode,decimal,date_format,mapping
-  }
-  =customOptions(modelMappingPrefix);
-  const {
-    description,currency,...labels
-  }
-  =modelPreviewLabels(mapping);
-  const keepHeaders=(list,label)=>label?(list?.[0]===label?list:[label]):[];
-  const selectedSheet=modelPreviewInspection.sheets.find(item=>item.id===sheet)?.name;
-  const sheetNames=modelEditorBase.sheet_names||[];
-  const result={
-    ...model,columns:Object.fromEntries(Object.entries(labels).filter(([,label])=>label)),
-    description_headers:keepHeaders(modelEditorBase.description_headers,description),currency_headers:keepHeaders(modelEditorBase.currency_headers,currency),
-    sheet_names:sheetNames.length&&sheet===modelPreviewInspection.initialSheet?sheetNames:selectedSheet?[selectedSheet]:[],
+  validateMapping(modelMappingPrefix,Boolean(modelEditorUpload));
+  const {sheet,header_row,delimiter,amount_mode,decimal,date_format}=customOptions(modelMappingPrefix);
+  const selectedSheet=inspection.sheets.find(item=>item.id===sheet)?.name;
+  const sheetNames=modelEditorBase.sheet_names??[];
+  return {
+    ...model,...mappedHeaders(inspection),
+    sheet_names:sheetNames.length&&sheet===inspection.initialSheet?sheetNames:selectedSheet?[selectedSheet]:[],
     header_row:header_row||null,delimiter,amount_mode,decimal,date_format
   };
-  if(modelEditorUpload)requireSampleMapping(modelMappingPrefix,[...result.description_headers,...result.currency_headers]);
-  return result;
 }
 function modelConfigKey(model){
   const {
@@ -2027,7 +2022,7 @@ function bindImportsEvents(){
   });
   $("cancel-preview").addEventListener("click",resetImport);
   $("import-another").addEventListener("click",resetImport);
-  $("custom-amount-mode").addEventListener("change",()=>updateCustomAmountFields());
+  $("custom-amount-mode").addEventListener("change",()=>changeAmountMode("custom"));
   $("custom-sheet").addEventListener("change",()=>mappingAction(()=>{
     return inspectCustom("",customOptions());
   }));
@@ -2039,7 +2034,7 @@ function bindImportsEvents(){
     renderImportModels();
   if(customUpload)await mappingAction(applyModel);
   }));
-  for(const field of customFields)$("custom-map-"+field).addEventListener("change",()=>{updateCustomMappingChoices();updateAutoCategories();});
+  for(const field of customFields)$("custom-map-"+field).addEventListener("change",()=>changeMapping("custom",field));
   for(const type of ['input','change'])$('custom-mapping-panel').addEventListener(type,event=>{
     if(event.target.matches('input,select')){clearMappingError('custom',event.target);invalidateReview();}
   },true);
@@ -2097,10 +2092,6 @@ function currentFile(owner, {
 }
 function fileInspection(prefix) {
   return prefix === 'custom' ? customInspection : modelPreviewInspection;
-}
-function fileLabels(prefix) {
-  const inspection = fileInspection(prefix);
-  return Object.fromEntries(Object.entries(customOptions(prefix).mapping).map(([key,id]) => [key,[...(inspection?.columns || []),...(inspection?.unseenColumns || [])].find(column => column.id === id)?.label || '']));
 }
 function fileRenderInspection(prefix, result, filename) {
   if (prefix === 'custom') {
@@ -2248,8 +2239,8 @@ function bindModelEditorFields() {
   mapping.addEventListener('change', event => {
     if (!event.target.id.startsWith('model-preview-')) return;
     clearMappingError(modelMappingPrefix,event.target);
-    if (event.target.id === 'model-preview-amount-mode') updateCustomAmountFields(modelMappingPrefix, modelPreviewInspection);
-    if (event.target.id.startsWith('model-preview-map-')) updateCustomMappingChoices(modelMappingPrefix, modelPreviewInspection);
+    if(event.target.id==='model-preview-amount-mode')changeAmountMode(modelMappingPrefix);
+    if(event.target.id.startsWith('model-preview-map-'))changeMapping(modelMappingPrefix,event.target.id.slice('model-preview-map-'.length));
     clearPreviewModelTest();
   });
   resetPreviewModelForm();

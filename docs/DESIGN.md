@@ -333,6 +333,12 @@ Conventions the sheets follow:
   request, under that control, and is removed when the control gets another value. A problem shown under a control
   is never repeated in a toast. Income and Expenses both carry the red asterisk, explained by a note under the
   fields ("select at least one of the two columns") that both describe; neither is `aria-required`.
+  Rereading retains each chosen header exactly. If a column is missing, ambiguous or unusable, its selection remains
+  visible and the next check names it under the affected field. The check includes the other headers in a saved
+  Description or Currency mapping. A valid exact match on a later read resolves the selection. Choosing another
+  column replaces the whole mapping for that field, and choosing Not present explicitly clears Currency. A lost
+  currency header blocks preview before the missing-currency confirmation can be offered. Shared columns already
+  present in a saved model remain selected. Other fields cannot take a column already in use.
   On the import screen the unusable header row and the "reread the columns" messages sit in a box above the sheet,
   header row and separator controls, before the file sample, whichever button found them. The engine cannot tell a
   wrong sheet from a wrong row, so for an unusable header row the sheet (when the file has sheets) and the header

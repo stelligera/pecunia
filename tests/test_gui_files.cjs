@@ -729,9 +729,10 @@ test('Targeted reread: exact unique headers, stale response, CSV/XLSX changes an
   await expect(page.locator('#custom-map-amount')).toHaveValue('3');
   await expect(page.locator('#custom-map-description')).toHaveValue('1');
   await expect(page.locator('#custom-map-currency')).toHaveValue('2');
-  await rereadHeader(page,'custom',40);await expect(page.locator('#custom-map-amount')).toHaveValue('');
+  await rereadHeader(page,'custom',40);await expect(page.locator('#custom-map-amount')).toHaveValue('unresolved');
   assert.equal(await page.locator('#custom-map-amount option').evaluateAll(nodes=>nodes.filter(n=>n.textContent.startsWith('Amount')).every(n=>n.disabled)),true);
-  await expect(page.locator('#custom-warning')).toContainText('Amount');await page.locator('#custom-preview').click();await expect(page.locator('#preview-panel')).toBeHidden();
+  await page.locator('#custom-preview').click();await expect(page.locator('#custom-field-amount .field-validation')).toContainText('Amount');
+  await expect(page.locator('#preview-panel')).toBeHidden();
   // Hold a real response, then choose another header. The old result must never replace it.
   let received,release,delivered;const held=new Promise(ok=>received=ok),releasing=new Promise(ok=>release=ok),done=new Promise(ok=>delivered=ok);
   await page.route('**/api/import/inspect',async route=>{
@@ -753,6 +754,193 @@ test('Targeted reread: exact unique headers, stale response, CSV/XLSX changes an
   await expect(page.locator('#custom-sample-body')).toContainText('Synthetic CSV');await mapping(page);
   await page.locator('#import-file').setInputFiles(input);await expect(page.locator('#custom-delimiter')).toBeHidden();await expect(page.locator('#custom-delimiter')).toBeDisabled();
   assert.equal(await page.locator('#custom-delimiter').evaluate(n=>n.closest('label').hidden),true);
+  assert.deepEqual(await native(page,observed.authority),initial);assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+
+test('Rereading preserves an unresolved currency until it is restored or explicitly changed',{timeout:120000},async()=>{
+ const instance=await fixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ const csv=Buffer.from('Date;Amount;Description;Currency\n2026-11-27;1.00;Synthetic original;EUR\nDate;Amount;Description;Other currency header\n2026-11-28;2.00;Synthetic replacement;EUR\n');
+ const currency=page.locator('#custom-map-currency');
+ const previewResponse=async()=>{
+  const pending=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/import/preview');
+  await page.locator('#custom-preview').click();
+  const response=await pending;
+  return {model:response.request().postDataJSON().model,body:await response.json()};
+ };
+ try{
+  await visit(page,instance.url);const initial=await native(page,observed.authority);
+  await upload(page,csv);await page.selectOption('#custom-delimiter',';');await rereadHeader(page,'custom',1);
+  await mapping(page);
+  const original=await previewResponse();
+  assert.deepEqual(original.model.currency_headers,['Currency']);
+  assert.equal(original.body.error.code,'import.currency_mismatch');
+
+  await rereadHeader(page,'custom',3);
+  const requests=observed.calls.filter(call=>call.path==='/api/import/preview').length;
+  await expect(currency).toHaveValue('unresolved');
+  await page.locator('#custom-preview').press('Enter');
+  await expect(currency).toBeFocused();
+  await expect(currency).toHaveAttribute('aria-invalid','true');
+  await expect(currency).toHaveAccessibleDescription(/Currency.*manca/);
+  await expect(page.locator('#files-missing-currency')).toBeHidden();
+  assert.equal(observed.calls.filter(call=>call.path==='/api/import/preview').length,requests);
+  await shot(page,'unresolved-currency-blocks-preview-it');
+
+  await rereadHeader(page,'custom',1);
+  await expect(currency).toHaveValue('4');
+  await expect(currency).not.toHaveAttribute('aria-invalid','true');
+  const restored=await previewResponse();
+  assert.deepEqual(restored.model,original.model);
+  assert.equal(restored.body.error.code,'import.currency_mismatch');
+
+  await rereadHeader(page,'custom',3);
+  await page.selectOption('#custom-map-currency','4');
+  const replacement=await previewResponse();
+  assert.deepEqual(replacement.model.currency_headers,['Other currency header']);
+  assert.equal(replacement.body.error.code,'import.currency_mismatch');
+  await page.selectOption('#custom-map-currency','');
+  await rereadHeader(page,'custom',1);
+  await expect(currency).toHaveValue('');
+  await rereadHeader(page,'custom',3);
+  const omitted=await previewResponse();
+  assert.deepEqual(omitted.model.currency_headers,[]);
+  assert.ok(omitted.body.application.warnings.includes('currency.column_missing'));
+  await expect(page.locator('#files-missing-currency')).toBeVisible();
+  await expect(page.locator('[name=currency_consent]')).not.toBeChecked();
+  await page.locator('#confirm-import').click();
+  assert.ok(!observed.calls.some(call=>call.path==='/api/import/commit'));
+  assert.deepEqual(await native(page,observed.authority),initial);assert.deepEqual(observed.errors,[]);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Template column lists and saved shared columns survive inspection and explicit edits',{timeout:120000},async()=>{
+ const instance=await fixture(),context=await browser.newContext({locale:'en-GB',viewport:{width:420,height:880},colorScheme:'dark'}),page=await context.newPage(),observed=watch(page);
+ const longHeader='<img src=x onerror=alert(1)>'+('Long'.repeat(65));
+ const model={name:'Synthetic shared columns',columns:{date:'Date',amount:'Amount',note:'Date'},
+  description_headers:[' Description ',longHeader],currency_headers:['Currency','Currency detail'],sheet_names:[],
+  header_row:1,amount_mode:'signed',delimiter:';',decimal:'dot',date_format:'ymd'};
+ const sampleBytes=secondaries=>{
+  const names=secondaries?['Date','Amount',' Description ','Currency',longHeader,'Currency detail','Replacement']:
+   ['Date','Amount',' Description ','Currency',longHeader,longHeader,'Replacement'];
+  return Buffer.from(names.join(';')+'\n2026-11-28;1.25;Synthetic;USD;Extra;USD;Explicit replacement\n');
+ };
+ const sample=async secondaries=>{
+  await page.locator('#model-preview-file').setInputFiles({name:'mapping.csv',mimeType:'text/csv',buffer:sampleBytes(secondaries)});
+  await expect(page.locator('#model-preview-mapping-panel')).toBeVisible();
+  await expect(page.locator('#model-preview-sample-head th').nth(5)).toHaveText(secondaries?'Currency detail':longHeader);
+  await expect(page.locator('#model-test')).toBeEnabled();
+ };
+ const modelTest=async()=>{
+  const request=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/models/test');
+  await page.locator('#model-test').click();
+  const response=await request;
+  assert.equal(response.status(),200);
+  return response.request().postDataJSON().model;
+ };
+ const mappingOnly=({columns,description_headers,currency_headers})=>({columns,description_headers,currency_headers});
+ try{
+  await visit(page,instance.url);const initial=await native(page,observed.authority);
+  const saved=await nativeApi(page,observed.authority,'/api/settings/save',{
+   expected_revision:initial.revision,import_models:[model]
+  });
+  assert.equal(saved.status,200);
+  await page.reload();await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
+  await page.locator('[data-view=settings]').click();await page.locator('[data-edit-model]').click();
+  const note=page.locator('#model-preview-map-note'),description=page.locator('#model-preview-map-description'),currency=page.locator('#model-preview-map-currency');
+  const stored=await native(page,observed.authority);
+  await expect(note.locator('option:checked')).toHaveText('Date');
+  await expect(description).toHaveAccessibleDescription(/replaces the full description mapping/);
+  await sample(false);
+  const before=observed.calls.length;
+  await page.locator('#model-test').press('Enter');
+  await expect(description).toBeFocused();
+  await expect(description).toHaveAccessibleDescription(/appears more than once/);
+  await expect(currency).toHaveAccessibleDescription(/Currency detail.*missing/);
+  assert.ok((await page.locator('#model-preview-field-description .field-validation').textContent()).includes(longHeader));
+  await expect(page.locator('#model-preview-field-description .field-validation img')).toHaveCount(0);
+  assert.equal(await page.locator('#model-preview-field-description .field-validation').evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+  await shot(page,'secondary-headers-inline-en-dark-narrow');
+  await page.locator('#apply-model-editor').click();
+  await expect(page.locator('#model-editor-dialog')).toBeVisible();
+  assert.ok(!observed.calls.slice(before).some(call=>['/api/models/test','/api/models/validate','/api/settings/save'].includes(call.path)));
+
+  await sample(true);
+  await page.locator('#model-preview-reinspect').click();
+  await expect(note.locator('option:checked')).toHaveText('Date [A]');
+  assert.deepEqual(mappingOnly(await modelTest()),mappingOnly(model));
+  const validation=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/models/validate');
+  await page.locator('#apply-model-editor').click();
+  assert.deepEqual(mappingOnly((await validation).request().postDataJSON().model),mappingOnly(model));
+  await expect(page.locator('#model-editor-dialog')).toBeHidden();
+  const afterSave=await native(page,observed.authority);
+  assert.deepEqual(mappingOnly(afterSave.settings.import_models[0]),mappingOnly(model));
+
+  await page.locator('[data-edit-model]').click();
+  await sample(false);
+  await page.locator('#model-test').click();
+  await expect(currency).toHaveAttribute('aria-invalid','true');
+  await page.selectOption('#model-preview-map-description','7');
+  await expect(currency).toHaveAccessibleDescription(/Currency detail.*missing/);
+  await expect(description).not.toHaveAttribute('aria-invalid','true');
+  await page.selectOption('#model-preview-map-currency','');
+  await page.selectOption('#model-preview-map-description','3');
+  await expect(description.locator('option[value="1"]')).toHaveCount(0);
+  assert.deepEqual(mappingOnly(await modelTest()),{
+   columns:model.columns,description_headers:[' Description '],currency_headers:[]
+  });
+  await page.selectOption('#model-preview-map-note','7');
+  assert.deepEqual((await modelTest()).columns,{...model.columns,note:'Replacement'});
+  await page.locator('#model-editor-dialog').press('Escape');
+  assert.deepEqual((await native(page,observed.authority)).settings.import_models,afterSave.settings.import_models);
+
+  await page.locator('[data-view=import]').click();
+  await page.locator('#import-model-trigger').click();
+  await page.locator('[data-model-choice="'+afterSave.settings.import_models[0].id+'"]').click();
+  await upload(page,sampleBytes(false));
+  const pendingImport=observed.calls.length;
+  await page.locator('#custom-preview').click();
+  await expect(page.locator('#custom-map-description')).toHaveAccessibleDescription(/appears more than once/);
+  await expect(page.locator('#custom-map-currency')).toHaveAccessibleDescription(/Currency detail.*missing/);
+  assert.ok(!observed.calls.slice(pendingImport).some(call=>call.path==='/api/import/preview'));
+  await page.locator('#custom-template-name').fill('Synthetic copy');
+  await page.locator('#save-custom-template').click();
+  await expect(page.locator('#custom-map-description')).toBeFocused();
+  assert.ok(!observed.calls.slice(pendingImport).some(call=>['/api/models/validate','/api/settings/save'].includes(call.path)));
+  await upload(page,sampleBytes(true));
+  await expect(page.locator('#custom-sample-head th').nth(5)).toHaveText('Currency detail');
+  const preview=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/import/preview');
+  await page.locator('#custom-preview').click();
+  const response=await preview;
+  assert.equal(response.status(),200);
+  assert.deepEqual(mappingOnly(response.request().postDataJSON().model),mappingOnly(model));
+  await expect(page.locator('#files-missing-currency')).toBeHidden();
+  assert.deepEqual(await native(page,observed.authority),afterSave);
+  assert.deepEqual(stored.movements,afterSave.movements);assert.deepEqual(observed.errors,[]);
+
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Whitespace headers cannot be selected and a missing required column stays contextual',{timeout:120000},async()=>{
+ const instance=await fixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ const csv=Buffer.from(' Date ;Amount;Description;   ;;Other\n2026-11-28;1.25;Synthetic text;Unused;Unused;Unused\n');
+ try{
+  await visit(page,instance.url);const initial=await native(page,observed.authority);
+  await upload(page,csv);
+  await expect(page.locator('#custom-map-date option[value="4"]')).toBeDisabled();
+  await expect(page.locator('#custom-map-date option[value="5"]')).toBeDisabled();
+  await page.locator('#custom-preview').click();
+  await expect(page.locator('#custom-map-date')).toBeFocused();
+  await expect(page.locator('#custom-map-date')).toHaveAccessibleDescription(/Seleziona una colonna/);
+  await expect(page.locator('#custom-map-currency')).not.toHaveAttribute('aria-invalid','true');
+  assert.ok(!observed.calls.some(call=>call.path==='/api/import/preview'));
+  await mapping(page,'custom',{currency:false});
+  const pending=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/import/preview');
+  await page.locator('#custom-preview').click();
+  const response=await pending;
+  assert.equal(response.status(),200);
+  assert.equal(response.request().postDataJSON().model.columns.date,' Date ');
   assert.deepEqual(await native(page,observed.authority),initial);assert.deepEqual(observed.errors,[]);
  }finally{await context.close();await instance.stop();}
 });
