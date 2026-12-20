@@ -861,13 +861,13 @@ test('Settings, local drafts, native opening preview and preservation of unrelat
 async function newPlan(page,{kind='expense',amount='8,88',description='Accounting Plan',date='2026-11-20',destination=null}={}){
  await page.locator('[data-view=dashboard]').click();
  await page.locator('#new-plan').click();
- await page.locator('#planned-kind').selectOption(kind);
- await page.locator('#planned-date').fill(date);
- await page.locator('#planned-amount').fill(amount);
- await page.locator('#planned-description').fill(description);
- if(destination)await page.locator('#planned-destination').selectOption({label:destination});else await page.locator('#planned-category').selectOption({label:'Synthetic Category'});
- await page.locator('#planned-form [type=submit]').click();
- await expect(page.locator('#planned-dialog')).not.toBeVisible();
+ await page.locator('#edit-kind').selectOption(kind);
+ await page.locator('#edit-date').fill(date);
+ await page.locator('#edit-amount').fill(amount);
+ await page.locator('#edit-description').fill(description);
+ if(destination)await page.locator('#edit-destination').selectOption({label:destination});else await page.locator('#edit-category').selectOption({label:'Synthetic Category'});
+ await page.locator('#edit-form [type=submit]').click();
+ await expect(page.locator('#edit-dialog')).not.toBeVisible();
 }
 test('Protected profile, native plan confirmation/matching and modified import second consent',{timeout:120000},async()=>{
  const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
@@ -880,9 +880,9 @@ test('Protected profile, native plan confirmation/matching and modified import s
   const initial=await oracle(instance);
   await newPlan(page);let db=await oracle(instance);let plan=db.planned.find(p=>p.description==='Accounting Plan');assert.equal(plan.amount_minor,-888);
   await page.locator('[data-plan-edit="'+plan.id+'"]').click();
-  await page.locator('#planned-description').fill('Accounting Edited Plan');
-  await page.locator('#planned-form [type=submit]').click();
-  await expect(page.locator('#planned-dialog')).not.toBeVisible();
+  await page.locator('#edit-description').fill('Accounting Edited Plan');
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-dialog')).not.toBeVisible();
   await page.locator('[data-plan-confirm="'+plan.id+'"]').click();
   await page.locator('dialog[open] input[name=actual_date]').fill('2026-11-26');
   await page.locator('dialog[open] input[name=actual_amount]').fill('9,99');
@@ -921,9 +921,9 @@ test('Protected profile, native plan confirmation/matching and modified import s
   assert.equal(pair.length,2);
   assert.equal(pair[0].amount_minor+pair[1].amount_minor,0);
   await page.locator('[data-plan-edit="'+pair[0].id+'"]').click();
-  await page.locator('#planned-description').fill('Accounting Planned Transfer Edited');
-  await page.locator('#planned-form [type=submit]').click();
-  await expect(page.locator('#planned-dialog')).not.toBeVisible();
+  await page.locator('#edit-description').fill('Accounting Planned Transfer Edited');
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-dialog')).not.toBeVisible();
   db=await oracle(instance);
   assert.equal(db.planned.find(p=>p.id===pair[0].id).description,'Accounting Planned Transfer Edited');
   assert.equal(db.planned.find(p=>p.id===pair[1].id).description,'Accounting Planned Transfer');

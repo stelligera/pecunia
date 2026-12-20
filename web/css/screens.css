@@ -1568,8 +1568,9 @@ body.forecast-active #view-dashboard .metrics {
 .bulk-toolbar button {
   white-space:normal
 }
-#planned-form>.check-label {
-  margin:0
+#edit-form > #edit-mode-field {
+  margin:0;
+  justify-self:start
 }
 .match-results-fieldset {
   margin:0;
@@ -1736,7 +1737,7 @@ body.forecast-active #view-dashboard .metrics {
 #edit-form .movement-secondary-actions:not(:has(>button:not([hidden]))) {
   display:none
 }
-#edit-form>.dialog-footer {
+#edit-form:not([data-planned]) > .dialog-footer {
   position:sticky;
   bottom:calc(-1 * var(--dialog-space-20));
   z-index:2;
@@ -1777,23 +1778,7 @@ body.forecast-active #view-dashboard .metrics {
   }
   #edit-form .deduction-fields { grid-template-columns:minmax(0,1fr); }
   #edit-form .deduction-copy { grid-column:1; grid-row:auto; width:100%; text-align:center; justify-content:center; }
-  /* The planned editor stacks its footer; without it the footer falls back to a wrapped row: Cancel at its own
-     width beside a stretched Save. */
-  #planned-form .dialog-footer {
-    flex-direction:column;
-    align-items:stretch;
-    width:100%;
-    max-width:100%;
-    margin-inline:0;
-  }
-  #planned-form .dialog-footer button {
-    width:100%;
-    max-width:100%;
-    min-width:0;
-    white-space:normal;
-    overflow-wrap:normal;
-    justify-content:center;
-  }
+
 }
 #selection-count { margin:0; }
 
@@ -2284,14 +2269,13 @@ body.forecast-active #view-dashboard .metrics {
 .form-grid.preview-movement-fields  {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.preview-movement-fields > label:has(:is(#planned-kind, #edit-kind))  {
+.preview-movement-fields > label:has(#edit-kind)  {
   grid-column: 1 / -1;
 }
-.preview-transfer-fields > :is(#planned-destination-field, #edit-destination-field)  {
+.preview-transfer-fields > #edit-destination-field  {
   grid-column: auto;
 }
-.preview-movement-fields > label:has(:is(#planned-product, #planned-destination, #planned-amount, #planned-category,
-  #edit-account, #edit-destination, #edit-amount, #edit-category)),
+.preview-movement-fields > label:has(:is(#edit-account, #edit-destination, #edit-amount, #edit-category)),
 .preview-movement-fields > .date-field  {
   display: flex;
   flex-direction: column;
@@ -2315,6 +2299,9 @@ body.forecast-active #view-dashboard .metrics {
   max-width: 100%;
   margin-inline-start: auto;
   gap:var(--dialog-space-10);
+}
+#edit-form[data-planned] .preview-movement-footer-actions {
+  display:contents
 }
 .preview-movement-footer-actions:has(#delete-movement[hidden])  {
   grid-template-columns: 1fr;
@@ -3657,7 +3644,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
 @media screen and (height <= 480px) {
   /* The two sticky footers use id selectors, so each must be named here to lose stickiness. */
   dialog.dialog-shell .dialog-footer,
-  #edit-form > .dialog-footer,
+  #edit-form:not([data-planned]) > .dialog-footer,
   #planned-match-form > .dialog-footer { position:static; }
 }
 /* Keep these compact groups readable at the qualified minimum viewport.

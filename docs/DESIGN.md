@@ -120,7 +120,7 @@ no sidebar layout animation, including with reduced motion.
   An automatic check found a new version shows one information notification per tab. See
   [UPDATES.md](UPDATES.md).
 - The sidebar footer shows the product name and version (`APP_VERSION`).
-- Planned movements live in the dashboard panel "Upcoming income and expenses"; their editors are dialogs. Its
+- Planned movements live in the dashboard panel "Upcoming income and expenses"; they use the same editor as actual movements. Its
   table names the description column "Description", as the Movements table does.
 - Dashboard summary cards share a wrapping flex row. Their intrinsic monetary width moves cards to another row
   before breaking an amount; the minimum is capped by the available width. At main widths up to 640 px each card
@@ -375,6 +375,13 @@ Conventions the sheets follow:
 ### Dialogs
 
 All editors, confirmations and wizards are native `<dialog>` elements shown modally.
+
+The actual and planned movement editor shares the common fields and keeps each domain's write path. In creation,
+a left-aligned native Planned transaction checkbox follows the introduction when planning is available. The opener sets
+the initial mode. Changing mode keeps compatible common input, clears inapplicable values and announces any
+selection that must be made again. Editing fixes the mode to the selected record. The actual footer stays sticky
+when it fits, while the planned footer retains its narrow stacked actions. A pending save owns its opening and
+cannot close or replace a later draft.
 
 - A dialog may open a child dialog; the parent is hidden, not closed, and is restored when the child closes.
 - Opening and closing use a 180 ms CSS transition, removed when the user prefers reduced motion. A hidden step

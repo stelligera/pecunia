@@ -97,6 +97,7 @@ status and warnings remain available. The greeting and dashboard content scroll 
 - **New transaction** records an **Expense**, an **Income** or an **Internal transfer** between two products. The
   same button on the **Dashboard**, beside **Import transactions**, opens the same form. Both need at least one
   product: without one, the Dashboard hides them and points to creating a product first.
+  To plan the transaction instead, select **Planned transaction** below the introduction.
 - Amounts are written in your interface language's format, for example `1.234,56` in Italian or `1,234.56` in
   English. A different format is refused rather than guessed.
 - **Dates** can be typed or chosen from the calendar button beside each date field. The order of day, month and
@@ -157,7 +158,9 @@ stateDiagram-v2
   Matched --> Expired: Unlink transaction after the date
 ```
 
-- **New planned transaction** creates a planned income, expense or internal transfer.
+- **New planned transaction** opens the same form with **Planned transaction** selected. Choose **Save plan**
+  to save a planned income, expense or internal transfer. Switching before saving keeps compatible common
+  values and clears fields that do not apply. Editing an existing transaction keeps its original type.
 - Select a planned-date, transaction, product, amount or status heading to sort the whole planned list. Activate
   it again to reverse the direction. Status sorts alphabetically by its label. This table keeps its own sort,
   separately from Transactions, until the profile closes or changes.

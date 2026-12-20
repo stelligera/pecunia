@@ -1016,89 +1016,6 @@
     </section>
   </main>
   </div>
-  <dialog id="planned-dialog" aria-labelledby="planned-title" class="dialog-shell dialog-aligned modal-medium">
-    <div class="dialog-header">
-      <div>
-        <span class="eyebrow dialog-context" data-i18n="plans.dialog_context">PIANIFICAZIONE</span>
-        <h2 id="planned-title" data-i18n="plans.editor.new_title">Nuovo movimento previsto</h2>
-      </div>
-      <button
-          type="button"
-          id="close-planned"
-          class="icon-button"
-          aria-label="Chiudi"
-          data-i18n-aria-label="common.actions.close"
-          title="Chiudi"
-          data-i18n-title="common.actions.close">
-        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-          <use href="/assets/close-line.svg"></use>
-        </svg>
-      </button>
-    </div>
-    <form id="planned-form" class="dialog-scroll">
-      <p class="muted definitive-onboarding-copy" data-i18n="plans.editor.intro">Indica tipo, data e importo del movimento che vuoi pianificare.</p>
-      <div id="planned-error" class="notice danger" role="alert" hidden=""></div>
-      <input id="planned-id" type="hidden">
-      <div class="form-grid">
-        <label>
-          <span data-field-caption data-i18n="common.fields.type">Tipo</span>
-          <select id="planned-kind">
-            <option value="expense" data-i18n="transactions.kinds.expense">Spesa</option>
-            <option value="income" data-i18n="transactions.kinds.income">Entrata</option>
-            <option value="transfer" data-i18n="transactions.kinds.transfer">Trasferimento interno</option>
-          </select>
-        </label>
-        <label class="full" id="planned-destination-field" hidden="">
-          <span data-field-caption data-i18n="transactions.editor.destination_product">Prodotto destinatario</span>
-          <select id="planned-destination"></select>
-        </label>
-        <div class="date-field">
-          <label for="planned-date"><span data-i18n="plans.fields.planned_date">Data prevista</span></label>
-          <span class="date-input-wrap">
-            <input id="planned-date" type="date" min="1900-01-01" max="2199-12-31" required="">
-            <button type="button" id="open-planned-date" class="date-picker-button" aria-label="Apri calendario" data-i18n-aria-label="common.open_calendar">
-              <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <use href="/assets/calendar-2-line.svg"></use>
-              </svg>
-            </button>
-          </span>
-        </div>
-        <label>
-          <span data-field-caption data-money-label="transactions.editor.amount_with_currency">Importo</span>
-          <input id="planned-amount" inputmode="decimal" required="" placeholder="0,00" data-i18n-placeholder="common.amount_placeholder">
-        </label>
-        <label>
-          <span data-field-caption id="planned-product-label" data-i18n="transactions.editor.source_product">Prodotto di origine</span>
-          <select id="planned-product" required="">
-            <option value="" data-i18n="transactions.editor.source_product">Prodotto di origine</option>
-          </select>
-        </label>
-        <label><span data-field-caption data-i18n="common.fields.category">Categoria</span><select id="planned-category"></select></label>
-        <label class="full">
-          <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
-          <input id="planned-description" required="">
-        </label>
-      </div>
-      <label class="check-label definitive-choice">
-        <input type="checkbox" id="planned-suggestions" checked="">
-        <span data-field-caption data-i18n="plans.match.suggest">Suggerisci abbinamenti con i movimenti effettivi</span>
-      </label>
-      <div class="dialog-footer">
-        <button type="button" class="secondary button-with-icon" data-cancel-via="close-planned">
-          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-            <use href="/assets/close-line.svg"></use>
-          </svg>
-          <span data-i18n="common.actions.cancel">Annulla</span>
-        </button>
-        <button type="submit" class="button-with-icon primary">
-          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-            <use href="/assets/save-3-line.svg"></use>
-          </svg>
-          <span data-i18n="plans.editor.save">Salva movimento previsto</span>
-        </button>
-      </div>
-    </form>
-  </dialog>
   <dialog id="planned-match-dialog" aria-labelledby="planned-match-dialog-title" class="dialog-shell dialog-aligned modal-medium">
     <div class="dialog-header">
       <div>
@@ -1168,7 +1085,7 @@
   <dialog id="edit-dialog" aria-labelledby="edit-title" class="dialog-shell dialog-aligned modal-medium">
     <div class="dialog-header">
       <div>
-        <span class="eyebrow dialog-context" data-i18n="transactions.dialog_context">MOVIMENTI</span>
+        <span id="edit-context" class="eyebrow dialog-context" data-i18n="transactions.dialog_context">MOVIMENTI</span>
         <h2 id="edit-title" data-i18n="transactions.editor.edit_title">Modifica movimento</h2>
       </div>
       <button
@@ -1185,7 +1102,11 @@
       </button>
     </div>
     <form id="edit-form" class="dialog-scroll">
-      <p class="muted definitive-onboarding-copy" data-i18n="transactions.editor.intro">Indica tipo, data, importo e prodotto del movimento.</p>
+      <p id="edit-intro" class="muted definitive-onboarding-copy" data-i18n="transactions.editor.intro">Indica tipo, data, importo e prodotto del movimento.</p>
+      <label id="edit-mode-field" class="check-label definitive-choice" hidden="">
+        <input id="edit-planned" type="checkbox" disabled="">
+        <span data-i18n="plans.editor.mode">Movimento previsto</span>
+      </label>
       <div id="edit-error" class="notice danger" role="alert" hidden=""></div>
       <input type="hidden" id="edit-id">
       <div class="form-grid">
@@ -1202,7 +1123,7 @@
           <select id="edit-destination"></select>
         </label>
         <div class="date-field">
-          <label for="edit-date"><span data-i18n="common.fields.date">Data</span></label>
+          <label for="edit-date"><span id="edit-date-label" data-i18n="common.fields.date">Data</span></label>
           <span class="date-input-wrap">
             <input id="edit-date" type="date" min="1900-01-01" max="2199-12-31" required="">
             <button type="button" id="open-edit-date" class="date-picker-button" aria-label="Apri calendario" data-i18n-aria-label="common.open_calendar">
@@ -1234,7 +1155,7 @@
           <span data-field-caption data-i18n="common.fields.description">Descrizione</span>
           <input id="edit-description" required="">
         </label>
-        <label class="full">
+        <label id="edit-note-field" class="full">
           <span data-field-caption data-i18n="common.fields.notes">Note</span>
           <textarea id="edit-note" rows="3"></textarea>
         </label>
@@ -1255,6 +1176,7 @@
           <span data-i18n="transactions.editor.copy_amount_to_deduction">Copia importo movimento</span>
         </button>
       </div>
+      <p id="edit-selection-status" class="small-text muted sr-only" role="status"></p>
       <details id="edit-provenance" class="movement-provenance">
         <summary>
           <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -1290,7 +1212,7 @@
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
               <use href="/assets/save-3-line.svg"></use>
             </svg>
-            <span data-i18n="transactions.editor.save">Salva movimento</span>
+            <span id="edit-save-label" data-i18n="transactions.editor.save">Salva movimento</span>
           </button>
         </div>
       </div>

@@ -1159,6 +1159,11 @@ function numpadDecimal(event){
   }
 }
 function updateStickyFooter(scroller){
+  if(scroller.matches('#edit-form[data-planned]')){
+    scroller.querySelector(':scope>.dialog-footer').style.removeProperty('position');
+    scroller.style.removeProperty('scroll-padding-block-end');
+    return;
+  }
   if(!scroller.clientHeight)return; // Hidden dialogs have no usable measurements.
   const footer=scroller.querySelector(':scope>.dialog-footer'),height=footer.offsetHeight;
   // A wrapped footer can fill the whole viewport at high zoom. Let it scroll
@@ -1256,9 +1261,10 @@ function bindUiEvents(){
   if(field.validity.valid)clearFieldValidation(field);else I18n.applyResolvedText(error.message,fieldValidationMessage(field));
   });
   for(const type of ["close","submit"])document.addEventListener(type,event=>{
+    if(type==="close"&&event.target.id==="edit-dialog"&&event.target.open)return;
     for(const field of fieldValidation.keys())if(event.target.contains(field))clearFieldValidation(field);
   },true);
-  for(const id of ["filter-from","filter-to","planned-date","edit-date"])$("open-"+id).addEventListener("click",()=>openNativeDate($(id)));
+  for(const id of ["filter-from","filter-to","edit-date"])$("open-"+id).addEventListener("click",()=>openNativeDate($(id)));
 }
 let onSessionUnavailable = async () => {
 };
@@ -1359,8 +1365,8 @@ function clearSharedView() {
     dialog._filePending = false;
     dialog.close();
   }
-  for (const id of ['import-product-trigger','import-product-options','import-product-note','import-model-trigger','import-model-options','metrics','global-error','annual-description','annual-title','account-balances','deduction-summary','review-notice','planned-summary','filtered-summary','nav-count','transaction-count','category-chart','month-chart','recent-list','savings-panels','transactions-body','planned-body','annual-table','settings-categories','settings-models','rules-list','opening-balances-list','opening-dialog-fields','planned-match-description','planned-match-results','planned-match-results-status','planned-match-selected','planned-match-note','planned-match-error','edit-source-details','edit-error','planned-error','settings-save-error']) $(id)?.replaceChildren();
-  for (const id of ['import-account','planned-product','planned-destination','edit-destination','filter-account','filter-category','edit-account','edit-category','annual-account','dashboard-group','product-group','planned-category']) $(id)?.replaceChildren();
+  for (const id of ['import-product-trigger','import-product-options','import-product-note','import-model-trigger','import-model-options','metrics','global-error','annual-description','annual-title','account-balances','deduction-summary','review-notice','planned-summary','filtered-summary','nav-count','transaction-count','category-chart','month-chart','recent-list','savings-panels','transactions-body','planned-body','annual-table','settings-categories','settings-models','rules-list','opening-balances-list','opening-dialog-fields','planned-match-description','planned-match-results','planned-match-results-status','planned-match-selected','planned-match-note','planned-match-error','edit-source-details','edit-error','settings-save-error']) $(id)?.replaceChildren();
+  for (const id of ['import-account','edit-destination','filter-account','filter-category','edit-account','edit-category','annual-account','dashboard-group','product-group']) $(id)?.replaceChildren();
   document.querySelectorAll('.annual-width-reference').forEach(element => element.remove());
   $('profile-heading').textContent = '';
   $('dashboard-year').replaceChildren();
@@ -1390,7 +1396,7 @@ function validateEditorText(description,note=null){
     control.removeAttribute('aria-invalid');
     const size=nativeLength(control.value,required);
     if((required&&size===0)||size>max||/[\uD800-\uDFFF]/u.test(control.value)){
-      control.setAttribute('aria-invalid','true');control.setAttribute('aria-describedby',description.id.startsWith('planned-')?'planned-error':'edit-error');control.focus();
+      control.setAttribute('aria-invalid','true');control.setAttribute('aria-describedby','edit-error');control.focus();
       throw localError(undefined,'validation.text_length',{max});
     }
   }

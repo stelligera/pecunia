@@ -231,7 +231,8 @@ test('Dashboard, profile and pagination retain readable geometry',async()=>{
 // Compare each action with its own usable container, not the global page width.
 async function compactActions(page,selector){
  return page.locator(selector).evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).map(e=>{
-  const r=e.getBoundingClientRect(),parent=e.parentElement,pr=parent.getBoundingClientRect(),s=getComputedStyle(parent);
+  const r=e.getBoundingClientRect(),parent=getComputedStyle(e.parentElement).display==='contents'?e.parentElement.parentElement:e.parentElement;
+   const pr=parent.getBoundingClientRect(),s=getComputedStyle(parent);
   return {id:e.id,tag:e.tagName,cls:e.className,w:r.width,x:r.x,y:r.y,h:r.height,right:r.right,
    usable:pr.width-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)-parseFloat(s.borderLeftWidth)-parseFloat(s.borderRightWidth),
    clipped:e.scrollWidth>e.clientWidth+1,disabled:e.disabled===true};
@@ -298,7 +299,7 @@ test('Native short scroll frees the footer and preserves drafts',async()=>{
     samples.push({lang,width,height,state,actions,deduction});
    }
    await view(p,'dashboard');await p.setViewportSize({width:320,height:236});await p.locator('#new-plan').click();
-   const planned=await compactActions(p,'#planned-form .dialog-footer > button');await p.locator('#close-planned').click();await settled(p);
+   const planned=await compactActions(p,'#edit-form[data-planned] .dialog-footer button');await p.locator('#close-edit').click();await settled(p);
    samples.push({lang,width:320,height:236,planned});
    assert.deepEqual(await p.runtime.control('ORACLE','oracle'),oracle);
   }finally{await p.close();}
@@ -427,16 +428,16 @@ test('Planned movement editor keeps a full-width Cancel when narrow, also below 
     await p.setViewportSize({width,height:900});
     const invoker=p.locator('#new-plan');
     await invoker.click();await settled(p);
-    const footer=await p.locator('#planned-form > .dialog-footer').evaluate(f=>{
+    const footer=await p.locator('#edit-form > .dialog-footer').evaluate(f=>{
      const box=e=>e.getBoundingClientRect(),cancel=f.querySelector('[data-cancel-via]'),save=f.querySelector('[type=submit]');
      return {footer:box(f).width,cancel:box(cancel).width,save:box(save).width,cancelTop:box(cancel).top,saveTop:box(save).top,
       first:f.firstElementChild===cancel,clipped:[cancel,save].some(e=>e.scrollWidth>e.clientWidth+1)};
     });
     samples.push({lang,width,footer});
-    const cancel=p.locator('#planned-form [data-cancel-via]');
+    const cancel=p.locator('#edit-form [data-cancel-via]');
     await cancel.focus();await expect(cancel).toBeInViewport();
     await p.keyboard.press('Enter');await settled(p);
-    await expect(p.locator('#planned-dialog')).toBeHidden();await expect(invoker).toBeFocused();
+    await expect(p.locator('#edit-dialog')).toBeHidden();await expect(invoker).toBeFocused();
    }
    assert.deepEqual(await p.runtime.control('ORACLE','oracle'),oracle,'Cancel writes nothing');
   }finally{await p.close();}

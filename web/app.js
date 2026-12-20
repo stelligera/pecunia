@@ -1,5 +1,5 @@
 import {localError,
-  $, bindUiEvents, clearSharedView, esc, fillProductSelect, fillSelect, initializeUI, monthNames, setMonetaryContext, text, toast, updatePageTitle
+  $, bindUiEvents, clearSharedView, esc, fillProductSelect, initializeUI, monthNames, setMonetaryContext, text, toast, updatePageTitle
 }
 from './ui.js';
 import {
@@ -35,7 +35,7 @@ import {
 }
 from './imports.js';
 import {
-  bindPlansEvents, clearPlans, renderPlans
+  bindPlansEvents, clearPlans, renderPlans, savePlan
 }
 from './plans.js';
 import {
@@ -73,8 +73,6 @@ function renderState(next){
   renderTransactionFilters();
   fillProductSelect("import-account");
   updateImportProduct();
-  fillSelect("edit-account",state.config.accounts);
-  fillSelect("edit-category",state.config.categories,I18n.present("categories.uncategorised"));
   const annualChoice=$("annual-account").value;
   const groupChoice=next.native.group_id??"";
   const hasUngrouped=state.config.products.some(product=>product.group_id===null);
@@ -182,7 +180,7 @@ async function start() {
   bindUiEvents();
   bindSettingsEvents();
   bindDashboardEvents();
-  bindTransactionsEvents();
+  bindTransactionsEvents(savePlan);
   bindPlansEvents();
   bindImportsEvents();
   bindExportsEvents();

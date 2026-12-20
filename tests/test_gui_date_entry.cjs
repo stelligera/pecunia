@@ -103,14 +103,14 @@ for(const options of cases){
 
     // Planned movement: the engine's last day is accepted, the next year is refused before any request.
     await page.locator('[data-view=dashboard]').click();await page.locator('#new-plan').click();
-    const planned=page.locator('#planned-date');
-    await page.locator('#planned-amount').fill(options.amount);await page.locator('#planned-description').fill('Synthetic last day');
+    const planned=page.locator('#edit-date');
+    await page.locator('#edit-amount').fill(options.amount);await page.locator('#edit-description').fill('Synthetic last day');
     await typeDate(page,planned,'01012200');await expect(planned).toHaveValue('2200-01-01');
     const beforePlan=await oracle();
-    await page.locator('#planned-form [type=submit]').click();await expectDateReason(planned,engineRange());
+    await page.locator('#edit-form [type=submit]').click();await expectDateReason(planned,engineRange());
     assert.deepEqual(await oracle(),beforePlan);
     await typeDate(page,planned,'31122199');await expect(planned).toHaveValue('2199-12-31');
-    await page.locator('#planned-form [type=submit]').click();await expect(page.locator('#planned-dialog')).not.toBeVisible();
+    await page.locator('#edit-form [type=submit]').click();await expect(page.locator('#edit-dialog')).not.toBeVisible();
     assert.deepEqual((await oracle()).planned.filter(row=>row.description==='Synthetic last day').map(row=>row.date),['2199-12-31']);
 
     // Plan confirmation: its range ends today; a typed past day is the actual date written.

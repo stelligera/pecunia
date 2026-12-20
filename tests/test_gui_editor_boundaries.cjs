@@ -383,22 +383,22 @@ test('Planned editors preserve over-limit text and save normalized Unicode throu
   const initial = await runtime.control('ORACLE','oracle');
   for (const kind of ['expense','transfer']) {
    await page.locator('#new-plan').click();
-   await page.selectOption('#planned-kind',kind);
-   await page.locator('#planned-date').fill('2026-12-15');
-   await page.locator('#planned-amount').fill('1,00');
-   if (kind==='transfer') await page.selectOption('#planned-destination',{label:'Synthetic Cash'});
+   await page.selectOption('#edit-kind',kind);
+   await page.locator('#edit-date').fill('2026-12-15');
+   await page.locator('#edit-amount').fill('1,00');
+   if (kind==='transfer') await page.selectOption('#edit-destination',{label:'Synthetic Cash'});
    const before = await runtime.control('ORACLE','oracle');
    const refused = '\u{1f600}'.repeat(501);
-   await page.locator('#planned-description').fill(refused);
-   await page.locator('#planned-form [type=submit]').click();
-   await expect(page.locator('#planned-error')).toBeVisible();
-   await expect(page.locator('#planned-description')).toHaveValue(refused);
-   await expect(page.locator('#planned-description')).toBeFocused();
-   await expect(page.locator('#planned-description')).toHaveAttribute('aria-invalid','true');
+   await page.locator('#edit-description').fill(refused);
+   await page.locator('#edit-form [type=submit]').click();
+   await expect(page.locator('#edit-error')).toBeVisible();
+   await expect(page.locator('#edit-description')).toHaveValue(refused);
+   await expect(page.locator('#edit-description')).toBeFocused();
+   await expect(page.locator('#edit-description')).toHaveAttribute('aria-invalid','true');
    assert.deepEqual(await runtime.control('ORACLE','oracle'),before);
-   await page.locator('#planned-description').fill('  '+'e\u0301'.repeat(500)+'  ');
-   await page.locator('#planned-form [type=submit]').click();
-   await expect(page.locator('#planned-dialog')).not.toBeVisible();
+   await page.locator('#edit-description').fill('  '+'e\u0301'.repeat(500)+'  ');
+   await page.locator('#edit-form [type=submit]').click();
+   await expect(page.locator('#edit-dialog')).not.toBeVisible();
    const after = await runtime.control('ORACLE','oracle');
    assert.equal(after.revision,before.revision+1);
    const inserted = after.planned.filter(row=>!before.planned.some(old=>old.id===row.id));
@@ -408,6 +408,80 @@ test('Planned editors preserve over-limit text and save normalized Unicode throu
   }
   await assertClean(page,observed);
  } finally { await v.close(); }
+});
+
+test('Creating a planned transaction keeps common draft fields and saves through the planned route',async()=>{
+ const v=await visit(browser,{scenario:'plain'}),{page,runtime,observed}=v;
+ const editor=page.locator('#edit-dialog'), mode=editor.locator('#edit-planned');
+ const amount=editor.locator('#edit-amount'), note=editor.locator('#edit-note');
+ try{
+  const before=await runtime.control('ORACLE','oracle');
+  const view=page.locator('[data-view=dashboard]');
+  await view.click();
+  await page.locator('#dashboard-new-movement').click();
+  await expect(mode).not.toBeChecked();
+  assert.equal(await mode.evaluate(control=>{
+    const row=control.closest('label');
+    return row.previousElementSibling.id==='edit-intro'&&row.nextElementSibling.id==='edit-error'&&
+      Boolean(row.compareDocumentPosition(control.form.querySelector('#edit-kind'))&Node.DOCUMENT_POSITION_FOLLOWING);
+  }),true);
+  await expect(editor.getByRole('checkbox',{name:'Suggerisci abbinamenti con i movimenti effettivi'})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-view=transactions]').click();
+  await page.locator('#new-movement').click();
+  await expect(mode).not.toBeChecked();
+  await editor.locator('#edit-kind').selectOption('expense');
+  await editor.locator('#edit-date').fill('2026-12-15');
+  await editor.locator('#edit-description').fill('Synthetic shared draft');
+  await amount.fill('12,');
+  await note.fill('Discarded actual note');
+  const account=editor.locator('#edit-account'), product=await account.inputValue();
+  const category=editor.locator('#edit-category');
+  await category.selectOption({index:1});
+  const selectedCategory=await category.inputValue();
+
+  await mode.press('Space');
+  await expect(mode).toBeFocused();
+  await expect(mode).toBeChecked();
+  await expect(editor).toHaveAccessibleName('Nuovo movimento previsto');
+  await expect(editor.locator('[type=submit]')).toHaveText('Salva previsione');
+  await expect(amount).toHaveValue('12,');
+  await expect(note).toBeDisabled();
+  await expect(note).toHaveValue('');
+  await mode.press('Space');
+  await expect(mode).toBeFocused();
+  await expect(note).toBeEnabled();
+  await expect(note).toHaveValue('');
+  await mode.press('Space');
+  await expect(account).toHaveValue(product);
+  await expect(category).toHaveValue(selectedCategory);
+  await expect(editor.locator('#edit-date')).toHaveValue('2026-12-15');
+  await expect(editor.locator('#edit-description')).toHaveValue('Synthetic shared draft');
+  assert.deepEqual(await runtime.control('ORACLE','oracle'),before);
+  await amount.fill('12,34');
+  await editor.locator('[type=submit]').press('Enter');
+  await expect(editor).toBeHidden();
+  const after=await runtime.control('ORACLE','oracle');
+  assert.equal(after.revision,before.revision+1);
+  assert.deepEqual(after.transactions,before.transactions);
+  const added=after.planned.find(row=>row.description==='Synthetic shared draft');
+  assert.ok(added);
+  assert.deepEqual([added.product_id,added.amount_minor,added.date],[product,-1234,'2026-12-15']);
+  const writes=observed.calls.filter(call=>call.method==='POST'&&/^\/api\/(plans|transactions)\/save$/.test(call.path));
+  assert.deepEqual(writes.map(call=>call.path),['/api/plans/save']);
+
+  await view.click();
+  await page.locator('#new-plan').click();
+  await expect(mode).toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.locator('#planned-body tr').filter({hasText:'Synthetic shared draft'}).locator('[data-plan-edit]').click();
+  await expect(mode).toBeHidden();
+  await expect(mode).toBeDisabled();
+  await expect(editor.locator('#edit-description')).toHaveValue('Synthetic shared draft');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await runtime.control('ORACLE','oracle'),after);
+  await assertClean(page,observed);
+ }finally{await v.close();}
 });
 
 test('Crop bounds preserve pixels and cancelling pending PNG encoding never uploads', async () => {

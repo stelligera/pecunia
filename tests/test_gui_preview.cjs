@@ -320,7 +320,7 @@ test("Date inputs expose the Remix calendar button, which alone opens the native
     await page.keyboard.press("Escape");
     await page.locator("[data-view=dashboard]").click();
     await page.locator("#new-plan").click();
-    await check(page.locator("#planned-date"),"planned-date");
+    await check(page.locator("#edit-date"),"edit-date");
     await page.keyboard.press("Escape");
     await page.locator("[data-view=settings]").click();
     await page.locator("[data-open-opening]").first().click();
@@ -333,8 +333,8 @@ test("Planned and actual transfer forms keep distinct products and responsive fi
     await run({locale:"it-IT",viewport:{width,height:844},colorScheme:theme},"multiple",async page=>{
       await page.locator(".definitive-access button.primary").click();
       const checkLayout=async prefix=>{
-        const field=id=>page.locator("#"+prefix+"-"+id);
-        const kind=field("kind"),origin=field(prefix==="planned"?"product":"account"),dest=field("destination");
+        const field=id=>page.locator("#edit-"+id);
+        const kind=field("kind"),origin=field("account"),dest=field("destination");
         const original=await kind.evaluate(el=>[...el.closest(".form-grid").children].map(label=>label.querySelector("input, select")?.id));
         for(const type of ["income","expense"]){
           await kind.selectOption(type);
@@ -343,8 +343,7 @@ test("Planned and actual transfer forms keep distinct products and responsive fi
           assert.equal(await field("product-label").innerText(),type==="income"?"Prodotto destinatario":"Prodotto di origine");
           const order=await kind.evaluate(el=>[...el.closest(".form-grid").children]
             .filter(label=>label.getClientRects().length).map(label=>label.querySelector("input, select, textarea")?.id));
-          assert.deepEqual(order.slice(0,6),[prefix+"-kind",prefix==="planned"?"planned-product":"edit-account",
-            prefix+"-date",prefix+"-amount",prefix+"-category",prefix+"-description"]);
+          assert.deepEqual(order.slice(0,6),["edit-kind","edit-account","edit-date","edit-amount","edit-category","edit-description"]);
           const box=input=>input.locator("xpath=ancestor::*[self::label or contains(concat(' ',@class,' '),' date-field ')][1]").boundingBox();
           const [typeBox,product,date,amount,category,description]=await Promise.all(
             [kind,origin,field("date"),field("amount"),field("category"),field("description")].map(box));
@@ -362,7 +361,7 @@ test("Planned and actual transfer forms keep distinct products and responsive fi
         assert.equal(await field("category").isVisible(),false);
         assert.equal(await field("product-label").innerText(),"Prodotto di origine");
         assert.deepEqual(await kind.evaluate(el=>[...el.closest(".form-grid").children].slice(0,5).map(label=>label.querySelector("input, select")?.id)),
-          [prefix+"-kind",prefix==="planned"?"planned-product":"edit-account",prefix+"-destination",prefix+"-date",prefix+"-amount"]);
+          ["edit-kind","edit-account","edit-destination","edit-date","edit-amount"]);
         const [source,target,date,amount]=await Promise.all([origin,dest,field("date"),field("amount")].map(input=>input.locator("xpath=ancestor::*[self::label or contains(concat(' ',@class,' '),' date-field ')][1]").boundingBox()));
         for(const [left,right] of [[source,target],[date,amount]]){
           assert.ok(left.x+left.width<=right.x&&Math.abs(left.y-right.y)<1&&Math.abs(left.width-right.width)<1,
@@ -385,14 +384,14 @@ test("Planned and actual transfer forms keep distinct products and responsive fi
         assert.deepEqual(await kind.evaluate(el=>[...el.closest(".form-grid").children].map(label=>label.querySelector("input, select")?.id)),original);
       };
       await page.locator("#new-plan").click();
-      await expect(page.locator("#planned-suggestions")).toBeChecked();
+      await expect(page.locator("#edit-planned")).toBeChecked();
       await expect(page.locator("#planned-transfer-help")).toHaveCount(0);
       await expect(page.locator("#planned-status-help")).toHaveCount(0);
       await checkLayout("planned");
       await page.keyboard.press("Escape");
       await page.locator("#planned-body [data-plan-edit]").first().click();
-      await page.locator("#planned-kind").selectOption("transfer");
-      assert.equal(await page.locator("#planned-destination").isVisible(),true);
+      await page.locator("#edit-kind").selectOption("transfer");
+      assert.equal(await page.locator("#edit-destination").isVisible(),true);
       await page.keyboard.press("Escape");
       await page.locator("[data-view=transactions]").click();
       await page.locator("#new-movement").click();
@@ -422,7 +421,7 @@ test("Planned row distinguishes pointer hover from restored keyboard focus",asyn
     await page.locator(".definitive-access button.primary").click();
     const edit=page.locator("#planned-body [data-plan-edit]").first();
     const row=edit.locator("xpath=ancestor::tr");
-    const dialog=page.locator("#planned-dialog");
+    const dialog=page.locator("#edit-dialog");
     const background=()=>row.evaluate(el=>getComputedStyle(el).backgroundColor);
     await edit.hover();
     await settleMotion(page,'#planned-body tr');
@@ -430,9 +429,9 @@ test("Planned row distinguishes pointer hover from restored keyboard focus",asyn
     await edit.click();
     await settleMotion(page);
     assert.equal((await dialog.boundingBox()).width,640);
-    assert.equal(await dialog.locator(".dialog-scroll > p:first-child").innerText(),"Indica tipo, data e importo del movimento che vuoi pianificare.");
+    assert.equal(await dialog.locator("#edit-intro").innerText(),"Indica tipo, data e importo del movimento che vuoi pianificare.");
     await shot(page,"planned-edit-it-light");
-    await dialog.locator("#close-planned").click();
+    await dialog.locator("#close-edit").click();
     await expect(edit).toBeFocused();
     const state=await row.evaluate(el=>({
       hover:el.matches(":hover"), focus:el.matches(":focus-within"),

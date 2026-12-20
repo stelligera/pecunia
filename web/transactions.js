@@ -1,6 +1,6 @@
 import {updateStickyFooter,displayText,localError,
   notifyError,
-  validateEditorText, $, accountingModal, actionMarkup, ask, clearError, clearFieldValidation, showFieldValidation, consentForm, effectRows, esc, fmtDate, formatAmountInput, formatMinor, guarded, hasFiscalDeduction, list, money, movementLabel, options, parseAmount, positiveAmount, productSupports, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setView, showError, summaryTable, text, toast
+  validateEditorText, $, accountingModal, actionMarkup, ask, clearError, clearFieldValidation, showFieldValidation, consentForm, effectRows, esc, fmtDate, formatAmountInput, formatMinor, guarded, hasFiscalDeduction, list, money, movementLabel, parseAmount, positiveAmount, productTypeLabel, productSupports, productTypes, productsForConfig, remixIcon, rowLine, safeMinor, setView, showError, summaryTable, text, toast
 }
 from './ui.js';
 import {I18n,
@@ -11,6 +11,7 @@ import {
   UNGROUPED_SCOPE, assertCurrent, capture, failure, hasLinkedPlan, minor, native, ordinaryPayload, present, product, read, refresh, revision, rows, state, write
 }
 from './state.js';
+import {generation} from './api.js';
 import {bindTableSort,bindTableResize} from './tables.js';
 // Bulk selection.
 let bulkActive=false;
@@ -24,9 +25,8 @@ let filtered=[];
 let transactionView=null;
 let transactionSort=null;
 let transactionResize=null;
-let editRevision=null;
+let movementEditor=null;
 let searchTimer=null;
-let editSequence=0;
 async function saveMovement(body){
   if(body.kind!=='transfer'){
     const payload=ordinaryPayload(body),old=native.movements.find(row=>row.id===body.id);
@@ -77,11 +77,13 @@ async function saveMovement(body){
   });
 }
 async function openDeletion(ids,bulkRequest=null){
+  const opening=movementEditor;
   const owner=capture(),result=await read('/api/transactions/delete/preview',{
     ids:[...ids]
   },owner),effects=result.preview;
   // The selection changed, or a newer bulk preview was requested, while this one loaded.
   if(bulkRequest!==null&&bulkRequest!==bulkSequence)throw failure('view.superseded');
+  if(opening&&!isOpenEditor(opening))throw failure("view.superseded");
   if(effects.revision!==owner.revision)throw failure('data.conflict');
   const selected=effects.movements_to_delete.map(row=>row.id);
   accountingModal('transactions.bulk.delete_selected','transactions.dialog_context',(parent,dialog)=>{
@@ -92,7 +94,8 @@ async function openDeletion(ids,bulkRequest=null){
         assertCurrent(owner);await write('/api/transactions/delete/confirm',{
           expected_revision:effects.revision,as_of_date:effects.as_of_date,ids:selected
         });
-          $('edit-dialog')?.close();await refresh();
+        if(isOpenEditor(opening))$("edit-dialog").close();
+        await refresh();
       }
     });
   });
@@ -120,6 +123,7 @@ function openLink(){
   });
 }
 function openUnlink(rows){
+  const opening=movementEditor;
   const transfers=new Set(rows.map(row=>row.transfer_id));
   if(rows.length===0||transfers.size!==1||transfers.has(null)||transfers.has(undefined))throw failure('transfer.unlink_mixed');
   const transfer_id=rows[0].transfer_id,owner=capture(),sides=native.movements.filter(row=>row.transfer_id===transfer_id);
@@ -143,7 +147,9 @@ function openUnlink(rows){
       key:'transactions.unlink.confirm',consentKey:'common.actions.confirm_changes',submit:async()=>{
         assertCurrent(owner);await write('/api/transfers/unlink',{
           expected_revision:owner.revision,transfer_id
-        });$('edit-dialog')?.close();await refresh();
+        });
+        if(isOpenEditor(opening))$("edit-dialog").close();
+        await refresh();
       }
     });
   });
@@ -253,83 +259,173 @@ function renderTransactions(options={
   renderBulkControls();
   transactionResize?.render();
 }
+function requirePlanning(){
+  if(!state.capabilities?.planning)throw localError(undefined,"plans.restart_and_reload");
+}
 function openEdit(id){
-  const r=state.rows.find(r=>r.id===id);
-  // Every new actual movement opens here, from Movements or the Dashboard. A movement always belongs to a product,
-  // so without one the editor stays closed; hiding the Dashboard actions alone is not the guard.
-  if(!r&&!productsForConfig().length)throw localError(undefined,"transactions.editor.product_required");
-  const sequence=++editSequence;
-  editRevision=state.data_revision;
-  I18n.applyResolvedText($("edit-title"),r?I18n.present("transactions.editor.edit_title"):I18n.present("transactions.editor.new_title"));
-  $("edit-id").value=r?.id||"";
-  $("edit-date").type="date";
-  $("edit-date").value=r?.date||new Date().toLocaleDateString("sv-SE");
-  $("edit-amount").value=r?formatAmountInput(Math.abs(r.amount_minor)):"";
-  I18n.applyHTML($("edit-account"),options(state.config.accounts,null,r?.account||state.config.accounts[0]));
-  I18n.applyHTML($("edit-category"),options(state.config.categories,I18n.present("categories.uncategorised"),r?.category||""));
-  $("edit-description").value=r?.description||"";
-  $("edit-note").value=r?(r.note||""):"";
-  $("edit-kind").value=r?.kind||"expense";
-  $("edit-deduction-enabled").checked=r?hasFiscalDeduction(r):false;
-  $("edit-deduction-amount").value=r?.fiscal_deduction_enabled?formatAmountInput(r.fiscal_deduction_minor):"";
-  const pairId=r?.paired_id||(r?.transfer_pair_id);
-  const pair=pairId?state.rows.find(row=>row.id===pairId):null;
-  const incoming=r?.kind==="transfer"&&r.amount_minor>0;
-  if(incoming&&pair)$("edit-account").value=pair.account;
-  I18n.applyHTML($("edit-destination"),options(state.config.accounts,I18n.present("transactions.editor.choose_destination"),incoming?r?.account:pair?.account||""));
-  updateMovementFields("edit");
-  $("delete-movement").hidden=!r;
-  $("unlink-movement").hidden=!(r?.kind==="transfer"&&(r.transfer_id||r.transfer_pair_id));
-  $("edit-provenance").open=false;
-  $("edit-provenance").hidden=!r;
-  I18n.applyResolvedText($("edit-source-details"),r?I18n.join([r.source_file?I18n.present("transactions.source.file",{
-    file:r.source_file
-  }):"",sourceLocation(r.source_row,true)].filter(Boolean),"\n"):{text:"",language:null});
-  clearError("edit-error");
-  $("edit-dialog").showModal();
-  updateStickyFooter($("edit-form"));
-  if(r?.import_batch_id){
-    const owner=capture(editRevision);
-    // Movement snapshots carry the source row and batch ID. Read the filename
-    // from the existing native batch reader, never from the source bank file.
+  openMovementEditor(state.rows.find(row=>row.id===id),false);
+}
+function openPlannedEdit(id=""){
+  requirePlanning();
+  const plan=state.planned.find(row=>row.id===id);
+  if(id&&!plan)throw localError(undefined,"plans.editor.not_found");
+  if(plan?.transaction_id)throw localError(undefined,"plans.unmatch.first");
+  openMovementEditor(plan,true);
+}
+function openMovementEditor(record,planned){
+  const dialog=$("edit-dialog");
+  if(dialog.open)return;
+  const products=productsForConfig();
+  if(!record&&!products.length)throw localError(undefined,"transactions.editor.product_required");
+  const opening={id:record?.id||"",planned,owner:capture(),saving:false};
+  movementEditor=opening;
+  clearMovementValidation();
+  const form=$("edit-form"), mode=$("edit-planned");
+  $("edit-mode-field").hidden=Boolean(record)||!state.capabilities?.planning;
+  mode.disabled=$("edit-mode-field").hidden;
+  form.querySelector("[type=submit]").disabled=false;
+  $("edit-id").value=opening.id;
+  $("edit-date").value=record?.date||new Date().toLocaleDateString("sv-SE");
+  $("edit-amount").value=record?formatAmountInput(Math.abs(record.amount_minor)):"";
+  $("edit-kind").value=record?.kind||"expense";
+  $("edit-description").value=record?.description||"";
+  const pairId=record?.paired_id||record?.transfer_pair_id;
+  const pair=(planned?state.planned:state.rows).find(row=>row.id===pairId);
+  const incoming=record?.kind==="transfer"&&record.amount_minor>0;
+  setMovementOptions(incoming&&pair?pair.product_id:record?.product_id||products[0]?.id,
+    incoming?record.product_id:pair?.product_id||"",record?.category_id||"uncategorised");
+  applyMovementMode();
+  $("edit-note").value=planned?"":record?.note||"";
+  $("edit-deduction-enabled").checked=!planned&&Boolean(record&&hasFiscalDeduction(record));
+  $("edit-deduction-amount").value=!planned&&record?.fiscal_deduction_enabled?formatAmountInput(record.fiscal_deduction_minor):"";
+  $("delete-movement").hidden=planned||!record;
+  $("unlink-movement").hidden=planned||!(record?.kind==="transfer"&&(record.transfer_id||record.transfer_pair_id));
+  $("delete-movement").disabled=false;
+  $("unlink-movement").disabled=false;
+  const provenance=$("edit-provenance");
+  provenance.open=false;
+  provenance.hidden=planned||!record;
+  const source=$("edit-source-details");
+  source.replaceChildren();
+  if(!planned&&record)I18n.applyResolvedText(source,I18n.join([record.source_file?I18n.present("transactions.source.file",{
+    file:record.source_file
+  }):"",sourceLocation(record.source_row,true)].filter(Boolean),"\n"));
+
+  updateMovementFields();
+  dialog.showModal();
+  if(!dialog.open){movementEditor=null;return;}
+  updateStickyFooter(form);
+  if(!planned&&record?.import_batch_id){
+    // Use the authoritative batch name and discard a read for a closed or replaced editor.
     guarded(async()=>{
-      const result=await read('/api/imports',undefined,owner);
-      if(sequence!==editSequence||!$("edit-dialog").open)return;
-      const batch=result.batches.find(batch=>batch.id===r.import_batch_id);
+      let result;
+      try{result=await read('/api/imports',undefined,opening.owner);}
+      catch(error){if(!isOpenEditor(opening))return;throw error;}
+      if(!isOpenEditor(opening))return;
+      const batch=result.batches.find(batch=>batch.id===record.import_batch_id);
       if(!batch)throw failure('data.conflict');
-      I18n.applyResolvedText($("edit-source-details"),I18n.join([I18n.present('transactions.source.file',{file:batch.file_name}),
-        sourceLocation(batch.sheet_name?batch.sheet_name+':'+r.source_row:r.source_row,true)].filter(Boolean),'\n'));
+      I18n.applyResolvedText(source,I18n.join([I18n.present('transactions.source.file',{file:batch.file_name}),
+        sourceLocation(batch.sheet_name?batch.sheet_name+':'+record.source_row:record.source_row,true)],'\n'));
     });
   }
 }
-function updateMovementLayout(prefix,transfer){
-  const kind=$(prefix+"-kind").closest("label");
-  const origin=$(prefix==="edit"?"edit-account":"planned-product");
-  const destination=$(prefix+"-destination");
-  const category=$(prefix+"-category").closest("label");
-  const grid=kind.parentElement;
+function isOpenEditor(opening){
+  return Boolean(opening&&movementEditor===opening&&$("edit-dialog").open);
+}
+function clearMovementValidation(){
+  clearError("edit-error");
+  const status=$("edit-selection-status");
+  status.replaceChildren();
+  status.classList.add("sr-only");
+  for(const field of $("edit-form").elements){
+    clearFieldValidation(field);
+    if(field.getAttribute("aria-describedby")==="edit-error"){
+      field.removeAttribute("aria-describedby");
+      field.removeAttribute("aria-invalid");
+    }
+  }
+}
+function setMovementOptions(account,destination,category){
+  const products=productsForConfig(), planned=movementEditor.planned;
+  const origin=$("edit-account"), target=$("edit-destination"), classification=$("edit-category");
+  const emptyProduct=I18n.option("common.fields.product","");
+  emptyProduct.disabled=true;
+  emptyProduct.hidden=true;
+  origin.replaceChildren(emptyProduct,...products.map(p=>new Option(planned?p.name+" · "+productTypeLabel(p.type):p.name,p.id)));
+  target.replaceChildren(I18n.option("transactions.editor.choose_destination",""),...products.map(p=>new Option(p.name,p.id)));
+  classification.replaceChildren(I18n.option("categories.uncategorised","uncategorised"),
+    ...native.settings.categories.map(item=>new Option(item.name,item.id)));
+  origin.value=account||"";
+  target.value=products.some(p=>p.id===destination)?destination:"";
+  classification.value=category;
+  const categoryUnavailable=!classification.value;
+  if(categoryUnavailable){
+    // Choosing Uncategorised remains valid, but losing a selection requires a new choice.
+    const emptyCategory=I18n.option("common.fields.category","");
+    emptyCategory.disabled=true;
+    emptyCategory.hidden=true;
+    classification.prepend(emptyCategory);
+    classification.value="";
+  }
+  return Boolean((account&&!origin.value)||(destination&&!target.value)||(category&&categoryUnavailable));
+}
+function applyMovementMode(){
+  const {planned,id}=movementEditor;
+  $("edit-form").toggleAttribute("data-planned",planned);
+  $("edit-planned").checked=planned;
+  $("edit-note-field").hidden=planned;
+  $("edit-note").disabled=planned;
+  I18n.applyAttributes($("edit-amount"),{title:planned?{text:"",language:null}:"validation.amount_positive"});
+  I18n.applyText($("edit-title"),planned?(id?"plans.editor.edit_title":"plans.editor.new_title"):
+    (id?"transactions.editor.edit_title":"transactions.editor.new_title"));
+  I18n.applyText($("edit-context"),planned?"plans.dialog_context":"transactions.dialog_context");
+  I18n.applyText($("edit-intro"),planned?"plans.editor.intro":"transactions.editor.intro");
+  I18n.applyText($("edit-date-label"),planned?"plans.fields.planned_date":"common.fields.date");
+  I18n.applyText($("edit-save-label"),planned?(id?"plans.editor.save":"plans.editor.save_new"):
+    (id?"transactions.editor.save":"common.actions.save"));
+}
+function changeMovementMode(){
+  const opening=movementEditor, mode=$("edit-planned");
+  if(!isOpenEditor(opening)||opening.id||opening.saving||mode.disabled)return;
+  opening.planned=mode.checked;
+  clearMovementValidation();
+  const lostSelection=setMovementOptions($("edit-account").value,$("edit-destination").value,$("edit-category").value);
+  $("edit-note").value="";
+  $("edit-deduction-enabled").checked=false;
+  $("edit-deduction-amount").value="";
+  applyMovementMode();
+  updateMovementFields();
+  if(lostSelection){
+    const status=$("edit-selection-status");
+    status.classList.remove("sr-only");
+    I18n.applyText(status,"transactions.editor.selection_unavailable");
+  }
+  updateStickyFooter($("edit-form"));
+}
+function updateMovementFields(){
+  const kind=$("edit-kind"), origin=$("edit-account"), destination=$("edit-destination"), category=$("edit-category");
+  const transfer=kind.value==="transfer", grid=kind.closest(".form-grid");
   if(!grid.classList.contains("preview-movement-fields")||grid.classList.contains("preview-transfer-fields")!==transfer){
-    const products=origin.closest("label"),target=destination.closest("label");
-    const date=$(prefix+"-date").closest(".date-field"),amount=$(prefix+"-amount").closest("label");
-    if(transfer)kind.after(products,target,date,amount);
+    const typeField=kind.closest("label"), productField=origin.closest("label"), targetField=destination.closest("label");
+    const date=$("edit-date").closest(".date-field"), amount=$("edit-amount").closest("label");
+    if(transfer)typeField.after(productField,targetField,date,amount);
     else {
-      kind.after(products,date,amount,category);
-      category.after(target);
+      typeField.after(productField,date,amount,category.closest("label"));
+      category.closest("label").after(targetField);
     }
     grid.classList.add("preview-movement-fields");
     grid.classList.toggle("preview-transfer-fields",transfer);
   }
-  category.hidden=transfer;
+  I18n.applyText($("edit-product-label"),kind.value==="income"?"transactions.editor.destination_product":"transactions.editor.source_product");
+  category.closest("label").hidden=transfer;
+  category.disabled=transfer;
+  category.required=!transfer&&!category.value;
+  $("edit-destination-field").hidden=!transfer;
+  destination.disabled=!transfer;
+  destination.required=transfer;
   if(transfer&&destination.value===origin.value)destination.value="";
   for(const option of destination.options)option.disabled=transfer&&option.value!==""&&option.value===origin.value;
-}
-function updateMovementFields(prefix){
-  const transfer=$(prefix+"-kind").value==="transfer";
-  I18n.applyResolvedText($(prefix+"-product-label"),I18n.present($(prefix+"-kind").value==="income"?"transactions.editor.destination_product":"transactions.editor.source_product"));
-  $(prefix+"-destination-field").hidden=!transfer;
-  $(prefix+"-destination").required=transfer;
-  updateMovementLayout(prefix,transfer);
-  if(prefix==="edit")updateDeductionFields();
+  updateDeductionFields();
 }
 function sourceLocation(value,withLanguage=false){
   if(!value){const shown=I18n.present('transactions.source.manual');return withLanguage?shown:shown.text;}
@@ -339,10 +435,11 @@ function sourceLocation(value,withLanguage=false){
   return withLanguage?shown:shown.text;
 }
 function updateDeductionFields(){
-  $("edit-deduction-enabled").closest(".deduction-fields").hidden=$("edit-kind").value!=="expense";
+  const applicable=!movementEditor.planned&&$("edit-kind").value==="expense";
+  $("edit-deduction-enabled").closest(".deduction-fields").hidden=!applicable;
   let outgoing=false;
   try{
-    outgoing=productSupports($("edit-account").value,"supports_deductions")&&$("edit-kind").value==="expense"&&positiveAmount($("edit-amount").value)>0;
+    outgoing=applicable&&productSupports($("edit-account").value,"supports_deductions")&&positiveAmount($("edit-amount").value)>0;
   }catch{
   }
   $("edit-deduction-enabled").disabled=!outgoing;
@@ -399,45 +496,70 @@ function showDeductionMovements(){
   page=0;
   setView("transactions");
 }
-async function saveEdit(event){
+async function saveEdit(event,savePlan){
   event.preventDefault();
-  const button=event.submitter||$("edit-form").querySelector("[type=submit]");
-  if(button.disabled)return;
-  clearError("edit-error");
+  const opening=movementEditor;
+  if(!isOpenEditor(opening)||opening.saving)return;
+  const {planned,owner,id}=opening;
+  const button=$("edit-form").querySelector("[type=submit]"),mode=$("edit-planned");
+  clearMovementValidation();
+  opening.saving=true;
   button.disabled=true;
+  mode.disabled=true;
+  $("delete-movement").disabled=true;
+  $("unlink-movement").disabled=true;
   let refused=false;
   try{
-    validateEditorText($("edit-description"),$("edit-note"));
-    const old=state.rows.find(r=>r.id===$("edit-id").value);
+    validateEditorText($("edit-description"),planned?null:$("edit-note"));
+    if(planned)requirePlanning();
     if(!state.capabilities?.unsigned_manual_amounts)throw localError(undefined,"transactions.editor.restart_required");
-    if($("edit-kind").value==="transfer"&&$("edit-account").value===$("edit-destination").value)throw localError(undefined,"transactions.editor.distinct_products");
-    if(!state.capabilities?.fiscal_deductions&&($("edit-deduction-enabled").checked||old?.fiscal_deduction_enabled))throw localError(undefined,"transactions.editor.deduction_restart_required");
-    try{
-      await saveMovement({
-        ...({
-          expected_revision:editRevision
-        }),id:$("edit-id").value,date:$("edit-date").value,
-        input_amount_minor:positiveAmount($("edit-amount").value),
-        destination:$("edit-kind").value==="transfer"?$("edit-destination").value:null,account:$("edit-account").value,category:$("edit-category").value,kind:$("edit-kind").value,description:$("edit-description").value,note:$("edit-note").value,...deductionEditValues()
-      });
-    }catch(error){
-      // A conflict without its own message is the local revision check: this draft was opened on older data and
-      // nothing was sent now. mutate() names every refusal of a write that was really sent, so an uncertain earlier
-      // outcome is never restated or denied here.
-      if(error.code==="data.conflict"&&!error.messageKey)error.messageKey="transactions.editor.stale_draft";
-      throw error;
+    const kind=$("edit-kind").value,account=$("edit-account").value;
+    const destination=kind==="transfer"?$("edit-destination").value:null;
+    if(destination===account)throw localError(undefined,"transactions.editor.distinct_products");
+    const category=$("edit-category").value;
+    const fields={
+      expected_revision:owner.revision,date:$("edit-date").value,
+      input_amount_minor:positiveAmount($("edit-amount").value),destination,account,
+      category:kind==="transfer"||category==="uncategorised"?"":category,kind,description:$("edit-description").value
+    };
+    if(planned){
+      await savePlan({...fields,id:id||null});
+    }else{
+      const old=state.rows.find(row=>row.id===id);
+      if(!state.capabilities?.fiscal_deductions&&($("edit-deduction-enabled").checked||old?.fiscal_deduction_enabled))
+        throw localError(undefined,"transactions.editor.deduction_restart_required");
+      try{
+        await saveMovement({...fields,id,note:$("edit-note").value,...deductionEditValues()});
+      }catch(error){
+        // A conflict without a message is the local revision check. The transport names
+        // every refusal of a sent write, including a potentially uncertain earlier outcome.
+        if(error.code==="data.conflict"&&!error.messageKey)error.messageKey="transactions.editor.stale_draft";
+        throw error;
+      }
     }
-    $("edit-dialog").close();
-    await refresh();
-    toast(I18n.present("transactions.editor.saved"),'success');
-  }catch(e){
-    refused=true;
-    showError(e,"edit-error");
+    if(isOpenEditor(opening))$("edit-dialog").close();
+    await refresh(owner.profile);
+    if(owner.generation!==generation)return;
+    toast(I18n.present(planned?"plans.editor.saved":"transactions.editor.saved"),'success');
+  }catch(error){
+    if(["view.superseded","action.cancelled"].includes(error.code))return;
+    if(isOpenEditor(opening)){
+      refused=true;
+      if(!error.reported)showError(error,"edit-error");
+    }else if(!error.reported&&owner.generation===generation&&native?.profile.id===owner.profile){
+      // A late outcome belongs to the submitted write, not to the next draft's alert.
+      toast(error,"error",{owner:null,persistent:true});
+    }
   }finally{
-    button.disabled=false;
-    // Disabling the focused Save makes Chromium move focus to the body. When the save is refused and the editor is
-    // still open, focus goes back to Save; a control the user has focused meanwhile keeps it.
-    if(refused&&$("edit-dialog").open&&(document.activeElement===null||document.activeElement===document.body))button.focus();
+    opening.saving=false;
+    if(isOpenEditor(opening)){
+      button.disabled=false;
+      mode.disabled=$("edit-mode-field").hidden;
+      $("delete-movement").disabled=false;
+      $("unlink-movement").disabled=false;
+      // Preserve focus chosen while saving and recover the browser's fallback to body.
+      if(refused&&document.activeElement===document.body)button.focus();
+    }
   }
 }
 function updateTransactionFilters(){
@@ -507,7 +629,7 @@ function renderBulkControls(){
   $("bulk-select-page").indeterminate=count>0&&count<visible.length;
   $("bulk-select-page").disabled=!visible.length;
 }
-function bindTransactionsEvents(){
+function bindTransactionsEvents(savePlan){
   transactionResize=bindTableResize($('transactions-body').closest('table'),{
     rows:()=>filtered,fixed:{0:38},equal:[['date','actions'],['kind','amount']],
     shares:{description:1,category:1,product:1},
@@ -541,18 +663,11 @@ function bindTransactionsEvents(){
   $('bulk-link-transfer')?.addEventListener('click',run(openLink));
   $('bulk-unlink-transfer')?.addEventListener('click',run(()=>openUnlink(selectedRows())));
   $('unlink-movement')?.addEventListener('click',run(()=>openUnlink(rows().filter(row=>row.id===$('edit-id').value))));
-  for(const prefix of ["edit","planned"]){
-    for(const field of ["kind","destination"]){
-      $(prefix+"-"+field).addEventListener("change",()=>updateMovementFields(prefix));
-    }
+  for(const id of ["edit-kind","edit-account","edit-destination","edit-date"]){
+    $(id).addEventListener("change",updateMovementFields);
   }
-  for(const field of ["account","date"]){
-    $("edit-"+field).addEventListener("change",()=>updateMovementFields("edit"));
-  }
-  $("planned-product").addEventListener("change",()=>{
-    updateMovementFields("planned");
-  });
-  $("edit-amount").addEventListener("input",()=>updateMovementFields("edit"));
+  $("edit-amount").addEventListener("input",updateMovementFields);
+  $("edit-planned").addEventListener("change",changeMovementMode);
   $("edit-deduction-enabled").addEventListener("input",updateDeductionFields);
   $("copy-deduction-amount").addEventListener("click",copyDeductionAmount);
   $("filter-search").addEventListener("input",()=>{
@@ -607,7 +722,10 @@ function bindTransactionsEvents(){
     $(id).addEventListener("click",()=>guarded(()=>openEdit()));
   }
   $("close-edit").addEventListener("click",()=>$("edit-dialog").close());
-  $("edit-form").addEventListener("submit",saveEdit);
+  $("edit-dialog").addEventListener("beforetoggle",event=>{
+    if(event.target===$("edit-dialog")&&event.newState==="closed")movementEditor=null;
+  });
+  $("edit-form").addEventListener("submit",event=>saveEdit(event,savePlan));
   $("delete-movement").addEventListener("click",()=>guarded(()=>openDeletion([$("edit-id").value])));
   $("transactions-body").addEventListener("focusin",event=>{
     const action=event.target.closest(".movement-actions button");if(!action)return;
@@ -647,8 +765,9 @@ function clearTransactions({render=true}={}) {
   transactionResize?.clear();
   // Keep invalidation and clearing on terminal shutdown without rebuilding the hidden bulk button.
   resetMovementFilters({render});
-  editRevision = null;
-  editSequence++;
+  movementEditor=null;
+  clearMovementValidation();
+  $("edit-form").reset();
   transactionView = null;
   filtered = [];
   bulkSelection.clear();
@@ -657,5 +776,5 @@ function clearTransactions({render=true}={}) {
   clearTimeout(searchTimer);
 }
 export {
-  renderTransactionFilters, showCategoryMovements, currentTransactionView, saveMovement, bindTransactionsEvents, clearBulkSelection, clearTransactions, filteredTotals, getFiltered, openDeletion, openEdit, renderTransactions, showDeductionMovements, sourceLocation, updateMovementFields
+  renderTransactionFilters, showCategoryMovements, currentTransactionView, saveMovement, bindTransactionsEvents, clearBulkSelection, clearTransactions, filteredTotals, getFiltered, openDeletion, openEdit, renderTransactions, showDeductionMovements, sourceLocation, openPlannedEdit, requirePlanning
 };

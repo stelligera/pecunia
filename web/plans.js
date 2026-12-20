@@ -1,6 +1,6 @@
 import {updateStickyFooter,localError,
   notifyError,
-  validateEditorText, $, accountingModal, clearError, confirmDeletion, consentForm, currentView, errorMessage, esc, field, fmtDate, formatAmountInput, guarded, heading, input, list, monetary, money, movementLabel, options, positiveAmount, productFor, productTypeLabel, productsForConfig, remixIcon, rowLine, safeMinor, showError, text, toast
+  $, accountingModal, clearError, confirmDeletion, consentForm, currentView, errorMessage, esc, field, fmtDate, formatAmountInput, guarded, heading, input, list, monetary, money, movementLabel, positiveAmount, remixIcon, rowLine, safeMinor, showError, text, toast
 }
 from './ui.js';
 import {
@@ -13,11 +13,11 @@ import {
 from './state.js';
 import {generation} from './api.js';
 import {
-  updateMovementFields
+  openPlannedEdit, requirePlanning
 }
 from './transactions.js';
 import {bindTableSort,bindTableResize} from './tables.js';
-let plannedRevision=null,planMatch=null,matchCapture=null;
+let planMatch=null,matchCapture=null;
 let plannedSort=null;
 let plannedResize=null;
 const matchPageSize=50;
@@ -179,9 +179,6 @@ function renderForecastStatus(){
   }):""
   ].filter(Boolean)," "));
 }
-function requirePlanning(){
-  if(!state.capabilities?.planning)throw localError(undefined,"plans.restart_and_reload");
-}
 function renderPlans(){
   const plans=plannedSort?plannedSort.sort(state.planned||[]):state.planned||[],today=state.forecast?.today||new Date().toLocaleDateString("sv-SE");
   const pending=plans.filter(p=>!p.transaction_id),overdue=pending.filter(p=>p.date<today).length;
@@ -192,66 +189,14 @@ function renderPlans(){
   }):"");
   $("planned-summary").hidden=!plans.length;
   I18n.applyHTML($("planned-body"),plans.length?plans.map(p=>{
-    const matches=state.plan_candidates?.[p.id]||[],linked=Boolean(p.transaction_id);
-    const status=linked?I18n.present("plans.status.matched_label"):matches.length?I18n.present("plans.status.needs_matching"):p.date<today?I18n.present("plans.status.date_passed"):I18n.present("plans.status.planned");
-    const statusTone=linked?"verified":matches.length?"warning":p.date<today?"error":"info";
-    return `<tr><td class="date-cell">${fmtDate(p.date)}</td><td><span class="planned-description">${esc(p.description)}</span><span class="sub-text">${I18n.markup(p.category||I18n.present("categories.uncategorised"))} · ${I18n.markup(movementLabel(p,true))}</span></td><td>${esc(p.account)}</td><td class="number ${p.amount_minor>0?"income":""}">${money(p.amount_minor)}</td><td><span class="planned-status status-badge" data-status="${statusTone}">${I18n.markup(status)}</span></td><td><div class="planned-actions">${linked?`<button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.unmatch.title")} ${I18n.htmlAttribute("aria-label","plans.unmatch.title")} data-plan-unlink="${esc(p.id)}">${remixIcon("exchange-line")}</button>`:`<button type="button" class="icon-button action-edit" ${I18n.htmlAttribute("title","common.actions.edit")} ${I18n.htmlAttribute("aria-label","common.actions.edit")} data-plan-edit="${esc(p.id)}">${remixIcon("edit-line")}</button><button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.match.title")} ${I18n.htmlAttribute("aria-label","plans.match.title")} data-plan-match="${esc(p.id)}">${remixIcon("exchange-line")}</button>${matches.length?`<button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.match.keep_separate")} ${I18n.htmlAttribute("aria-label","plans.match.keep_separate")} data-plan-distinct="${esc(p.id)}">${remixIcon("list-check-2")}</button>`:""}`}<button type="button" class="icon-button danger-text" ${I18n.htmlAttribute("title","common.actions.delete")} ${I18n.htmlAttribute("aria-label","common.actions.delete")} data-plan-delete="${esc(p.id)}">${remixIcon("delete-bin-line")}</button></div></td></tr>`;
+    const linked=Boolean(p.transaction_id);
+    const status=linked?I18n.present("plans.status.matched_label"):p.date<today?I18n.present("plans.status.date_passed"):I18n.present("plans.status.planned");
+    const statusTone=linked?"verified":p.date<today?"error":"info";
+    return `<tr><td class="date-cell">${fmtDate(p.date)}</td><td><span class="planned-description">${esc(p.description)}</span><span class="sub-text">${I18n.markup(p.category||I18n.present("categories.uncategorised"))} · ${I18n.markup(movementLabel(p,true))}</span></td><td>${esc(p.account)}</td><td class="number ${p.amount_minor>0?"income":""}">${money(p.amount_minor)}</td><td><span class="planned-status status-badge" data-status="${statusTone}">${I18n.markup(status)}</span></td><td><div class="planned-actions">${linked?`<button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.unmatch.title")} ${I18n.htmlAttribute("aria-label","plans.unmatch.title")} data-plan-unlink="${esc(p.id)}">${remixIcon("exchange-line")}</button>`:`<button type="button" class="icon-button action-edit" ${I18n.htmlAttribute("title","common.actions.edit")} ${I18n.htmlAttribute("aria-label","common.actions.edit")} data-plan-edit="${esc(p.id)}">${remixIcon("edit-line")}</button><button type="button" class="icon-button" ${I18n.htmlAttribute("title","plans.match.title")} ${I18n.htmlAttribute("aria-label","plans.match.title")} data-plan-match="${esc(p.id)}">${remixIcon("exchange-line")}</button>`}<button type="button" class="icon-button danger-text" ${I18n.htmlAttribute("title","common.actions.delete")} ${I18n.htmlAttribute("aria-label","common.actions.delete")} data-plan-delete="${esc(p.id)}">${remixIcon("delete-bin-line")}</button></div></td></tr>`;
   }).join(""):`<tr><td colspan="6"><div class="chart-empty">${I18n.html("plans.list.empty")}</div></td></tr>`);
   decoratePlans($("planned-body"),plans);   // Use the engine statuses to keep matching and confirmation separate.
   plannedResize?.render();
 
-}
-function openPlan(id=""){
-  plannedRevision=state.data_revision;
-  requirePlanning();
-  const plan=(state.planned||[]).find(p=>p.id===id);
-  if(id&&!plan)throw localError(undefined,"plans.editor.not_found");
-  if(plan?.transaction_id)throw localError(undefined,"plans.unmatch.first");
-  I18n.applyResolvedText($("planned-title"),plan?I18n.present("plans.editor.edit_title"):I18n.present("plans.editor.new_title"));
-  $("planned-id").value=plan?.id||"";
-  $("planned-date").value=plan?.date||new Date().toLocaleDateString("sv-SE");
-  $("planned-amount").value=plan?formatAmountInput(Math.abs(plan.amount_minor)):"";
-  I18n.applyHTML($("planned-product"),productsForConfig().map(p=>`<option value="${esc(p.id)}"${p.id===plan?.product_id?" selected":""}>${esc(p.name)} · ${esc(productTypeLabel(p.type))}</option>`).join(""));
-  I18n.applyHTML($("planned-category"),options(state.config.categories,I18n.present("categories.uncategorised"),plan?.category||""));
-  $("planned-kind").value=plan?.kind||"expense";
-  $("planned-description").value=plan?.description||"";
-  $("planned-suggestions").checked=plan?Boolean(plan.suggest_matches??true):true;
-  const pair=plan?.paired_id?(state.planned||[]).find(p=>p.id===plan.paired_id):null;
-  if(plan?.kind==="transfer"&&plan.amount_minor>0&&pair)$("planned-product").value=pair.product_id;
-  I18n.applyHTML($("planned-destination"),options(productsForConfig().map(p=>p.id),I18n.present("transactions.editor.choose_destination"),plan?.amount_minor>0?plan.product_id:pair?.product_id||""));
-  // Product option labels are names, values remain stable IDs.
-
-  for(const option of $("planned-destination").options||[])if(option.value)option.textContent=productFor(option.value)?.name||option.value;
-  updateMovementFields("planned");
-  clearError("planned-error");
-  $("planned-dialog").showModal();
-}
-async function savePlanned(event){
-  event.preventDefault();
-  const submitter=event.submitter||$("planned-form").querySelector("[type=submit]");
-  if(submitter.disabled)return;
-  clearError("planned-error");
-  if(submitter)submitter.disabled=true;
-  try{
-    validateEditorText($("planned-description"));
-    requirePlanning();
-    if(!state.capabilities?.unsigned_manual_amounts)throw localError(undefined,"transactions.editor.restart_required");
-    if($("planned-kind").value==="transfer"&&$("planned-product").value===$("planned-destination").value)throw localError(undefined,"transactions.editor.distinct_products");
-    await savePlan({
-      ...({
-        expected_revision:plannedRevision
-      }),id:$("planned-id").value||null,date:$("planned-date").value,
-      input_amount_minor:positiveAmount($("planned-amount").value),destination:$("planned-kind").value==="transfer"?$("planned-destination").value:null,account:$("planned-product").value,
-      category:$("planned-category").value,kind:$("planned-kind").value,description:$("planned-description").value,suggest_matches:$("planned-suggestions").checked
-    });
-    $("planned-dialog").close();
-    await refresh();
-    toast(I18n.present("plans.editor.saved"),'success');
-  }catch(error){
-    showError(error,"planned-error");
-  }finally{
-    if(submitter)submitter.disabled=false;
-  }
 }
 function matchSearchText(value){
   return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase(I18n.locale);
@@ -282,7 +227,7 @@ function renderPlanMatchResults(){
   planMatch.page=Math.min(planMatch.page,pages-1);
   const start=planMatch.page*matchPageSize,selected=$("planned-match-transaction").value;
   I18n.applyHTML($("planned-match-results"),rows.length?rows.slice(start,start+matchPageSize).map(entry=>
-    `<label class="match-option"><input type="radio" name="planned-match-choice" data-match-id="${esc(entry.row.id)}" value="${esc(entry.row.id)}" ${selected===entry.row.id?"checked":""}><span><strong>${esc(entry.row.description)}</strong><span>${esc(fmtDate(entry.row.date))} · ${esc(matchAmount(entry.row.amount_minor))}</span><small>${I18n.html("plans.match.index",{index:entry.index+1})}${entry.suggested?" · "+I18n.html("plans.match.suggested"):""}</small></span></label>`).join(""):`<p class="small-text muted">${I18n.html("plans.match.no_results")}</p>`);
+    `<label class="match-option"><input type="radio" name="planned-match-choice" data-match-id="${esc(entry.row.id)}" value="${esc(entry.row.id)}" ${selected===entry.row.id?"checked":""}><span><strong>${esc(entry.row.description)}</strong><span>${esc(fmtDate(entry.row.date))} · ${esc(matchAmount(entry.row.amount_minor))}</span><small>${I18n.html("plans.match.index",{index:entry.index+1})}</small></span></label>`).join(""):`<p class="small-text muted">${I18n.html("plans.match.no_results")}</p>`);
   I18n.applyResolvedText($("planned-match-results-status"),I18n.present("plans.match.results_range",{
     first:rows.length?start+1:0,last:Math.min(start+matchPageSize,rows.length),count:rows.length
   }));
@@ -302,23 +247,18 @@ async function openPlanMatch(id){
   requirePlanning();
   const plan=(state.planned||[]).find(p=>p.id===id);
   if(!plan||plan.transaction_id)throw localError(undefined,"plans.match.not_available");
-  const used=new Set((state.planned||[]).map(p=>p.transaction_id).filter(Boolean));
-  const today=state.forecast?.today||new Date().toLocaleDateString("sv-SE"),suggested=state.plan_candidates?.[id]||[];
   const baseProfile=activeProfile,baseRevision=state.data_revision;
-  const nativeCandidates=await candidates({
+  const {candidates:rows}=await candidates({
     id,expected_revision:baseRevision
   });
   if(baseProfile!==activeProfile||baseRevision!==state.data_revision)return;
-  const rows=nativeCandidates?nativeCandidates.candidates:state.rows.filter(r=>!used.has(r.id)&&r.product_id===plan.product_id&&r.kind===plan.kind&&
-    (r.amount_minor>0)===(plan.amount_minor>0)&&r.date<=today)
-    .sort((a,b)=>Number(suggested.includes(b.id))-Number(suggested.includes(a.id))||b.date.localeCompare(a.date));
   $("close-planned-match").disabled=false;
   $("planned-match-form").querySelectorAll("input,button").forEach(control=>control.disabled=false);
   $("planned-match-id").value=id;
   $("planned-match-description").textContent=`${fmtDate(plan.date)} · ${plan.description} · ${matchAmount(plan.amount_minor)} · ${plan.account}`;
   planMatch={
     profile:activeProfile,library:generation,revision:baseRevision,trigger:document.activeElement,busy:false,page:0,rows:rows.map((row,index)=>({
-      row,index,suggested:suggested.includes(row.id),search:matchSearchText([row.description,row.date,fmtDate(row.date),money(row.amount_minor),formatAmountInput(row.amount_minor),formatAmountInput(row.amount_minor).replace(",","."),monetary.currency_code].join(" "))
+      row,index,search:matchSearchText([row.description,row.date,fmtDate(row.date),money(row.amount_minor),formatAmountInput(row.amount_minor),formatAmountInput(row.amount_minor).replace(",","."),monetary.currency_code].join(" "))
     }))
   };
   I18n.applyAttribute($("planned-match-search"),"aria-label","plans.match.search_with_currency",{
@@ -447,10 +387,8 @@ function bindPlansEvents(){
   for(const [id,offset] of [["planned-match-previous",-1],["planned-match-next",1]])$(id).addEventListener("click",()=>{
     if(!planMatch||planMatch.busy)return;planMatch.page+=offset;renderPlanMatchResults();$("planned-match-results").querySelector("input")?.focus();
   });
-  $("new-plan").addEventListener("click",()=>guarded(()=>openPlan()));
-  $("planned-form").addEventListener("submit",savePlanned);
+  $("new-plan").addEventListener("click",()=>guarded(()=>openPlannedEdit()));
   $("planned-match-form").addEventListener("submit",savePlanMatch);
-  $("close-planned").addEventListener("click",()=>$("planned-dialog").close());
   $("close-planned-match").addEventListener("click",()=>closePlanMatch());
   $("planned-match-dialog").addEventListener("cancel",event=>{
     event.preventDefault();closePlanMatch();
@@ -464,16 +402,12 @@ function bindPlansEvents(){
     if(!$("planned-match-dialog").open)planMatch=null;
   });
   $("planned-body").addEventListener("click",event=>guarded(async()=>{
-    const button=event.target.closest("[data-plan-edit],[data-plan-delete],[data-plan-match],[data-plan-unlink],[data-plan-distinct]");
+    const button=event.target.closest("[data-plan-edit],[data-plan-delete],[data-plan-match],[data-plan-unlink]");
   if(!button)return;
   const data=button.dataset,expected_revision=state.data_revision;
-  if(data.planEdit!==undefined)return openPlan(data.planEdit);
+  if(data.planEdit!==undefined)return openPlannedEdit(data.planEdit);
   if(data.planMatch!==undefined)return openPlanMatch(data.planMatch);
-  if(data.planDistinct!==undefined){
-      await savePlan({
-        id:data.planDistinct,suggest_matches:false
-      });
-    }else if(data.planDelete!==undefined){
+  if(data.planDelete!==undefined){
       const plan=(state.planned||[]).find(p=>p.id===data.planDelete);
     if(!(await confirmDeletion(I18n.join([I18n.present("plans.delete.question"),...(plan?.paired_id?[I18n.present("plans.delete.one_side")]:[])],"\n\n"))))return;
     await deletePlan({
@@ -516,7 +450,6 @@ async function linkPlan(body) {
 function clearPlans() {
   plannedSort?.clear();
   plannedResize?.clear();
-  plannedRevision = null;
   planMatch = null;
   matchCapture = null;
   const differences = $('definitive-match-differences');

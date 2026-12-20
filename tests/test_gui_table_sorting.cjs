@@ -180,8 +180,8 @@ test('Sort survives filters, paging and edits while selections and filtered expo
   await page.locator('[data-view=dashboard]').click();
   await activate(page,'planned-body','amount','ascending');
   const plan=(await ids(page,'planned-body'))[0];await page.locator('[data-plan-edit="'+plan+'"]').click();
-  await page.locator('#planned-description').fill('Edited planned sort row');
-  await page.locator('#planned-form [type=submit]').click();await expect(page.locator('#planned-dialog')).not.toBeVisible();
+  await page.locator('#edit-description').fill('Edited planned sort row');
+  await page.locator('#edit-form [type=submit]').click();await expect(page.locator('#edit-dialog')).not.toBeVisible();
   await expect(header(page,'planned-body','amount').locator('..')).toHaveAttribute('aria-sort','ascending');
   const afterPlanEdit=await snapshot(page);
   assert.deepEqual(await ids(page,'planned-body'),expected(afterPlanEdit,'planned-body','amount',false,'it-IT'));
