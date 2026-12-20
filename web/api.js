@@ -132,7 +132,7 @@ async function savePreferences(change){
   preferencesBusy=true;
   try{
     const result=await rpc('/api/public/preferences',{
-      ...preferences,...change
+      ...change
     },{
       publicCall:true
     });

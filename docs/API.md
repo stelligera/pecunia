@@ -128,12 +128,20 @@ The allowlist contains 60 API routes (53 `POST`, 7 `GET`), the static root `/` a
 
 ### Instance, access and preferences
 
+`preferences` in bootstrap and save responses contains `theme`, `language` and the boolean `sidebar_collapsed`.
+The save route accepts a non-empty subset of these keys; unknown fields, nulls and non-boolean sidebar values
+(including 0 and 1) are refused. The manager validates and merges against the latest file under its existing lock,
+then uses the existing atomic replacement. No profile session or database write is involved; normal instance,
+Host, Origin and content checks still apply. The existing preference format remains version 1. Files without
+`sidebar_collapsed` read as false without a rewrite; invalid stored sidebar values also read as false. The default
+false is omitted on save. Existing readers ignore the additional key; they may discard it on a later save.
+
 | Method and path | Body or query | Purpose |
 | --- | --- | --- |
 | `POST /api/public/handshake` | `code` | Exchange a launch code for the instance token |
 | `POST /api/instance/launch-code` | none | Issue a launch code (used by a second launch) |
 | `GET /api/public/bootstrap` | none | Profile list, preferences, product version and About facts (`about`: distribution, donation link, fixed project website (`website_url`), automatic-check preference) |
-| `POST /api/public/preferences` | `theme`, `language` | Save the global theme and language |
+| `POST /api/public/preferences` | Non-empty subset of `theme`, `language`, `sidebar_collapsed` | Merge global UI preferences atomically; omitted fields stay unchanged |
 | `POST /api/public/profiles/create` | `name`, `password` (optional), `currency_code` | Create a profile and open it |
 | `POST /api/public/open` | `profile_id`, `password` (optional) | Open a profile; returns the access result |
 | `POST /api/public/profiles/forget` | `profile_id` | Remove a missing profile from the list |

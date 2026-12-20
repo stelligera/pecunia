@@ -45,13 +45,15 @@
        children of body. Its two children keep their original indentation. -->
   <div class="app-shell">
   <aside class="sidebar">
+    <div class="sidebar-heading">
     <a class="brand" href="#dashboard" data-go="dashboard">
       <img class="brand-logo brand-logo-light" src="/assets/logo-light.svg" width="38" height="38" alt="">
       <img class="brand-logo brand-logo-dark" src="/assets/logo-dark.svg" width="38" height="38" alt="">
       <span>Pecunia</span>
     </a>
-    <nav aria-label="Navigazione principale" data-i18n-aria-label="app.navigation.label">
-      <button data-view="dashboard" class="nav-item active">
+    </div>
+    <nav id="sidebar-navigation" aria-label="Navigazione principale" data-i18n-aria-label="app.navigation.label">
+      <button data-view="dashboard" class="nav-item active" aria-current="page">
         <span aria-hidden="true">
           <svg class="ui-icon nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
             <use href="/assets/dashboard-line.svg"></use>
@@ -85,7 +87,12 @@
         <span data-i18n="settings.title">Impostazioni</span>
       </button>
     </nav>
-    <div class="sidebar-bottom">
+    <div class="sidebar-footer">
+    <button id="sidebar-info" type="button" class="icon-button" popovertarget="sidebar-details" hidden
+        aria-label="Informazioni e licenza" data-i18n-aria-label="app.sidebar.information" data-tooltip="sidebar-tooltip">
+      <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="/assets/information-fill.svg"></use></svg>
+    </button>
+    <div id="sidebar-details" class="sidebar-bottom">
       <strong>Pecunia<span id="app-version"></span></strong>
       <p class="project-copyright">© 2026 Flactarus</p>
       <p data-i18n="app.footer.license">Rilasciato sotto licenza</p>
@@ -93,8 +100,14 @@
         <strong data-i18n="app.footer.license_name">GNU GPL v3 o successiva</strong>
       </a>
     </div>
+    <button id="sidebar-toggle" type="button" class="icon-button" aria-expanded="true" aria-controls="sidebar-navigation"
+        aria-label="Comprimi barra laterale" data-i18n-aria-label="app.sidebar.collapse" data-tooltip="sidebar-tooltip">
+      <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="/assets/arrow-left-s-line.svg"></use></svg>
+    </button>
+    </div>
   </aside>
   <main>
+    <div id="sidebar-error" class="notice danger" role="alert" hidden></div>
     <div class="topline"><span id="profile-heading" data-i18n="app.heading">BILANCIO</span><div class="topline-controls"></div></div>
 
     <div id="localization-warning" class="notice danger" role="alert" hidden=""></div>
@@ -1723,6 +1736,7 @@
       </div>
     </div>
   </dialog>
+  <div id="sidebar-tooltip" class="sidebar-tooltip" role="tooltip" popover="manual"></div>
   <dialog id="opening-dialog" class="dialog-shell dialog-aligned modal-standard badge-dialog" aria-labelledby="opening-title">
     <div class="dialog-header">
       <div>

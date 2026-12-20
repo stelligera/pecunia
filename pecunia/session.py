@@ -133,6 +133,7 @@ class SessionBackupSettings:
 
 
 PREFERENCES_FILE = "preferences.json"
+_PREFERENCE_UNSET = object()
 PREFERENCES_LIMIT = 16384
 THEMES = ("light", "dark", "system")
 # Valid languages come from the single registry (web/locales/languages.json); "system" is the unsaved default.
@@ -477,9 +478,14 @@ class SessionManager:
         """Public start-up data (profiles, preferences), read under the same engine lock as session operations."""
         return self._call(self._public_bootstrap)
 
-    def save_public_preferences(self, theme: str, language: str) -> dict:
-        """Save the global theme and language atomically. Needs no session, uses no SQLite, is not user activity."""
-        return self._call(self._save_public_preferences, theme, language)
+    def save_public_preferences(self, theme=_PREFERENCE_UNSET, language=_PREFERENCE_UNSET, **changes) -> dict:
+        """Merge global UI preferences atomically, without SQLite or session activity."""
+        # Existing callers supply theme and language together. HTTP callers may change only one UI preference.
+        if theme is not _PREFERENCE_UNSET:
+            changes["theme"] = theme
+        if language is not _PREFERENCE_UNSET:
+            changes["language"] = language
+        return self._call(self._save_public_preferences, changes)
 
     def save_update_preference(self, automatic: bool) -> dict:
         """Save whether update checks run automatically. Needs no session and is not user activity."""
@@ -543,16 +549,17 @@ class SessionManager:
                 "preferences": preferences, "app_version": APP_VERSION}
 
     def _public_preferences(self):
-        """The global theme and language."""
+        """The global UI preferences, independent of any profile."""
         stored = self._read_preferences()
-        return {"theme": stored["theme"], "language": stored["language"]}
+        return {key: stored[key] for key in ("theme", "language", "sidebar_collapsed")}
 
     def _read_preferences(self):
         # Without a valid saved choice both preferences are "system": the interface follows the system theme and
         # resolves the browser's languages itself (web/i18n.js), using the registry default only when none is
         # registered. Automatic update checks are off unless the user turned them on. The engine never guesses
         # from the server's locale and never rewrites an invalid preference.
-        defaults = {"theme": "system", "language": "system", "update_check_automatic": False,
+        # The sidebar is expanded unless its saved value is exactly true, independently of appearance and updates.
+        defaults = {"theme": "system", "language": "system", "sidebar_collapsed": False, "update_check_automatic": False,
                     "update_check_last_date": None}
         path = self._instance_lock.data_dir / PREFERENCES_FILE
         if profiles._path_kind(path) == "missing":
@@ -582,14 +589,24 @@ class SessionManager:
         last = data.get("update_check_last_date")
         return {"theme": data.get("theme") if data.get("theme") in THEMES else "system",
                 "language": data.get("language") if data.get("language") in ("system", *languages.CODES) else "system",
+                "sidebar_collapsed": data.get("sidebar_collapsed") is True,
                 "update_check_automatic": data.get("update_check_automatic") is True,
                 "update_check_last_date": last if _iso_date(last) else None}
 
-    def _save_public_preferences(self, theme, language):
-        if type(theme) is not str or theme not in THEMES or type(language) is not str or language not in ("system", *languages.CODES):
+    def _save_public_preferences(self, changes):
+        if not changes or changes.keys() - {"theme", "language", "sidebar_collapsed"}:
             raise _error("data.invalid")
-        self._write_preferences({**self._preferences_to_replace(), "theme": theme, "language": language})
-        return {"theme": theme, "language": language}
+        for key, value in changes.items():
+            if key == "sidebar_collapsed":
+                valid = type(value) is bool
+            else:
+                valid = type(value) is str and value in (THEMES if key == "theme" else ("system", *languages.CODES))
+            if not valid:
+                raise _error("data.invalid")
+        # Read, merge and replace under the same manager lock. Unrelated UI changes cannot overwrite each other.
+        stored = {**self._preferences_to_replace(), **changes}
+        self._write_preferences(stored)
+        return {key: stored[key] for key in ("theme", "language", "sidebar_collapsed")}
 
     def _save_update_preference(self, automatic):
         if type(automatic) is not bool:
@@ -603,7 +620,7 @@ class SessionManager:
         try:
             return self._read_preferences()
         except (StorageError, OSError):
-            return {"theme": "system", "language": "system", "update_check_automatic": False,
+            return {"theme": "system", "language": "system", "sidebar_collapsed": False, "update_check_automatic": False,
                     "update_check_last_date": None}
 
     def _claim_automatic_update_check(self, today):
@@ -630,6 +647,9 @@ class SessionManager:
         path = data_dir / PREFERENCES_FILE
         content = {"format": "pecunia-preferences", "format_version": 1, "theme": values["theme"],
                    "language": values["language"]}
+        # Omit the default so existing preference files keep their bytes until the new choice is used.
+        if values["sidebar_collapsed"]:
+            content["sidebar_collapsed"] = True
         # The update-check keys are written only once they were used, so a file of a user who never enabled the
         # check keeps exactly its earlier content. Absent keys read as "off" and "no attempt yet".
         if values["update_check_automatic"] or values["update_check_last_date"] is not None:

@@ -362,13 +362,13 @@ class PreferencesAndReferences(ProfileApiHttp):
         activity, path = self.manager._last_activity, self.lock.data_dir / "preferences.json"
         with patch.object(storage, "_connect", side_effect=AssertionError("no database")):
             status, _, response = self.parsed("/api/public/preferences", {"theme": "dark", "language": "en-GB"})
-        self.assertEqual((status, response), (200, {"preferences": {"theme": "dark", "language": "en-GB"}}))
+        self.assertEqual((status, response), (200, {"preferences": {"theme": "dark", "language": "en-GB", "sidebar_collapsed": False}}))
         expected = b'{"format":"pecunia-preferences","format_version":1,"theme":"dark","language":"en-GB"}'
         self.assertEqual(path.read_bytes(), expected)
         self.assertEqual(self.parsed("/api/public/bootstrap", method="GET")[2]["preferences"],
-                         {"theme": "dark", "language": "en-GB"})
+                         {"theme": "dark", "language": "en-GB", "sidebar_collapsed": False})
         self.assertEqual(session.SessionManager(self.lock).public_bootstrap()["preferences"],
-                         {"theme": "dark", "language": "en-GB"}, "a new runtime reads the file, not a cache")
+                         {"theme": "dark", "language": "en-GB", "sidebar_collapsed": False}, "a new runtime reads the file, not a cache")
         identity = os.stat(path)
         self.assertEqual(self.parsed("/api/public/preferences", {"theme": "dark", "language": "en-GB"})[0], 200)
         self.assertEqual((os.stat(path).st_ino, os.stat(path).st_mtime_ns), (identity.st_ino, identity.st_mtime_ns))
@@ -382,7 +382,7 @@ class PreferencesAndReferences(ProfileApiHttp):
         path = self.lock.data_dir / "preferences.json"
         path.write_bytes(b"not json")  # invalid: read as defaults, never rewritten by a read
         self.assertEqual(self.parsed("/api/public/bootstrap", method="GET")[2]["preferences"],
-                         {"theme": "system", "language": "system"})
+                         {"theme": "system", "language": "system", "sidebar_collapsed": False})
         self.assertEqual(path.read_bytes(), b"not json")
         with patch.object(session.os, "replace", side_effect=PermissionError(5, "synthetic")):  # injection
             status, _, response = self.parsed("/api/public/preferences", {"theme": "light", "language": "it-IT"})

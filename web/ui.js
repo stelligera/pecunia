@@ -670,7 +670,8 @@ function actionMarkup(icon,label){
 }
 function actionTooltip(event){
   const button=event.target.closest("button[aria-label]");
-  const customTooltip=button?.getAttribute('aria-describedby')?.split(/\s+/).some(id=>$(id)?.getAttribute('role')==='tooltip');
+  const tooltipIds=button?.getAttribute('aria-describedby')||button?.dataset.tooltip;
+  const customTooltip=tooltipIds?.split(/\s+/).some(id=>$(id)?.getAttribute('role')==='tooltip');
   if(button&&!button.hasAttribute("title")&&!customTooltip)button.title=button.getAttribute("aria-label");
 }
 // Outcomes that stay true whatever their context does next: the operation may already have taken effect, so the
@@ -1303,7 +1304,11 @@ function setView(name) {
   if (name !== currentView) {finishDeletionConfirmation();if(!toastNotice?.persistent)clearToast();}
   const previous = currentView;
   document.querySelectorAll('.view').forEach(view => view.hidden = view.id !== 'view-' + name);
-  document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === name));
+  document.querySelectorAll('[data-view]').forEach(button => {
+    const current=button.dataset.view===name;
+    button.classList.toggle('active',current);
+    if(current)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+  });
   currentView = name;
   rememberRoute(name);
   updatePageTitle();

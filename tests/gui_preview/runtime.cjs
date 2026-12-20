@@ -12,6 +12,7 @@ const root = resolve(__dirname, '../..');
 const local = join(root, '.local');
 const PASSWORD = 'Synthetic-Contract-Password!42';
 const INSTANT = '2026-11-28T12:00:00Z';
+const syntheticDirectories = new Set();
 
 function artifactDirectory(label) {
   assert.match(label, /^[a-z0-9-]+$/);
@@ -26,9 +27,11 @@ function artifactDirectory(label) {
 }
 
 async function start({scenario = 'plain', language = 'it-IT', theme = 'system', updates = null, directory = join(artifactDirectory('runtime'), 'private')} = {}) {
+  // Restart only a synthetic directory this test process already launched; never admit an arbitrary existing path.
+  if (scenario === null) assert.ok(syntheticDirectories.has(resolve(directory)), 'Restart requires an owned synthetic runtime');
   const child = spawn(join(root, '.venv/Scripts/python.exe'), [
     '-B', '-E', '-s', '-m', 'tests.gui_runtime_worker', directory,
-    '--gui-scenario', scenario, '--gui-language', language, '--gui-theme', theme,
+    ...(scenario===null?[]:['--gui-scenario', scenario, '--gui-language', language, '--gui-theme', theme]),
     // A synthetic, in-process update channel (tests/gui_runtime_worker.py); never a real service.
     ...(updates ? ['--gui-updates', updates] : [])
   ], {cwd: root, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
@@ -68,6 +71,7 @@ async function start({scenario = 'plain', language = 'it-IT', theme = 'system', 
     throw error;
   }
   finally { clearTimeout(timeout); }
+  syntheticDirectories.add(resolve(directory));
   return {
     url, directory, child,
     expectCredentialFailure() { credentialFailureExpected=true; },

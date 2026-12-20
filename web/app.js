@@ -3,7 +3,7 @@ import {localError,
 }
 from './ui.js';
 import {
-  bindViewportLayout
+  bindViewportLayout, bindSidebar
 }
 from './layout.js';
 import {
@@ -15,7 +15,7 @@ import {
 }
 from './state.js';
 import {
-  admitInstance, initializeTransport, savePreferences
+  admitInstance, initializeTransport, savePreferences, message
 }
 from './api.js';
 import {
@@ -156,6 +156,11 @@ async function start() {
     preference: bootstrap?.preferences.theme || 'system', savePreference: savePreferences
   });
   I18n.apply();
+  bindSidebar({
+    collapsed:bootstrap?.preferences.sidebar_collapsed,savePreference:savePreferences,
+    translate:(element,key)=>I18n.applyAttribute(element,'aria-label',key),
+    reportError:(element,error)=>I18n.applyResolvedText(element,I18n.present('app.sidebar.save_failed',{reason:message(error)}))
+  });
   initializeUI({
     navigate, uncertain: reconcileUncertain, sessionUnavailable: loseSession
   });

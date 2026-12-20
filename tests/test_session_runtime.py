@@ -86,7 +86,7 @@ class RuntimeAdmissionTests(unittest.TestCase):
         before={p.name:p.read_bytes() for p in self.lock.profiles_dir.iterdir()}
         with patch.object(storage,'open_database',side_effect=AssertionError('bootstrap opened SQLite')):
             data=self.manager.public_bootstrap()
-        self.assertEqual(data['preferences'],{'theme':'system','language':'system'})
+        self.assertEqual(data['preferences'],{'theme':'system','language':'system', "sidebar_collapsed": False})
         self.assertEqual(data['profiles'][0]['currency_code'],'CHF')
         self.assertEqual(set(data['profiles'][0]),{'id','name','status','currency_code','created_at','protected','has_avatar'})
         self.assertEqual(before,{p.name:p.read_bytes() for p in self.lock.profiles_dir.iterdir()})
@@ -94,10 +94,10 @@ class RuntimeAdmissionTests(unittest.TestCase):
 
     def test_preferences_read_only_valid_invalid_missing_and_unreadable(self):
         path=self.lock.data_dir/'preferences.json'
-        for raw,expected in [(b'{bad',{'theme':'system','language':'system'}),
+        for raw,expected in [(b'{bad',{'theme':'system','language':'system', "sidebar_collapsed": False}),
             (json.dumps(dict(format='pecunia-preferences',format_version=1,theme='dark',language='en-GB')).encode(),
-             {'theme':'dark','language':'en-GB'}),
-            (b'{"format":"pecunia-preferences","format_version":true}',{'theme':'system','language':'system'})]:
+             {'theme':'dark','language':'en-GB', "sidebar_collapsed": False}),
+            (b'{"format":"pecunia-preferences","format_version":true}',{'theme':'system','language':'system', "sidebar_collapsed": False})]:
             path.write_bytes(raw)
             self.assertEqual(self.manager.public_bootstrap()['preferences'],expected)
             self.assertEqual(path.read_bytes(),raw)

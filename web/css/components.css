@@ -795,12 +795,16 @@ dialog.dialog-aligned  {
 .password-label label { margin:0; }
 .password-help { width:24px; height:24px; min-height:24px; padding:3px; margin-inline-start:-4px; }
 .password-help, .password-help:hover, .password-help:active { background:transparent; color:inherit; border-color:transparent; }
-.password-rules-tooltip {
-  position:fixed; inset:auto; margin:0; padding:10px 12px;
-  width:min(260px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:visible;
+/* Help tooltips share presentation; each owner keeps the placement and hover bridge its layout needs. */
+.password-rules-tooltip,.sidebar-tooltip {
+  margin:0; padding:10px 12px;
   border:0; border-radius:4px;
   background:var(--tooltip-bg); color:var(--tooltip-text);
   font-size:var(--font-small); line-height:1.5;
+}
+.password-rules-tooltip {
+  position:fixed; inset:auto;
+  width:min(260px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:visible;
 }
 .password-rules-tooltip::after { content:""; position:absolute; left:var(--arrow-left); top:100%; margin-left:-6px; border:6px solid transparent; border-top-color:var(--tooltip-bg); }
 .password-rules-tooltip[data-placement="below"]::after { top:auto; bottom:100%; border-top-color:transparent; border-bottom-color:var(--tooltip-bg); }

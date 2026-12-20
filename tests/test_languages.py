@@ -114,13 +114,13 @@ class Preferences(unittest.TestCase):
 
     def test_a_registered_third_language_is_saved_and_read_back(self):
         with patch.object(languages, "CODES", (*languages.CODES, "fi-FI")):
-            self.assertEqual(self.manager.save_public_preferences("dark", "fi-FI"), {"theme": "dark", "language": "fi-FI"})
+            self.assertEqual(self.manager.save_public_preferences("dark", "fi-FI"), {"theme": "dark", "language": "fi-FI", "sidebar_collapsed": False})
             self.assertEqual(self.path.read_bytes(),
                              b'{"format":"pecunia-preferences","format_version":1,"theme":"dark","language":"fi-FI"}')
-            self.assertEqual(self.preferences(), {"theme": "dark", "language": "fi-FI"})
+            self.assertEqual(self.preferences(), {"theme": "dark", "language": "fi-FI", "sidebar_collapsed": False})
         # The same file after the language is unregistered: no valid choice, so System; never repaired or rewritten.
         before = self.path.read_bytes(), os.stat(self.path).st_mtime_ns
-        self.assertEqual(self.preferences(), {"theme": "dark", "language": "system"})
+        self.assertEqual(self.preferences(), {"theme": "dark", "language": "system", "sidebar_collapsed": False})
         self.assertEqual((self.path.read_bytes(), os.stat(self.path).st_mtime_ns), before)
 
     def test_an_old_short_identifier_is_an_unregistered_language(self):
@@ -131,11 +131,11 @@ class Preferences(unittest.TestCase):
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.write_bytes(raw)
             before = os.stat(self.path).st_mtime_ns
-            self.assertEqual(self.preferences(), {"theme": "dark", "language": "system"}, old)
+            self.assertEqual(self.preferences(), {"theme": "dark", "language": "system", "sidebar_collapsed": False}, old)
             self.assertEqual((self.path.read_bytes(), os.stat(self.path).st_mtime_ns), (raw, before))
 
     def test_unregistered_or_malformed_languages_are_refused_without_writing(self):
-        self.assertEqual(self.preferences(), {"theme": "system", "language": "system"})
+        self.assertEqual(self.preferences(), {"theme": "system", "language": "system", "sidebar_collapsed": False})
         for language in ("it", "en", "fi-FI", "zz-ZZ", "EN-GB", "it-it", " it-IT", "", "it_IT", "../it-IT", None, 1,
                          ["it-IT"]):
             if language in languages.CODES:
@@ -149,7 +149,7 @@ class Preferences(unittest.TestCase):
     def test_system_is_a_persisted_preference_not_a_registered_locale(self):
         self.assertNotIn("system", languages.CODES)
         result = self.manager.save_public_preferences("dark", "system")
-        self.assertEqual(result, {"theme": "dark", "language": "system"})
+        self.assertEqual(result, {"theme": "dark", "language": "system", "sidebar_collapsed": False})
         before = self.path.read_bytes(), self.path.stat().st_mtime_ns
         self.assertEqual(self.preferences(), result)
         self.assertEqual((self.path.read_bytes(), self.path.stat().st_mtime_ns), before)
@@ -163,14 +163,14 @@ class Preferences(unittest.TestCase):
                 self.manager.save_public_preferences("light", "system")
         self.assertEqual(caught.exception.code, "storage.io")
         self.assertEqual(self.path.read_bytes(), before)
-        self.assertEqual(self.preferences(), {"theme": "dark", "language": languages.DEFAULT})
+        self.assertEqual(self.preferences(), {"theme": "dark", "language": languages.DEFAULT, "sidebar_collapsed": False})
         self.assertFalse(any(".tmp-" in item.name for item in self.lock.data_dir.iterdir()))
 
     def test_without_a_saved_choice_the_language_is_system_whatever_the_registry_default(self):
         # The registry default only resolves "system" in the interface when no browser language is registered.
         for default in languages.CODES:
             with patch.object(languages, "DEFAULT", default):
-                self.assertEqual(self.preferences(), {"theme": "system", "language": "system"})
+                self.assertEqual(self.preferences(), {"theme": "system", "language": "system", "sidebar_collapsed": False})
         self.assertFalse(self.path.exists(), "reading the defaults never creates the file")
 
 

@@ -44,6 +44,29 @@ these names are part of the interface contract and do not change with the displa
 Only the four canonical English fragments are recognised. An unrecognised fragment falls back to Dashboard;
 navigation replaces the current history entry and remembers the canonical route for session restoration.
 
+In the lateral layout (above 800 CSS px), a separate button below the footer credits or information icon collapses
+the sidebar to 64 CSS px. It sits 10 CSS px from the sidebar's outer right and bottom edges. Its transparent hover
+changes only the icon colour to the existing green accent; the keyboard focus outline remains. Footer elements
+stay in normal flex flow, so short sidebars scroll rather than overlapping credits, navigation or controls.
+The main Grid column recovers the released space without changing the document's vertical scrolling. The
+sidebar starts expanded. The global boolean `sidebar_collapsed` persists through the existing preference service,
+including an application restart on a different loopback port. A missing or invalid saved value means expanded.
+Only confirmed saves change the layout; a failed or uncertain save shows an alert and reconciles the stored
+state without claiming success. Preference requests update only their supplied fields under the manager lock,
+so changing the sidebar preserves theme, language and update-check preferences, including from another tab.
+
+Collapsed navigation keeps its original controls, accessible names, transaction count and current-page state.
+The count is visually hidden only in the collapsed layout and remains part of its button's accessible name.
+A short underline marks the current icon without a left-side stripe or colour alone. Section labels appear in
+native top-layer tooltips on hover and keyboard focus, remain hoverable, and dismiss with Escape. Their colours,
+typography and padding share the existing password-help tooltip presentation; placement remains appropriate to
+the sidebar. Information and licence opens the original footer as a native
+popover, preserving version, copyright and the licence link. At 800 CSS px and below, the existing responsive
+navigation and footer return, with no collapse control or change to the saved desktop preference. Focus moves
+to the logo if a breakpoint hides its control. Returning to the lateral layout restores the desktop choice.
+Column resizing is immediate: interpolating widths would repeatedly change table and sticky geometry. There is
+no sidebar layout animation, including with reduced motion.
+
 | View | Element | Content |
 | --- | --- | --- |
 | Dashboard | `#view-dashboard` | Balances by product and group, annual flows with actual and scenario, monthly charts, savings goals, category report, upcoming planned movements |

@@ -1199,7 +1199,7 @@ class Preferences(unittest.TestCase):
         self.assertEqual(self.manager.save_update_preference(True), {"update_check_automatic": True})
         self.restart()
         self.assertTrue(self.manager.update_check_preference())
-        self.assertEqual(self.manager.public_bootstrap()["preferences"], {"theme": "dark", "language": "system"})
+        self.assertEqual(self.manager.public_bootstrap()["preferences"], {"theme": "dark", "language": "system", "sidebar_collapsed": False})
         self.manager.save_public_preferences("light", "system")
         self.assertTrue(self.manager.update_check_preference(), "saving the theme keeps the update choice")
         with self.assertRaises(Exception):

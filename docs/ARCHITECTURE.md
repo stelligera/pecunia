@@ -90,7 +90,7 @@ of responsibility; [DESIGN.md](DESIGN.md) describes them in detail.
 | `dashboard.js`, `transactions.js`, `plans.js`, `settings.js`, `imports.js`, `exports.js`, `backups.js` | One functional area each |
 | `about.js` | About dialog, licence texts and the update dialog |
 | `ui.js` | Shared dialogs, controls, focus, exact amount parsing and formatting |
-| `layout.js` | Measurements the page layout needs from JavaScript: the roomy-viewport state and the sticky geometry of the Dashboard controls and Movements actions and header |
+| `layout.js` | Sidebar preference and accessible controls; roomy-viewport state and sticky geometry of the Dashboard controls and Movements actions and header |
 | `tables.js` | Shared native sorting, column sizing and auto-fit controls; each functional area supplies domain keys and displayed values |
 | `theme.js`, `i18n.js` | Theme preference; language registry, catalogues and `Intl` conventions |
 
@@ -113,7 +113,7 @@ tests and must not point at personal data.
 ```text
 <data>/instance.lock           operating-system lock held while an instance runs; never deleted
 <data>/instance.json           private descriptor of the running instance (port and instance token)
-<data>/preferences.json        global theme, language and automatic update-check preference
+<data>/preferences.json        global theme, language, sidebar and automatic update-check preference
 <data>/profiles/<id>.db        profile database (encrypted with a password, plain without one)
 <data>/profiles/<id>.json      public metadata: name, currency, creation time, avatar flag
 <data>/profiles/<id>.png       optional public avatar

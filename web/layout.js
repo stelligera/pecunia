@@ -2,6 +2,7 @@
 // Dashboard controls and the Movements actions and table header (see docs/DESIGN.md, "Forms and tables").
 // CSS in css/layout.css owns the arrangement; this module only measures and reports state through attributes and
 // custom properties. It imports nothing, so any module may compose it without creating a cycle.
+// The sidebar binding below also coordinates its saved UI preference, native popovers and breakpoint focus.
 
 // The roomy-viewport contract. The pinned layouts need a usable viewport of at least 1000 x 800 CSS px, a main area
 // of at least 650 px and pinned controls that take less than 40 % of the usable height. css/layout.css repeats the
@@ -102,6 +103,95 @@ function bindViewportLayout(){
   update();
 }
 
+// CSS owns widths and breakpoints. Only the desktop choice is saved; narrow navigation keeps its normal layout.
+function bindSidebar({collapsed=false,savePreference,translate,reportError}){
+  const shell=document.querySelector('.app-shell'),toggle=document.getElementById('sidebar-toggle');
+  const sidebar=shell.querySelector('.sidebar'),info=document.getElementById('sidebar-info');
+  const details=document.getElementById('sidebar-details'),tooltip=document.getElementById('sidebar-tooltip');
+  const error=document.getElementById('sidebar-error'),desktop=matchMedia('(width > 800px)');
+  let preference=collapsed===true,tooltipOwner=null,changingTooltip=false,changingDetails=false;
+  const hideTooltip=()=>{
+    const changing=changingTooltip;changingTooltip=true;
+    try{
+      tooltipOwner?.removeAttribute('aria-describedby');
+      if(tooltip.matches(':popover-open'))tooltip.hidePopover();
+      tooltipOwner?.style.removeProperty('anchor-name');tooltipOwner=null;
+    }finally{changingTooltip=changing;}
+  };
+  // Escape restores focus to the footer invoker inside the native close operation. Do not open a tooltip there.
+  details.addEventListener('beforetoggle',()=>{changingDetails=true;hideTooltip();});
+  details.addEventListener('toggle',()=>{changingDetails=false;});
+  function render(){
+    const compact=desktop.matches&&preference;
+    hideTooltip();
+    // Move focus before hiding a control at the responsive boundary. Footer links themselves remain in the DOM.
+    if(!desktop.matches&&[toggle,info].includes(document.activeElement))sidebar.querySelector('.brand').focus();
+    if(!compact&&document.activeElement===info)toggle.focus();
+    info.hidden=!compact;
+    if(compact&&details.contains(document.activeElement))info.focus();
+    if(details.matches(':popover-open'))details.hidePopover();
+    details.toggleAttribute('popover',compact);
+    if(compact)details.setAttribute('popover','auto');
+    shell.toggleAttribute('data-sidebar-collapsed',compact);
+    toggle.hidden=!desktop.matches;
+    toggle.setAttribute('aria-expanded',String(!compact));
+    const key=preference?'app.sidebar.expand':'app.sidebar.collapse';
+    toggle.dataset.i18nAriaLabel=key;
+    translate(toggle,key);
+    toggle.querySelector('use').setAttribute('href',preference?'/assets/arrow-right-s-line.svg':'/assets/arrow-left-s-line.svg');
+  }
+  toggle.addEventListener('click',async()=>{
+    if(toggle.getAttribute('aria-busy')==='true')return;
+    hideTooltip();error.hidden=true;toggle.setAttribute('aria-busy','true');
+    try{
+      const saved=await savePreference({sidebar_collapsed:!preference});
+      preference=saved.sidebar_collapsed===true;render();
+    }catch(failure){
+      // Reconciliation may confirm a write whose response was lost. Keep the error visible in either case.
+      if(typeof failure.preferences?.sidebar_collapsed==='boolean')preference=failure.preferences.sidebar_collapsed;
+      render();reportError(error,failure);error.hidden=false;
+    }finally{toggle.removeAttribute('aria-busy');}
+  });
+  // Reuse native top-layer popovers and the hover/focus/Escape behaviour of the password-rules help.
+  // CSS anchors place the tooltip outside the sidebar's short-window scrollport without measuring widths.
+  const controls=[toggle,info,...sidebar.querySelectorAll('.nav-item')];
+  function showTooltip(control){
+    if(control.hidden||control.matches('.nav-item')&&!shell.hasAttribute('data-sidebar-collapsed'))return;
+    // Both hiding and showing a native popover can synchronously restore focus and re-enter this handler.
+    if(changingTooltip||changingDetails||details.matches(':popover-open')||tooltipOwner===control)return;
+    changingTooltip=true;
+    try{
+      hideTooltip();tooltipOwner=control;control.style.setProperty('anchor-name','--sidebar-tooltip-owner');
+      const label=control.querySelector('[data-i18n]');
+      tooltip.textContent=(control.getAttribute('aria-label')||label?.textContent||control.textContent).trim().replace(/\s+/g,' ');
+      tooltip.lang=document.documentElement.lang;
+      control.setAttribute('aria-describedby',tooltip.id);
+      tooltip.showPopover();
+    }finally{changingTooltip=false;}
+  }
+  const leave=event=>{
+    if(tooltipOwner?.contains(event.relatedTarget)||tooltip.contains(event.relatedTarget)||tooltipOwner?.matches(':focus-visible'))return;
+    hideTooltip();
+  };
+  for(const control of controls){
+    control.dataset.tooltip=tooltip.id;
+    control.addEventListener('mouseenter',()=>showTooltip(control));
+    control.addEventListener('mouseleave',leave);
+    control.addEventListener('focus',()=>{if(control.matches(':focus-visible'))showTooltip(control);});
+    control.addEventListener('blur',hideTooltip);
+    control.addEventListener('click',hideTooltip);
+  }
+  tooltip.addEventListener('mouseleave',leave);
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&tooltip.matches(':popover-open')){
+      hideTooltip();event.preventDefault();event.stopPropagation();
+    }
+  },true);
+  sidebar.addEventListener('scroll',hideTooltip,{passive:true});
+  desktop.addEventListener('change',render);
+  render();
+}
+
 export {
-  bindViewportLayout
+  bindViewportLayout, bindSidebar
 };

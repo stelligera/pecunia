@@ -179,7 +179,7 @@ BODY_FIELDS = {
     "/api/public/handshake": {"code": TEXT},
     "/api/public/profiles/create": {"name": TEXT, "password": OPTIONAL_TEXT, "currency_code": TEXT},
     "/api/public/open": {"profile_id": TEXT, "password": OPTIONAL_TEXT},
-    "/api/public/preferences": {"theme": TEXT, "language": TEXT},
+    "/api/public/preferences": {"theme": TEXT, "language": TEXT, "sidebar_collapsed": BOOLEAN},
     "/api/public/profiles/forget": {"profile_id": TEXT},
     "/api/profile/rename": {"new_name": TEXT},
     "/api/profile/protect": {"new_password": TEXT},
@@ -1176,6 +1176,11 @@ class RequestHandler(BaseHTTPRequestHandler):
         if self.route in FILE_POST:
             return _file_body(self.route, body)
         fields = BODY_FIELDS.get(self.route, {})
+        if self.route == "/api/public/preferences":
+            # A non-empty patch preserves unrelated preferences, also across admitted tabs.
+            if not body or body.keys() - fields.keys():
+                raise HttpFailure(400, "request.invalid")
+            fields = {key: fields[key] for key in body}
         if self.route == "/api/public/open" and "only_if_idle" in body:
             fields = fields | {"only_if_idle": BOOLEAN}
         if set(body) != set(fields):
@@ -1556,7 +1561,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             arguments = _state_query(self.query or "")
             return 200, {"state": _state_json(manager.read_state(session_id, **arguments))}
         if path == "/api/public/preferences":
-            return 200, {"preferences": manager.save_public_preferences(body["theme"], body["language"])}
+            return 200, {"preferences": manager.save_public_preferences(**body)}
         if path == "/api/public/profiles/forget":
             result = manager.forget_missing_profile(body["profile_id"])
             return (200 if result.removed else 409), {"reference": {
