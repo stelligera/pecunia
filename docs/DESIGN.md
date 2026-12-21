@@ -389,6 +389,13 @@ selection that must be made again. Editing fixes the mode to the selected record
 when it fits, while the planned footer retains its narrow stacked actions. A pending save owns its opening and
 cannot close or replace a later draft.
 
+The opening balance amount field has a calculator button beside its value. It opens a separate dialog
+with the manual start date as an editable default, a reference date and the end-of-day balance. The calculated
+opening balance remains visible while the calculation details and the effects start in separate collapsed
+sections. Opening the effects enables acknowledgement for the current result. Editing either date or the
+reference balance clears the result and acknowledgement. Cancelling returns to the manual draft and focuses the calculator button. A completed
+save returns to Settings. Manual changes use the separate effects confirmation.
+
 - A dialog may open a child dialog; the parent is hidden, not closed, and is restored when the child closes.
 - Opening and closing use a 180 ms CSS transition, removed when the user prefers reduced motion. A hidden step
   disappears immediately.

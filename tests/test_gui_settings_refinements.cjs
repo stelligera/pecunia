@@ -411,6 +411,334 @@ test('Settings opening draft: status update captures the open editor; cancel, sa
  }finally{await v.close();}
 });
 
+const openingCalculationPath='/api/settings/opening-balance/calculate';
+async function openCalculatorProduct(v,type='checking'){
+ await settings(v);
+ const product=(await oracle(v)).products.find(row=>row.type===type);
+ await v.page.locator('[data-open-opening="'+product.id+'"]').click();
+ return product;
+}
+for(const language of ['it-IT','en-GB'])for(const theme of ['light','dark']){
+ test('Opening calculator presentation '+language+' '+theme,async()=>{
+  const v=await visit(browser,{scenario:'plain',language,theme,width:1080,height:1100});
+  const p=v.page;
+  try{
+   const product=await openCalculatorProduct(v),before=await oracle(v);
+   const manual=p.locator('#opening-dialog'),dialog=p.locator('#opening-calculator-dialog');
+   const submit=dialog.locator('#opening-confirm-calculation'),consent=dialog.locator('[name=consent]');
+   const math=dialog.locator('#opening-calculation-details > summary'),effects=dialog.locator('#opening-calculation-effects > summary');
+   const shot=(name)=>dialog.screenshot({path:join(shots,name+'-'+language+'-'+theme+'.png'),animations:'disabled'});
+   const shots=dirname(v.runtime.directory);
+   await manual.screenshot({path:join(shots,'manual-'+language+'-'+theme+'.png'),animations:'disabled'});
+   await p.locator('#opening-balance-date').fill('2026-11-01');
+   await p.locator('#opening-calculate').press('Enter');
+   await expect(p.locator('#opening-reference-date')).toBeFocused();
+   await expect(p.locator('#opening-reference-date')).toHaveValue('2026-11-28');
+   await expect(submit).toBeDisabled();
+   await expect(manual).not.toHaveAttribute('open','');
+   await expect(dialog.locator('#opening-calculation-start')).toHaveValue('2026-11-01');
+   await expect(p.locator('#opening-result')).toBeHidden();
+   await expect(p.locator('#opening-reference-balance')).toHaveValue(language==='it-IT'?'0,00':'0.00');
+   await shot('calculator-before');
+   await p.locator('#opening-reference-balance').fill(language==='it-IT'?'7100,01':'7100.01');
+   const request=p.waitForRequest(r=>new URL(r.url()).pathname===openingCalculationPath);
+   await p.locator('#opening-calculate-result').click();
+   assert.deepEqual((await request).postDataJSON(),{expected_revision:before.revision,product_id:product.id,
+     start_date:'2026-11-01',reference_date:'2026-11-28',reference_balance_minor:710001});
+   await expect(p.locator('#opening-result')).toBeVisible();
+   await expect(p.locator('[data-calculated=opening_balance_minor]')).toContainText(language==='it-IT'?'5.700,00':'5,700.00');
+   await expect(p.locator('#opening-calculation-status')).toHaveAttribute('role','status');
+   await expect(math.locator('svg')).toHaveAttribute('aria-hidden','true');
+   await expect(math.locator('use')).toHaveAttribute('href','/assets/arrow-right-s-line.svg');
+   assert.equal(await math.evaluate(el=>getComputedStyle(el).listStyleType),'none');
+   assert.equal(await math.evaluate(el=>getComputedStyle(el.querySelector('svg')).fill===getComputedStyle(el).color),true);
+   const rotation=summary=>summary.locator('svg').evaluate(el=>getComputedStyle(el).transform);
+   const closedRotation=await rotation(math);
+   await expect(consent).toBeDisabled();
+   await expect(dialog.locator('#opening-calculation-details table')).toBeHidden();
+   await expect(dialog.locator('#opening-calculation-effects table')).toBeHidden();
+   await shot('calculator-closed');
+   await dialog.locator('#opening-calculate-result').focus();
+   await p.keyboard.press('Tab');await expect(math).toBeFocused();
+   await p.keyboard.press('Shift+Tab');await expect(dialog.locator('#opening-calculate-result')).toBeFocused();
+   await math.press('Space');
+   await expect(dialog.locator('#opening-calculation-details table')).toBeVisible();
+   assert.notEqual(await rotation(math),closedRotation);
+   await expect(consent).toBeDisabled();
+   await effects.press('Enter');
+   await expect(dialog.locator('#opening-calculation-effects table')).toBeVisible();
+   assert.notEqual(await rotation(effects),closedRotation);
+   await expect(consent).toBeEnabled();
+   await expect(consent).not.toBeChecked();
+   await shot('calculator-open');
+   await math.press('Space');
+   await expect(dialog.locator('#opening-calculation-effects table')).toBeVisible();
+   assert.deepEqual(await oracle(v),before);
+   if(language==='en-GB'&&theme==='dark'){
+    await p.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+    await p.setViewportSize({width:320,height:420});
+    await overflow(p);
+    await consent.check();
+    await expect(submit).toBeEnabled();
+    await submit.focus();
+    await expect(submit).toBeFocused();
+    await p.screenshot({path:join(shots,'calculator-en-GB-dark-320x420.png'),animations:'disabled'});
+   }
+   await dialog.locator('.dialog-footer .secondary').click();
+   await expect(p.locator('#opening-calculate')).toBeFocused();
+   await expect(p.locator('.opening-amount')).toHaveValue(language==='it-IT'?'100,00':'100.00');
+   await manual.press('Escape');
+   await expect(p.locator('[data-open-opening="'+product.id+'"]')).toBeFocused();
+   assert.deepEqual(await oracle(v),before);
+   await assertClean(p,v.observed);
+  }finally{await v.close();}
+ });
+}
+test('Opening calculator saves once only after the existing explicit confirmation',async()=>{
+ const v=await visit(browser,{scenario:'plain'}),p=v.page;
+ try{
+  const product=await openCalculatorProduct(v),before=await oracle(v),writes=[];
+  p.on('request',r=>{if(new URL(r.url()).pathname==='/api/settings/save')writes.push(r.postDataJSON());});
+  await p.locator('#opening-balance-date').fill('2026-11-01');
+  await p.locator('#opening-calculate').click();
+  const reference=p.locator('#opening-reference-date'),balance=p.locator('#opening-reference-balance');
+  await p.locator('#opening-calculation-start').fill('2026-11-02');
+  await reference.fill('2026-10-31');await balance.fill('5100,00');
+  await balance.press('Enter');
+  assert.equal(writes.length,0);
+  await p.locator('#opening-calculate-result').click();
+  await expect(reference).toHaveAttribute('aria-invalid','true');
+  await expect(reference).toBeFocused();
+  await reference.fill('2026-11-28');
+  await p.locator('#opening-calculate-result').click();
+  await expect(p.locator('[data-calculated=opening_balance_minor]')).toContainText('5.700,00');
+  assert.deepEqual(await oracle(v),before);
+  const dialog=p.locator('#opening-calculator-dialog');
+  const confirm=dialog.locator('#opening-confirm-calculation');
+  await expect(confirm).toBeDisabled();
+  assert.equal(writes.length,0);
+  const consent=dialog.locator('[name=consent]');
+  await expect(consent).toBeDisabled();
+  await dialog.locator('#opening-calculation-details > summary').click();
+  await expect(consent).toBeDisabled();
+  await dialog.locator('#opening-calculation-effects > summary').click();
+  const effects=dialog.locator('#opening-calculation-effects');
+  await expect(effects.locator('p')).toContainText('100,00');
+  await expect(effects.locator('tr').filter({hasText:'Movimenti esclusi'}).locator('td')).toHaveText('1');
+  await expect(effects.locator('tr').filter({hasText:'Variazione del saldo'}).locator('td')).toContainText('3.599,99');
+  await consent.check();
+  await confirm.evaluate(button=>{button.click();button.click();});
+  await expect(p.locator('#opening-calculator-dialog')).not.toBeVisible();
+  await expect(p.locator('#opening-dialog')).not.toHaveAttribute('open','');
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].expected_revision,before.revision);
+  const after=await oracle(v);
+  assert.equal(after.revision,before.revision+1);
+  const stored=after.products.find(row=>row.id===product.id);
+  assert.equal(stored.opening_date,'2026-11-02');
+  assert.equal(stored.opening_balance_minor,570000);
+  assert.deepEqual(after.transactions,before.transactions);
+  await assertClean(p,v.observed);
+  await v.close();
+  const reopened=await visit(browser,{scenario:null,directory:v.runtime.directory});
+  try{
+   const fresh=await oracle(reopened);
+   assert.deepEqual(fresh.products,after.products);
+   assert.deepEqual(fresh.transactions,before.transactions);
+   await openCalculatorProduct(reopened);
+   await expect(reopened.page.locator('#opening-balance-date')).toHaveValue('2026-11-02');
+   await expect(reopened.page.locator('#opening-balance-amount')).toHaveValue('5700,00');
+  }finally{await reopened.close();}
+ }finally{await v.close();}
+});
+test('Opening calculator discards a late response across input and dialog changes',async()=>{
+ const v=await visit(browser,{scenario:'plain'}),p=v.page;
+ try{
+  await openCalculatorProduct(v);
+  const before=await oracle(v),calc=p.locator('#opening-calculate-result'),result=p.locator('#opening-result');
+  let release,arrival,finished;
+  const held=new Promise(resolve=>{release=resolve;});
+  const first=new Promise(resolve=>{arrival=resolve;});
+  const released=new Promise(resolve=>{finished=resolve;});
+  let seen=0;
+  await p.route('**'+openingCalculationPath,async route=>{
+   if(++seen!==1){await route.continue();return;}
+   const response=await route.fetch();
+   arrival();
+   try{await held;await route.fulfill({response});}finally{finished();}
+  });
+  const enter=async value=>{
+   await p.locator('#opening-calculate').click();
+   await p.locator('#opening-reference-balance').fill(value);
+   await calc.click();
+  };
+  try{
+   await enter('7100,01');await first;
+   await p.locator('#opening-calculator-dialog').press('Escape');
+   await expect(p.locator('#opening-calculate')).toBeFocused();
+   await expect(result).toBeHidden();
+   await p.locator('.opening-enabled').uncheck();
+   await expect(p.locator('#opening-calculate')).toBeDisabled();
+   await p.locator('.opening-enabled').check();
+   await expect(p.locator('#opening-form [type=submit]')).toBeEnabled();
+   await enter('8100,01');
+   await expect(result).toBeVisible();
+   await expect(p.locator('[data-calculated=opening_balance_minor]')).toContainText('6.700,00');
+   release();await released;
+   await expect(p.locator('[data-calculated=opening_balance_minor]')).toContainText('6.700,00');
+   await p.locator('#opening-reference-date').fill('2026-11-29');
+   await expect(result).toBeHidden();
+   assert.deepEqual(await oracle(v),before);
+  }finally{release();await p.unrouteAll({behavior:'wait'});}
+  await assertClean(p,v.observed);
+ }finally{await v.close();}
+});
+
+test('Opening calculator cannot overwrite a change committed before confirmation',async()=>{
+ const v=await visit(browser,{scenario:'plain',instant:'2026-11-29T01:00:00Z',timezone:'America/Los_Angeles'}),p=v.page;
+ try{
+  const product=await openCalculatorProduct(v),before=await oracle(v);
+  await p.locator('#opening-calculate').click();
+  await expect(p.locator('#opening-reference-date')).toHaveValue('2026-11-28');
+  await p.locator('#opening-reference-balance').fill('7100,01');
+  await p.locator('#opening-calculate-result').click();
+  await expect(p.locator('[data-calculated=opening_balance_minor]')).toContainText('5.700,00');
+  const moved=await api(p,v.observed.credentials,'/api/transactions/save',{expected_revision:before.revision,
+    product_id:product.id,kind:'income',amount_minor:1,date:'2026-11-28',description:'Concurrent synthetic movement'});
+  assert.equal(moved.status,200);
+  const updated=await oracle(v),writes=[];
+  p.on('request',r=>{if(new URL(r.url()).pathname==='/api/settings/save')writes.push(r);});
+  v.observed.expectHttpFailure('/api/settings/preview',409);
+  await p.locator('#opening-calculation-effects > summary').click();
+  await p.locator('#opening-calculator-dialog [name=consent]').check();
+  await p.locator('#opening-confirm-calculation').click();
+  await expect(p.locator('#opening-calculation-error')).toBeVisible();
+  await expect(p.locator('#opening-confirm-calculation')).toBeDisabled();
+  assert.equal(writes.length,0);
+  assert.deepEqual(await oracle(v),updated);
+  await assertClean(p,v.observed);
+ }finally{await v.close();}
+});
+
+test('Opening calculator invalidates reviewed effects on every input and restores the manual draft',async()=>{
+ const v=await visit(browser,{scenario:'plain'}),p=v.page;
+ try{
+  await openCalculatorProduct(v);
+  const before=await oracle(v),dialog=p.locator('#opening-calculator-dialog'),consent=dialog.locator('[name=consent]');
+  const fields=['#opening-calculation-start','#opening-reference-date','#opening-reference-balance'];
+  const original=['2026-01-01','2026-11-28','7100,01'];
+  const changed=['2026-11-02','2026-11-29','7100,02'];
+  const manual=p.locator('#opening-dialog');
+  await manual.locator('.opening-amount').fill('123,45');
+  await p.locator('#opening-calculate').click();
+  for(let index=0;index<fields.length;index++){
+   await dialog.locator('#opening-reference-balance').fill(original[2]);
+   await dialog.locator('#opening-calculate-result').click();
+   await expect(consent).toBeVisible();
+   await expect(consent).not.toBeChecked();
+   await expect(consent).toBeDisabled();
+   await dialog.locator('#opening-calculation-effects > summary').click();
+   await consent.check();
+   await expect(dialog.locator('#opening-confirm-calculation')).toBeEnabled();
+   await dialog.locator(fields[index]).fill(changed[index]);
+   await expect(dialog.locator('#opening-result')).toBeHidden();
+   await expect(consent).not.toBeChecked();
+   await expect(dialog.locator('#opening-confirm-calculation')).toBeDisabled();
+   await dialog.locator(fields[index]).fill(original[index]);
+  }
+  for(const dismiss of ['close','Escape','cancel']){
+   if(dismiss==='Escape')await dialog.press('Escape');
+   else await dialog.locator(dismiss==='close'?'.dialog-header button':'.dialog-footer .secondary').click();
+   await expect(manual).toBeVisible();
+   await expect(manual.locator('#opening-calculate')).toBeFocused();
+   await expect(manual.locator('.opening-date')).toHaveValue(original[0]);
+   await expect(manual.locator('.opening-amount')).toHaveValue('123,45');
+   if(dismiss!=='cancel')await manual.locator('#opening-calculate').click();
+  }
+  assert.deepEqual(await oracle(v),before);
+  await assertClean(p,v.observed);
+ }finally{await v.close();}
+});
+
+test('Opening calculator refuses invalid calculation and preview, and never retries an uncertain save',async()=>{
+ const v=await visit(browser,{scenario:'plain'}),p=v.page;
+ try{
+  const product=await openCalculatorProduct(v),before=await oracle(v),writes=[];
+  const dialog=p.locator('#opening-calculator-dialog'),calculation=dialog.locator('#opening-calculate-result');
+  const balance=dialog.locator('#opening-reference-balance'),consent=dialog.locator('[name=consent]');
+  await p.locator('#opening-calculate').click();
+  await balance.fill('90071992547409,91');
+  v.observed.expectHttpFailure(openingCalculationPath,400);
+  await calculation.click();
+  await expect(balance).toHaveAttribute('aria-invalid','true');
+  await expect(balance).toBeFocused();
+  await expect(dialog.locator('#opening-result')).toBeHidden();
+
+  const preview='**/api/settings/preview';
+  v.observed.expectHttpFailure('/api/settings/preview',400);
+  await p.route(preview,route=>route.fulfill({status:400,json:{error:{code:'data.invalid'}}}));
+  await balance.fill('7100,01');await calculation.click();
+  await expect(dialog.locator('#opening-calculation-error')).toBeVisible();
+  await expect(consent).toBeHidden();
+  assert.deepEqual(await oracle(v),before);
+  await p.unroute(preview);
+
+  p.on('request',r=>{if(new URL(r.url()).pathname==='/api/settings/save')writes.push(r);});
+  await p.route('**/api/settings/save',async route=>{
+   const accepted=await route.fetch();
+   assert.equal(accepted.status(),200);
+   await route.fulfill({status:200,contentType:'application/json',body:'{'});
+  });
+  await calculation.click();
+  await dialog.locator('#opening-calculation-effects > summary').click();
+  await consent.check();
+  const response=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/settings/save');
+  await dialog.locator('#opening-confirm-calculation').click();
+  await response;
+  await expect(dialog.locator('#opening-calculation-error')).toContainText('potrebbe essere stata completata');
+  await expect(dialog.locator('#opening-confirm-calculation')).toBeDisabled();
+  assert.equal(writes.length,1);
+  const after=await oracle(v);
+  assert.equal(after.revision,before.revision+1);
+  assert.equal(after.products.find(item=>item.id===product.id).opening_balance_minor,570000);
+  assert.deepEqual(after.transactions,before.transactions);
+  await assertClean(p,v.observed);
+ }finally{await p.unrouteAll({behavior:'wait'});await v.close();}
+});
+
+test('Opening calculator loses its pending preview and draft when the native session is revoked',async()=>{
+ const v=await visit(browser,{scenario:'plain'}),p=v.page;
+ try{
+  await openCalculatorProduct(v);
+  const writes=[];
+  p.on('request',r=>{if(new URL(r.url()).pathname==='/api/settings/save')writes.push(r);});
+  const routePattern='**/api/settings/preview';
+  let entered,release,delivered;
+  const waiting=new Promise(resolve=>{entered=resolve;});
+  const held=new Promise(resolve=>{release=resolve;});
+  const finished=new Promise(resolve=>{delivered=resolve;});
+  await p.route(routePattern,async route=>{
+   const response=await route.fetch();
+   entered();
+   try{await held;await route.fulfill({response});}finally{delivered();}
+  });
+  try{
+   await p.locator('#opening-calculate').click();
+   await p.locator('#opening-reference-balance').fill('7100,01');
+   await p.locator('#opening-calculate-result').click();
+   await waiting;
+   assert.equal((await api(p,v.observed.credentials,'/api/session/close',{})).status,200);
+   v.observed.expectHttpFailure('/api/state',409);
+   await p.evaluate(async()=>{try{await (await import('/state.js')).refresh();}catch(problem){if(!problem.code)throw problem;}});
+   await expect(p.locator('body')).toHaveClass(/definitive-locked/);
+   release();await finished;
+   await expect(p.locator('dialog[open]')).toHaveCount(0);
+   assert.equal(writes.length,0);
+   await assertClean(p,v.observed);
+  }finally{release();await p.unrouteAll({behavior:'wait'});}
+ }finally{await v.close();}
+});
+
 test('Category search filters the full catalogue immediately and leaves settings untouched',async()=>{
  const v=await visit(browser,{scenario:'plain',language:'it-IT',theme:'light',width:1440}),{page,observed}=v;
  try{

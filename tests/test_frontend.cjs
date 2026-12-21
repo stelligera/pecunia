@@ -316,6 +316,12 @@ function checkAmountsInLocales(localization, ui, initializeUI, catalogs) {
       assert.equal(ui.parseAmount(language === 'it-IT' ? '-0,01' : '-0.01'), -1);
       assert.equal(ui.parseAmount(language === 'it-IT' ? '100000000000,00' : '100000000000.00'), 10_000_000_000_000);
       assert.throws(() => ui.parseAmount(language === 'it-IT' ? '100000000000,01' : '100000000000.01'));
+      const separator = language === 'it-IT' ? ',' : '.';
+      for (const sign of ['', '-']) {
+        assert.equal(ui.parseAmount(sign + '90071992547409' + separator + '91', Number.MAX_SAFE_INTEGER),
+                     sign ? -Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER);
+        assert.throws(() => ui.parseAmount(sign + '90071992547409' + separator + '92', Number.MAX_SAFE_INTEGER));
+      }
       assert.throws(() => ui.parseAmount(language === 'it-IT' ? '1,001' : '1.001'));
       assert.equal(ui.formatAmountInput(-1234), language === 'it-IT' ? '-12,34' : '-12.34');
       assert.equal(ui.positiveAmount(language === 'it-IT' ? '12,34' : '12.34'), 1234);

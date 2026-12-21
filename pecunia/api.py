@@ -98,6 +98,7 @@ STATIC_FILES = {
         "favicon.svg",
         "file-excel-2-line.svg",
         "printer-line.svg",
+        "calculator-line.svg",
         "file-list-3-line.svg",
         "file-search-line.svg",
         "search-line.svg",
@@ -592,7 +593,11 @@ def _state_query(query):
 
 
 # Accounting routes and their inputs. These are transport checks only; the engine validates the values.
-ACCOUNTING_POST = frozenset(("/api/settings/preview", "/api/settings/save", "/api/transactions/save",
+OPENING_CALCULATION_ROUTE = "/api/settings/opening-balance/calculate"
+_OPENING_CALCULATION_FIELDS = frozenset(("start_date", "reference_date", "reference_balance_minor",
+                                        "opening_balance_minor"))
+ACCOUNTING_POST = frozenset(("/api/settings/preview", "/api/settings/save", OPENING_CALCULATION_ROUTE,
+    "/api/transactions/save",
     "/api/transactions/delete/preview", "/api/transactions/delete/confirm", "/api/transfers/save",
     "/api/transfers/link", "/api/transfers/unlink", "/api/plans/save", "/api/plans/delete",
     "/api/plans/confirm", "/api/plans/match", "/api/plans/unmatch", "/api/imports/delete/preview",
@@ -711,6 +716,8 @@ def _accounting_body(path, body):
             raise HttpFailure(400, "request.invalid")
     else:
         required, optional = {
+            OPENING_CALCULATION_ROUTE: (revision | {"product_id": str, "start_date": str,
+                                                     "reference_date": str, "reference_balance_minor": int}, {}),
             "/api/transactions/delete/preview": ({"ids": list}, {}),
             "/api/transactions/delete/confirm": (revision | {"ids": list, "as_of_date": str}, {}),
             "/api/transfers/link": (revision | {"a_id": str, "b_id": str}, {}),
@@ -1253,6 +1260,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             else:
                 field = (error.field if code == "data.invalid" and error.field in _IMPORT_SETTING_FIELDS
                          and getattr(self, "route", None) in ("/api/import/preview", "/api/models/test") else None)
+                if (getattr(self, "route", None) == OPENING_CALCULATION_ROUTE and code == "data.invalid"
+                        and error.field in _OPENING_CALCULATION_FIELDS):
+                    field = error.field
                 self._error(_error_status(code), code, field)
         except (OSError, TimeoutError):
             # No operation is retried after a truncated body or lost response.
@@ -1613,6 +1623,11 @@ class RequestHandler(BaseHTTPRequestHandler):
             return 200, {"revision": _scalar(result.revision), "batches": [_pick(r, (
                 "id", "created_at", "file_name", "sheet_name", "created_count", "remaining_count", "modified_count"))
                 for r in result.batches]}
+        if path == OPENING_CALCULATION_ROUTE:
+            result = manager.execute(session_id, lambda db: ledger.calculate_opening_balance(db, **body),
+                                     user_activity=False)
+            return 200, _pick(result, ("revision", "product_id", "currency_code", "start_date", "reference_date",
+                                       "incoming_minor", "outgoing_minor", "net_minor", "opening_balance_minor"))
         if path == "/api/settings/preview":
             result = manager.execute(session_id, lambda db:settings.preview_settings(
                 db, today=_civil_day(), **body), user_activity=False)

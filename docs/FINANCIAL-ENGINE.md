@@ -65,6 +65,13 @@ A product may have an opening balance: an amount (which may be zero or negative)
 balance replaces everything before D: movements dated before D do not count in that product's balance. Zero on a day
 is different from no opening balance.
 
+Given the real end-of-day balance on R, the opening balance calculator subtracts the signed sum of the
+product’s actual movements from D through R, both inclusive. It refuses R before D. The interval uses the
+proposed D and excludes any saved opening amount. Transfer sides use their own product and date. Tax
+deductions are informational, and planned movements do not count. The calculation reads one revision and
+returns exact integer minor units. An opening amount outside the normal limit is refused. The existing
+settings confirmation is the only write.
+
 ### Savings goal
 
 A product may have a monthly savings goal: `none`, `percentage` (in basis points, 1 to 10,000, where 10,000 is

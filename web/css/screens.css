@@ -1811,6 +1811,56 @@ body.forecast-active #view-dashboard .metrics {
 .opening-amount-field {
   min-width:0
 }
+.opening-calculator-dates {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));
+  gap:var(--dialog-space-15)
+}
+.opening-calculator-amount {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  gap:var(--dialog-space-10)
+}
+.opening-calculator-amount label {
+  flex:1 1 11rem;
+  min-width:0
+}
+#opening-result:not([hidden]) {
+  display:grid;
+  gap:var(--dialog-space-15);
+  margin-block-start:var(--dialog-space-5)
+}
+#opening-result > p {
+  margin:0
+}
+.opening-calculation-total {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:var(--dialog-space-5) var(--dialog-space-10);
+  overflow-wrap:anywhere
+}
+.opening-calculation-total strong {
+  font-size:var(--font-section);
+  font-variant-numeric:tabular-nums
+}
+#opening-result summary {
+  display:flex;
+  align-items:center;
+  gap:var(--dialog-space-5);
+  list-style:none;
+  min-block-size:var(--dialog-space-25);
+  font-weight:600;
+  cursor:pointer
+}
+.opening-calculation-disclosure {
+  padding-block-start:var(--dialog-space-5)
+}
+#opening-calculation-effects-content > p {
+  margin-block:0 var(--dialog-space-10)
+}
 .steps {
   display:flex;
   gap:28px;
@@ -3113,6 +3163,7 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
   overflow-wrap:anywhere;
   list-style:none
 }
+#opening-result summary::-webkit-details-marker,
 .exchange-item summary::-webkit-details-marker {
   display:none
 }
@@ -3121,17 +3172,21 @@ body:has(dialog.modal-backdrop:not([hidden])) #view-settings[aria-busy="true"] b
   font-weight:600;
   min-height:24px
 }
+#opening-result summary::marker,
 .exchange-item summary::marker {
   content:""
 }
+#opening-result summary>.ui-icon,
 .exchange-item summary>.ui-icon {
   display:block;
   flex:0 0 16px;
   transform:rotate(0deg)
 }
+#opening-result details[open]>summary>.ui-icon,
 .exchange-item details[open]>summary>.ui-icon {
   transform:rotate(90deg)
 }
+#opening-result summary:focus-visible,
 .exchange-item summary:focus-visible {
   outline:3px solid var(--focus-ring);
   outline-offset:3px;

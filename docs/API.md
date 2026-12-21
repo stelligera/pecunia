@@ -104,10 +104,11 @@ An error is a JSON body with a stable code. The interface translates the code wi
 | 500 | `internal` |
 | 503 | `instance.stopping`, `update.stopping` |
 
-`field` names the invalid input when there is one. Today it is sent only by `/api/import/preview` and
-`/api/models/test` for a `data.invalid` refusal of an import setting the file cannot decide: `model.date_format`,
-`model.delimiter`, `model.decimal`, `model.header_row` or `sheet_name`; every other error has `field: null`. `params` carries safe values such as counts (for example
-`product.in_use`). Only codes in the allowlists of `api.py` are sent; any other error becomes `internal`.
+For `data.invalid`, import preview and model test can send `field` for `model.date_format`,
+`model.delimiter`, `model.decimal`, `model.header_row` or `sheet_name`. Opening balance calculation can send
+`start_date`, `reference_date`, `reference_balance_minor` or `opening_balance_minor`. Other errors have
+`field: null`. `params` carries safe values such as counts (for example `product.in_use`). Errors outside
+the allowlists of `api.py` become `internal`.
 
 ## Outcomes of writes
 
@@ -124,7 +125,7 @@ Every financial write carries `expected_revision`. A stale revision refuses the 
 
 ## Routes
 
-The allowlist contains 60 API routes (53 `POST`, 7 `GET`), the static root `/` and 87 static files.
+The allowlist contains 61 API routes (54 `POST`, 7 `GET`), the static root `/` and 88 static files.
 
 ### Instance, access and preferences
 
@@ -196,6 +197,7 @@ It adds no request and has no effect on update authority or actions; see [UPDATE
 | Method and path | Purpose |
 | --- | --- |
 | `POST /api/settings/preview`, `POST /api/settings/save` | Products, groups, categories, rules and import models |
+| `POST /api/settings/opening-balance/calculate` | Read a proposed opening balance and actual period totals for one product |
 | `POST /api/transactions/save` | Create or edit an income or expense |
 | `POST /api/transactions/delete/preview`, `POST /api/transactions/delete/confirm` | Delete movements |
 | `POST /api/transfers/save` | `operation`: `create`, `update`, `change_product` or `reverse` |
@@ -207,6 +209,13 @@ It adds no request and has no effect on update authority or actions; see [UPDATE
 | `GET /api/plans/candidates` | `planned_id=<id>`: movements a planned movement can match |
 | `GET /api/imports` | Import batch history |
 | `POST /api/imports/delete/preview`, `POST /api/imports/delete/confirm` | Delete an import batch |
+
+Opening balance calculation requires `expected_revision`, `product_id`, `start_date`, `reference_date`
+and signed `reference_balance_minor`. Dates are ISO calendar days. The response fields are `revision`,
+`product_id`, `currency_code`, both input dates, `incoming_minor`, `outgoing_minor` (positive magnitude),
+`net_minor` and `opening_balance_minor`. The current profile, revision and sums come from one snapshot.
+The operation neither writes nor renews activity. It refuses stale revisions, invalid ranges, unknown
+products and values outside the exact representable bounds. See [the calculation rule](FINANCIAL-ENGINE.md#opening-balance).
 
 ### Files, imports, exports and backups
 

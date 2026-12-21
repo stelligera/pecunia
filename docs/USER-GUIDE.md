@@ -50,8 +50,11 @@ Products are your accounts: **Current account**, **Prepaid card**, **Digital wal
 
 - **New product** and **New group** add items; drag them, or use the move buttons, to change their order. **Sort A-Z**
   orders them alphabetically.
-- **Opening balance.** The amount on a given day. Transactions dated before that day do not count in the product's
-  balance. Changing it shows the transactions that will be included or excluded before you save.
+- **Opening balance.** Enter the balance before the start day, or open **Calculate opening balance** from the
+  balance field. Give the real balance at the end of a reference day on or after the start. The calculation
+  depends on the transactions recorded for that product during the period. Open **Effects of the change**, review it and tick **I have checked the effects of the change**,
+  then select **Confirm changes** to save. Cancelling returns to your manual draft. Transactions
+  before the start day do not count in the product balance.
 - **Savings goal.** A monthly target, as a percentage of income or a fixed amount. The dashboard then shows how much
   you can still spend in the month.
 - A product that has transactions or planned transactions cannot be deleted.

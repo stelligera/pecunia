@@ -16,6 +16,7 @@ Original SVG sources, relative to the upstream release:
 | moon-line | icons/Weather/moon-line.svg |
 | sort-alphabet-asc | icons/Editor/sort-alphabet-asc.svg |
 | bank-card-line | icons/Finance/bank-card-line.svg |
+| calculator-line | icons/Business/calculator-line.svg |
 | bank-line | icons/Buildings/bank-line.svg |
 | cash-line | icons/Finance/cash-line.svg |
 | list-view | icons/Editor/list-view.svg |
@@ -89,6 +90,7 @@ external use references. Source URLs and SHA-256 digests:
 | arrow-right-up-box-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/arrow-right-up-box-line.svg | `6280e4a29f8f5686d5874fe3db208cc635959e7b3cc977e67bd82269c8b9bd05` |
 | expand-width-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Arrows/expand-width-line.svg | `2a888c1de407b95e8c5d4f8efd8e9440de1046cd2680c4eceb14276df3dafa0c` |
 | printer-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Business/printer-line.svg | `f98dcf1097205a425840a96caa9fe123800257cd03fe200f8127c5dfaf993bfd` |
+| calculator-line.svg | https://raw.githubusercontent.com/Remix-Design/RemixIcon/v4.6.0/icons/Business/calculator-line.svg | `8d2471702808c0631aa85b17ce2c5c71bdde93aafd4b4b0082c1dbf98bbefc55` |
 
 ## Local typefaces and Pecunia logos
 

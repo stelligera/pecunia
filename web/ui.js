@@ -1071,7 +1071,7 @@ const escapeRegExp=value=>value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 //   space-like group separator (fr) also accepts the other two space characters, as pasted text often has them;
 // - only the locale decimal separator, never the convention of another language: "12.34" in Italian and "12,34"
 //   in English are refused, not guessed. No float: BigInt from the digits, range checked before Number().
-function parseAmount(value){
+function parseAmount(value,maxMinor=monetary.max_amount_minor){
   const {decimal,group,minus}=moneySymbols;
   const spaces="[\\u0020\\u00a0\\u202f]";
   const sign="([+\\-"+(minus==="-"?"":escapeRegExp(minus))+"]?)";
@@ -1085,7 +1085,7 @@ function parseAmount(value){
   const [match,firstSign,before,secondSign,whole,decimals,after]=new RegExp(pattern).exec(String(value).trim())||[];
   if(!match||(firstSign&&secondSign)||(before&&after))throw amountFormatError();
   const amount=BigInt(whole.replace(/\D/g,""))*BigInt(monetary.scale)+BigInt((decimals||"").padEnd(monetary.minor_digits,"0"));
-  if(amount>BigInt(monetary.max_amount_minor))throw localError(undefined,"validation.amount_too_large");
+  if(amount>BigInt(maxMinor))throw localError(undefined,"validation.amount_too_large");
   const negative=[firstSign,secondSign].some(found=>found&&found!=="+");
   return Number(negative?-amount:amount);
 }

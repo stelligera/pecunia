@@ -1,5 +1,5 @@
 import {displayText,localError,restoreFocus,
-  summaryTable, errorMessage, nativeLength, nativeTrim, $, actionMarkup, ask, badgeSortKey, clearError, confirmDeletion, currencyLabel, esc, fmtDate, formatAmountInput, groupOptions, guarded as guardAction, heading, list, money, openNativeDate, options, parseAmount, productFor, productIcon, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, setView, showError, text, toast, typeDefinition
+  summaryTable, accountingModal, consentForm, errorMessage, nativeLength, nativeTrim, $, actionMarkup, ask, badgeSortKey, clearError, confirmDeletion, currencyLabel, esc, fmtDate, formatAmountInput, groupOptions, guarded as guardAction, heading, list, money, moneyMarkup, clearFieldValidation, showFieldValidation, openNativeDate, options, parseAmount, productFor, productIcon, productTypeBadge, productTypeLabel, productTypes, productsForConfig, remixIcon, setView, showError, text, toast, typeDefinition
 }
 from './ui.js';
 import {
@@ -144,6 +144,18 @@ function settingsPayload(body){
 
   return payload;
 }
+function styleOpeningSummary(table){
+  table.classList.add('exchange-config-table');
+  table.parentElement.classList.add('opening-summary');
+}
+function openingEffectsTable(parent,change){
+  const table=summaryTable(parent,I18n.present('products.opening.effects'),['common.fields.information','common.fields.value'],[
+    [I18n.present('products.opening.balance_delta'),money(change.balance_delta_minor)],
+    [I18n.present('products.opening.included'),String(change.included_transaction_ids.length)],
+    [I18n.present('products.opening.excluded'),String(change.excluded_transaction_ids.length)]
+  ],[1]);
+  styleOpeningSummary(table);
+}
 async function saveSettings(body,openingConfirmation=null){
   const payload=settingsPayload(body),owner=capture(payload.expected_revision);
   const section=body._deleteAllSection;
@@ -158,8 +170,13 @@ async function saveSettings(body,openingConfirmation=null){
   try{
     if(section){Object.freeze(payload[section==='models'?'import_models':'rules']);Object.freeze(payload);}
     if(body._deleteAllCategories){Object.freeze(payload.categories);Object.freeze(payload);}
+    const reviewed=openingConfirmation?.reviewed;
+    if(reviewed&&(body._operation!=='openings'||JSON.stringify(reviewed.payload)!==JSON.stringify(payload)))
+      throw failure('data.conflict');
     const preview=(await read('/api/settings/preview',payload,owner)).preview;
     if(preview.revision!==owner.revision)throw failure('data.conflict');
+    // The effects are measured on the server's civil day. A rollover can change them at the same revision.
+    if(reviewed&&JSON.stringify(reviewed.preview)!==JSON.stringify(preview))throw failure('data.conflict');
     if(body._deleteAllCategories&&$('view-settings').hidden)throw failure('view.superseded');
     const consequential=preview.opening_changes.length||preview.removed_products.length||preview.removed_categories.length;
     if(!preview.can_save)throw failure('product.in_use');
@@ -196,7 +213,7 @@ async function saveSettings(body,openingConfirmation=null){
       if(previous)parent.append(text('p',I18n.present('categories.delete_all.previous_references',{count:previous}),'small-text'));
       parent.append(text('p',I18n.present('categories.delete_all.irreversible'),'notice warning'));
     },'categories.delete_all.consent',{actionKey:'categories.delete_all.title',destructive:true});
-    else if(consequential){
+    else if(consequential&&!reviewed){
       const finish=await ask(deletion?deletion.title:'common.actions.confirm_changes','settings.dialog_context',parent=>{
       if(deletion)parent.append(text('p',I18n.present(deletion.kind==='accounts'?'products.delete.question':'categories.delete.question',{name:deletion.name}),'muted definitive-onboarding-copy'));
       for(const item of preview.opening_changes){
@@ -207,16 +224,8 @@ async function saveSettings(body,openingConfirmation=null){
           [I18n.present('common.fields.date'),item.previous_date?fmtDate(item.previous_date):I18n.present('products.opening.unset'),item.proposed_date?fmtDate(item.proposed_date):I18n.present('products.opening.unset')],
           [I18n.present('common.fields.amount'),item.previous_minor===null?I18n.present('products.opening.unset'):money(item.previous_minor),item.proposed_minor===null?I18n.present('products.opening.unset'):money(item.proposed_minor)]
         ],[1,2]);
-        const effects=summaryTable(parent,I18n.present('products.opening.effects'),['common.fields.information','common.fields.value'],[
-          [I18n.present('products.opening.balance_delta'),money(item.balance_delta_minor)],
-          [I18n.present('products.opening.included'),String(item.included_transaction_ids.length)],
-          [I18n.present('products.opening.excluded'),String(item.excluded_transaction_ids.length)]
-        ],[1]);
-        // Reuse the compact configuration table already used in model details.
-        for(const table of [comparison,effects]){
-          table.classList.add('exchange-config-table');
-          table.parentElement.classList.add('opening-summary');
-        }
+        styleOpeningSummary(comparison);
+        openingEffectsTable(parent,item);
       }
       for(const item of preview.removed_products)if(deletion?.kind!=='accounts'||item.movement_count||item.forecast_count)parent.append(text('p',I18n.present('products.delete.in_use_counts',{
         product:product(item.product_id).name,movements:item.movement_count,plans:item.forecast_count
@@ -960,25 +969,26 @@ async function saveRule(row,remove=false){
     ruleError(row,error);
   }
 }
-async function saveOpeningBalance(id,openingConfirmation){
+function openingSettingsChange(id,expectedRevision,startDate,amount){
+  return {
+    settings_revision:expectedRevision,
+    ...(startDate===null?{removed_openings:[id]}:{openings:[{account:id,start_date:startDate,amount_minor:amount}]})
+  };
+}
+async function saveOpeningBalance(id,openingConfirmation,calculation=null){
   captureOpeningDraft();
   assertProductContext(openingOwner);assertCurrent(openingOwner);
   if(settingsRefreshRequired||openingOwner.revision!==settingsRevision)throw failure('data.conflict');
-  const value=openingDraft.get(id),previous=state.openings.find(item=>item.product_id===id),remove=!value?.enabled;
+  if(calculation&&calculation.revision!==openingOwner.revision)throw failure('data.conflict');
+  const value=calculation?{enabled:true,start_date:calculation.start_date,amount:formatAmountInput(calculation.opening_balance_minor)}:openingDraft.get(id);
+  const previous=state.openings.find(item=>item.product_id===id),remove=!value?.enabled;
   if(remove&&!previous)return true;
   if(!remove&&(!value.start_date||!value.amount.trim()))throw localError(undefined,'products.opening.instructions');
   const amount=remove?null:parseAmount(value.amount);
   if(!remove&&previous?.start_date===value.start_date&&previous.amount_minor===amount)return true;
   // A removal is confirmed by the engine preview that persistSettings() shows, not by a separate dialog.
-  await persistSettings("openings",{
-    settings_revision:openingOwner?.revision??settingsRevision,...(remove?{
-      removed_openings:[id]
-    }:{
-      openings:[{
-        account:id,start_date:value.start_date,amount_minor:amount
-      }]
-    })
-  },openingConfirmation);
+  await persistSettings("openings",
+    openingSettingsChange(id,openingOwner.revision,remove?null:value.start_date,amount),openingConfirmation);
   if(remove)openingDraft.delete(id);
   else{
     const saved=state.openings.find(o=>o.product_id===id);
@@ -1012,14 +1022,15 @@ function closeBadgeEditor(){
 }
 async function reloadSettings(){
   if(settingsSaving)return;
-  const context=capture(),editor=document.querySelector('#badge-dialog[open],#group-dialog[open],#opening-dialog[open]');
+  const context=capture(),editor=document.querySelector('#badge-dialog[open],#group-dialog[open],#opening-dialog[open],#opening-calculator-dialog[open]');
   const badge=badgeEdit;
   const section=editor?.id==='badge-dialog'&&badge?.key==='categories'?$('settings-categories').closest('.settings-panel'):
     editor?$('settings-products-panel'):document.activeElement?.closest('.settings-panel');
   const target=editor?.querySelector('[role=alert][id]:not(.essential-message)')?.id||settingsErrorTarget();
   const nodes=[...$('rules-list').children],previous=state.config.rules;
   captureOpeningDraft();const openings=new Map(openingDraft);
-  if(editor?.id==='opening-dialog')openings.delete(openingOwner?.id);
+  const openingEditor=['opening-dialog','opening-calculator-dialog'].includes(editor?.id);
+  if(openingEditor)openings.delete(openingOwner?.id);
   settingsSaving=true;const unlock=lockSettingsControls();updateSettingsStatus();
   let adopted=false;
   try{
@@ -1042,7 +1053,7 @@ async function reloadSettings(){
       editor.querySelector('form')?.reset();editor.close();
       if(editor.id==='badge-dialog')badgeEdit=null;
       if(editor.id==='group-dialog')groupEditorOwner=null;
-      if(editor.id==='opening-dialog')openingOwner=null;
+      if(openingEditor)openingOwner=null;
     }
     toast(I18n.present('settings.reload.done'),'success');adopted=true;
   }catch(error){
@@ -1089,11 +1100,10 @@ function closeProductDialog(kind,finishConfirmation=null){
   finishConfirmation?.();
   openingOwner=null;
   updateSettingsStatus();
-  if(owner){
-    const trigger=kind==='opening'?[...document.querySelectorAll('[data-open-opening]')].find(e=>e.dataset.openOpening===owner.id):null;
-    if(trigger)trigger.focus();
-    else focusProduct(owner.id);
-  }
+  if(owner&&kind==='opening'){
+    restoreFocus(()=>[...document.querySelectorAll('[data-open-opening]')].find(e=>e.dataset.openOpening===owner.id)
+      ||[...document.querySelectorAll('[data-product-focus]')].find(e=>e.dataset.productFocus==='move-'+owner.id));
+  }else if(owner)focusProduct(owner.id);
 }
 async function productDialogAction(kind,action){
   clearError(kind+'-error');
@@ -1130,6 +1140,223 @@ function readProductGoal(previous){
   }
   return product;
 }
+function openOpeningCalculator(row,owner,trigger){
+  const manual=$('opening-dialog'),start=row.querySelector('.opening-date');
+  if(settingsSaving||openingOwner!==owner||!manual.open||trigger.disabled)return;
+  if(!start.validity.valid){
+    showFieldValidation(start);
+    start.focus();
+    return;
+  }
+  captureOpeningDraft();
+  const startDate=start.value;
+  let request=0,proposal=null,saved=false,effectsViewed=false;
+  // Close the editor before opening the calculator. Its DOM keeps the unconfirmed manual input.
+  manual.close();
+  const dialog=accountingModal('products.opening.calculator.title','settings.dialog_context',(body,node)=>{
+    node.id='opening-calculator-dialog';
+    node.dataset.modalRequestedDirection='forward';
+    node.setAttribute('aria-describedby','opening-calculation-intro');
+    const {consent,button:confirm,error}=consentForm(body,node,{
+      key:'common.actions.confirm_changes',
+      consentKey:'products.opening.confirm_effects',
+      build:form=>I18n.applyHTML(form,`
+      <p class="muted definitive-onboarding-copy" id="opening-calculation-intro">${I18n.html('products.opening.calculator.intro')}</p>
+      <button type="button" class="secondary button-with-icon" data-reload-settings ${settingsRefreshRequired?'':'hidden'}>${actionMarkup('refresh-line',I18n.present('settings.reload.action'))}</button>
+      <div class="opening-calculator-dates">
+        <div class="date-field"><label for="opening-calculation-start">${I18n.html('products.opening.start_date')}</label><span class="date-input-wrap"><input id="opening-calculation-start" type="date" min="1900-01-01" max="2199-12-31" required value="${esc(startDate)}"><button type="button" class="date-picker-button" ${I18n.htmlAttribute('aria-label','common.open_calendar')}>${remixIcon('calendar-2-line')}</button></span></div>
+        <div class="date-field"><label for="opening-reference-date">${I18n.html('products.opening.calculator.reference_date')}</label><span class="date-input-wrap"><input id="opening-reference-date" type="date" min="1900-01-01" max="2199-12-31" required><button type="button" class="date-picker-button" ${I18n.htmlAttribute('aria-label','common.open_calendar')}>${remixIcon('calendar-2-line')}</button></span></div>
+      </div>
+      <div class="opening-calculator-amount">
+        <label for="opening-reference-balance"><span data-field-caption>${I18n.markup(currencyLabel('products.opening.calculator.reference_balance'))}</span><input id="opening-reference-balance" aria-describedby="opening-calculation-note" inputmode="decimal" value="${esc(formatAmountInput(0))}" required></label>
+        <button type="button" class="secondary button-with-icon" id="opening-calculate-result">${actionMarkup('calculator-line',I18n.present('products.opening.calculator.calculate'))}</button>
+      </div>
+      <p class="sr-only" id="opening-calculation-status" role="status"></p>
+      <div id="opening-result" hidden>
+        <p class="opening-calculation-total"><span>${I18n.html('products.opening.calculator.result')}</span><strong data-calculated="opening_balance_minor"></strong></p>
+        <details id="opening-calculation-details">
+          <summary>${remixIcon('arrow-right-s-line')}<span>${I18n.html('products.opening.calculator.details')}</span></summary>
+          <div class="opening-calculation-disclosure">
+            <div id="opening-calculation-breakdown"></div>
+            <p class="small-text" id="opening-calculation-note">${I18n.html('products.opening.calculator.note')}</p>
+          </div>
+        </details>
+        <details id="opening-calculation-effects">
+          <summary>${remixIcon('arrow-right-s-line')}<span>${I18n.html('products.opening.calculator.effects')}</span></summary>
+          <div class="opening-calculation-disclosure" id="opening-calculation-effects-content"></div>
+        </details>
+        <p class="small-text muted" id="opening-calculation-review-hint">${I18n.html('products.opening.calculator.review_hint')}</p>
+      </div>`),
+      canSubmit:()=>ownsDialog()&&Boolean(proposal)&&effectsViewed&&!settingsSaving,
+      submit:saveCalculation
+    });
+    const consentLabel=consent.closest('label');
+    consentLabel.hidden=true;
+    consent.disabled=true;
+    error.id='opening-calculation-error';
+    const periodStart=$('opening-calculation-start'),reference=$('opening-reference-date');
+    const balance=$('opening-reference-balance');
+    const calculate=$('opening-calculate-result'),result=$('opening-result'),status=$('opening-calculation-status');
+    const breakdown=$('opening-calculation-details'),effectsDisclosure=$('opening-calculation-effects');
+    const reviewHint=$('opening-calculation-review-hint');
+    const incoming=text('span'),outgoing=text('span'),net=text('span');
+    const opening=result.querySelector('[data-calculated=opening_balance_minor]');
+    const table=summaryTable($('opening-calculation-breakdown'),I18n.present('products.opening.calculator.details'),
+      ['common.fields.information','common.fields.value'],[
+        [I18n.present('products.opening.calculator.incoming'),incoming],
+        [I18n.present('products.opening.calculator.outgoing'),outgoing],
+        [I18n.present('products.opening.calculator.net'),net]
+      ],[1]);
+    styleOpeningSummary(table);
+    const effects=$('opening-calculation-effects-content');
+    table.caption.classList.add('sr-only');
+    const amounts={incoming_minor:incoming,outgoing_minor:outgoing,net_minor:net,opening_balance_minor:opening};
+    for(const [field,cell] of Object.entries(amounts))cell.dataset.calculated=field;
+    const alert='opening-calculation-error';
+    const ownsDialog=()=>openingOwner===owner&&node.open;
+    effectsDisclosure.addEventListener('toggle',()=>{
+      if(!ownsDialog()||!proposal||!effectsDisclosure.open)return;
+      effectsViewed=true;
+      consent.disabled=false;
+      consent.removeAttribute('aria-describedby');
+      reviewHint.hidden=true;
+    });
+
+    function clearResult(){
+      request++;
+      proposal=null;
+      result.hidden=true;
+      breakdown.open=false;
+      effectsDisclosure.open=false;
+      effects.replaceChildren();
+      effectsViewed=false;
+      reviewHint.hidden=false;
+      consent.setAttribute('aria-describedby',reviewHint.id);
+      consent.checked=false;
+      consent.disabled=true;
+      consentLabel.hidden=true;
+      confirm.disabled=true;
+      status.textContent='';
+      calculate.removeAttribute('aria-disabled');
+    }
+    function clearInputErrors(){
+      for(const field of [periodStart,reference,balance]){
+        field.setCustomValidity('');
+        clearFieldValidation(field);
+      }
+      clearError(alert);
+    }
+    function fieldProblem(field,message){
+      if(message)field.setCustomValidity(message);
+      showFieldValidation(field);
+      field.focus();
+    }
+
+    async function saveCalculation(){
+      if(!ownsDialog()||!proposal||settingsSaving)throw failure('view.superseded');
+      try{
+        assertCurrent(owner);
+        if(proposal.start_date!==periodStart.value||proposal.reference_date!==reference.value||proposal.input!==balance.value)
+          throw failure('data.conflict');
+        if(await saveOpeningBalance(owner.id,{reviewed:proposal.reviewed},proposal)&&ownsDialog()){
+          saved=true;
+          node.close();
+          closeProductDialog('opening');
+        }
+      }catch(error){
+        if(!ownsDialog())throw failure('view.superseded');
+        clearResult();
+        if(error.code==='data.conflict')error.messageKey=settingsConflictKey(error);
+        throw error;
+      }
+    }
+    confirm.id='opening-confirm-calculation';
+    confirm.disabled=true;
+    reference.value=new Date().toLocaleDateString('sv-SE');
+    for(const field of [periodStart,reference,balance])field.addEventListener('input',()=>{
+      clearResult();
+      clearInputErrors();
+    });
+    for(const field of [periodStart,reference])
+      field.nextElementSibling.addEventListener('click',()=>openNativeDate(field));
+    calculate.addEventListener('click',async()=>{
+      if(!ownsDialog()||calculate.hasAttribute('aria-disabled'))return;
+      clearResult();
+      clearInputErrors();
+      for(const field of [periodStart,reference,balance]){
+        if(!field.validity.valid){fieldProblem(field);return;}
+      }
+      if(reference.value<periodStart.value){fieldProblem(reference,t('products.opening.calculator.date_order'));return;}
+      const input=balance.value;
+      let referenceMinor;
+      try{referenceMinor=parseAmount(input,Number.MAX_SAFE_INTEGER);}
+      catch(error){fieldProblem(balance,error.message);return;}
+      const body={expected_revision:owner.revision,product_id:owner.id,start_date:periodStart.value,
+        reference_date:reference.value,reference_balance_minor:referenceMinor};
+      const sequence=request;
+      const current=()=>ownsDialog()&&request===sequence&&periodStart.value===body.start_date&&
+        reference.value===body.reference_date&&balance.value===input;
+      calculate.setAttribute('aria-disabled','true');
+      status.textContent=t('products.opening.calculator.pending');
+      try{
+        assertCurrent(owner);
+        const response=await read('/api/settings/opening-balance/calculate',body,owner);
+        if(!current())return;
+        if(response.product_id!==owner.id||response.currency_code!==native.currency_code||
+            response.start_date!==body.start_date||response.reference_date!==body.reference_date)throw failure('data.conflict');
+        const payload=settingsPayload({
+          _operation:'openings',
+          ...openingSettingsChange(owner.id,response.revision,response.start_date,response.opening_balance_minor)
+        });
+        const {preview}=await read('/api/settings/preview',payload,owner);
+        if(!current())return;
+        if(preview.revision!==response.revision||preview.currency_code!==response.currency_code)
+          throw failure('data.conflict');
+        if(!preview.can_save)throw failure('product.in_use');
+        const [change]=preview.opening_changes;
+        const previous=state.openings.find(item=>item.product_id===owner.id);
+        // A no-op is omitted from the engine's list of changes. Confirm this against the same snapshot.
+        const unchanged=!change&&previous?.start_date===response.start_date&&previous.amount_minor===response.opening_balance_minor;
+        if(!unchanged&&(preview.opening_changes.length!==1||change.product_id!==owner.id||
+            change.proposed_date!==response.start_date||change.proposed_minor!==response.opening_balance_minor))
+          throw failure('data.conflict');
+
+        for(const [field,cell] of Object.entries(amounts))I18n.applyHTML(cell,moneyMarkup(response[field]));
+        const previousDate=unchanged?previous.start_date:change.previous_date;
+        const previousMinor=unchanged?previous.amount_minor:change.previous_minor;
+        effects.append(text('p',previousDate===null?
+          I18n.join([I18n.present('common.fields.previous'),I18n.present('products.opening.unset')],' · '):
+          I18n.present('products.opening.previous',{date:fmtDate(previousDate),amount:money(previousMinor)}),'small-text'));
+        openingEffectsTable(effects,unchanged?
+          {balance_delta_minor:0,included_transaction_ids:[],excluded_transaction_ids:[]}:change);
+        proposal={...response,input,reviewed:{payload,preview}};
+        result.hidden=false;
+        consentLabel.hidden=false;
+        status.textContent=t('products.opening.calculator.ready');
+      }catch(error){
+        if(!current()||error.code==='view.superseded')return;
+        status.textContent='';
+        if(error.field==='opening_balance_minor')fieldProblem(balance,t('products.opening.calculator.outside_limit'));
+        else if(error.field==='start_date')fieldProblem(periodStart,t('validation.field_invalid'));
+        else if(error.field==='reference_date')fieldProblem(reference,t('products.opening.calculator.date_order'));
+        else if(error.field==='reference_balance_minor')fieldProblem(balance,message(error));
+        else showError(error.code==='engine.uncertain'?failure('engine.failed'):error,alert);
+      }finally{
+        if(current())calculate.removeAttribute('aria-disabled');
+      }
+    });
+  });
+  dialog.addEventListener('close',()=>{
+    const context=capture();
+    if(saved||openingOwner!==owner||owner.profile!==context.profile||owner.generation!==context.generation||
+       dialog.hasAttribute('data-modal-immediate')||document.querySelector('dialog:modal'))return;
+    manual.dataset.modalRequestedDirection='back';
+    manual.showModal();
+    if(manual.open)trigger.focus();
+  });
+  $('opening-reference-date').focus();
+}
+
 function openOpeningEditor(id){
   const product=productFor(id);
   if(!product||settingsSaving)return;
@@ -1146,7 +1373,10 @@ function openOpeningEditor(id){
     <label class="check-label"><input class="opening-enabled" type="checkbox" ${value.enabled?'checked':''}><span>${I18n.html('products.opening.enable')}</span></label>
     <div class="opening-fields" ${value.enabled?'':'hidden'}>
       <div class="date-field"><label for="opening-balance-date"><span data-field-caption>${I18n.html('products.opening.start_date')}</span></label><span class="date-input-wrap"><input id="opening-balance-date" class="opening-date" type="date" min="1900-01-01" max="2199-12-31" required value="${esc(value.start_date)}"><button type="button" class="date-picker-button" data-opening-calendar ${I18n.htmlAttribute('aria-label','common.open_calendar')}>${remixIcon('calendar-2-line')}</button></span></div>
-      <label class="opening-amount-field" for="opening-balance-amount"><span data-field-caption>${I18n.markup(currencyLabel('products.opening.balance_before_day'))}</span><input id="opening-balance-amount" class="opening-amount" inputmode="decimal" required value="${esc(value.amount)}"></label>
+      <div class="opening-amount-field date-field">
+        <label for="opening-balance-amount"><span data-field-caption>${I18n.markup(currencyLabel('products.opening.balance_before_day'))}</span></label>
+        <span class="date-input-wrap"><input id="opening-balance-amount" class="opening-amount" inputmode="decimal" required value="${esc(value.amount)}"><button type="button" class="date-picker-button" id="opening-calculate" ${I18n.htmlAttribute('aria-label','products.opening.calculator.open_name')} ${I18n.htmlAttribute('title','products.opening.calculator.open_name')}>${remixIcon('calculator-line')}</button></span>
+      </div>
     </div></div>`);
   const row=$('opening-dialog-fields').firstElementChild,enabled=row.querySelector('.opening-enabled');
   const fields=row.querySelector('.opening-fields');
@@ -1167,6 +1397,8 @@ function openOpeningEditor(id){
     I18n.applyText(row.querySelector('.opening-note'),enabled.checked?'products.opening.present_note':'products.opening.absent_note');
   });
   updatePresence();
+  const owner=openingOwner,calculator=row.querySelector('#opening-calculate');
+  calculator.addEventListener('click',()=>openOpeningCalculator(row,owner,calculator));
   $('opening-form').querySelector('[type=submit]').dataset.saveOpening=id;
   $('opening-form').querySelector('.dialog-footer [data-close-product-dialog]').dataset.cancelOpening=id;
   clearError('opening-error');
@@ -1550,7 +1782,9 @@ function bindSettingsEvents(){
   location.reload();
   }));
   $('opening-form').addEventListener('submit',event=>{
-    event.preventDefault();productDialogAction('opening',async()=>{
+    event.preventDefault();
+    if(!openingOwner||!$('opening-dialog').open)return;
+    productDialogAction('opening',async()=>{
       const owner=openingOwner,confirmation={finish:null};
       try{
         assertProductContext(owner);

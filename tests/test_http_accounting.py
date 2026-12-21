@@ -82,7 +82,7 @@ class AccountingHttpTests(unittest.TestCase):
         routes={('GET',p) for p in api.GET_ROUTES}|{('POST',p) for p in api.POST_ROUTES}
         self.assertEqual(routes-{('GET','/')},fixtures.ACCESS_ROUTES|fixtures.PROFILE_ROUTES|fixtures.ACCOUNTING_ROUTES|fixtures.FILE_ROUTES|fixtures.UPDATE_ROUTES)
         self.assertIn(("POST", "/api/profile/maintenance"), fixtures.PROFILE_ROUTES)
-        self.assertEqual(len(routes),61)
+        self.assertEqual(len(routes),62)
         before=self.tables()
         # TEST-HTTP-EARLY-REJECT-10053: the body is only declared (Content-Length) and never sent. The refusal is decided
         # from the request line and headers, so no late body can race the server's close; a server that read the body
@@ -119,6 +119,45 @@ class AccountingHttpTests(unittest.TestCase):
             self.assert_error(self.parsed('/api/plans/candidates?'+query,method='GET',session_id=self.sid),'request.invalid')
         self.assertEqual(self.tables(),before)
         self.assertEqual(self.manager._last_activity,activity)
+
+    def test_opening_calculation_uses_the_active_profile_without_writing(self):
+        self.seed(True)
+        self.movement(amount=28_000)
+        path = "/api/settings/opening-balance/calculate"
+        revision = self.revision()
+        body = dict(product_id=self.ids["A"], start_date=DAY.isoformat(), reference_date=DAY.isoformat(),
+                    reference_balance_minor=85_000, expected_revision=revision)
+        before, activity = self.tables(), self.manager._last_activity
+        self.clock.value += 10
+        result = self.success(path, **body)
+        self.assertEqual(result, dict(revision=revision, product_id=self.ids["A"], currency_code="EUR",
+            start_date=DAY.isoformat(), reference_date=DAY.isoformat(), incoming_minor=28_000,
+            outgoing_minor=0, net_minor=28_000, opening_balance_minor=57_000))
+        for changes, code, field in (
+            ({"reference_balance_minor": True}, "request.invalid", None),
+            ({"reference_balance_minor": 2**53}, "request.invalid", None),
+            ({"start_date": "2026-11-29"}, "data.invalid", "reference_date"),
+            ({"product_id": "0"*32}, "data.invalid", None),
+            ({"currency_code": "EUR"}, "request.invalid", None),
+        ):
+            response = self.assert_error(self.post(path, **{**body, **changes}), code)
+            self.assertEqual(response["error"]["field"], field)
+        self.assertEqual(self.tables(), before)
+        self.assertEqual(self.manager._last_activity, activity)
+        layout = self.state(self.sid)[2]["state"]["settings"]["product_layout"]
+        product = layout["groups"][0]["products"][0]
+        product.update(opening_date=DAY.isoformat(), opening_balance_minor=result["opening_balance_minor"])
+        self.success("/api/settings/preview", product_layout=layout, expected_revision=revision)
+        self.movement(amount=1)
+        changed = self.tables()
+        self.assert_error(self.post(path, **body), "data.conflict", 409)
+        self.assert_error(self.post("/api/settings/save", product_layout=layout, expected_revision=revision),
+                          "data.conflict", 409)
+        self.assertEqual(self.tables(), changed)
+        _, other_session = self.create(name="Another synthetic profile")
+        self.assert_error(self.parsed(path, body, session_id=self.sid), "session.stale", 409)
+        self.assert_error(self.parsed(path, {**body, "expected_revision": 0}, session_id=other_session),
+                          "data.invalid")
 
     def test_settings_preview_and_multi_section_save_omission_null_and_empty(self):
         self.seed(True)

@@ -1306,6 +1306,66 @@ def _opening_preview_balance(db, product_id, opening_date, opening_minor, as_of)
     return _opening_balance_value(as_of, day, amount, total)
 
 
+@dataclass(frozen=True)
+class OpeningBalanceCalculation:
+    revision: int
+    product_id: str
+    currency_code: str
+    start_date: str
+    reference_date: str
+    incoming_minor: int
+    outgoing_minor: int
+    net_minor: int
+    opening_balance_minor: int
+
+
+def calculate_opening_balance(
+    connection: sqlcipher3.Connection, *, expected_revision: int, product_id: str, start_date: str,
+    reference_date: str, reference_balance_minor: int,
+) -> OpeningBalanceCalculation:
+    """Derive the opening amount from one read snapshot, without applying it to the product."""
+    check_revision(expected_revision)
+    check_id(product_id, "product_id")
+    start = check_date(start_date, "start_date")
+    end = check_date(reference_date, "reference_date")
+    if end < start:
+        raise invalid("reference_date", "must not be before start_date.")
+    if not is_integer(reference_balance_minor) or abs(reference_balance_minor) > JSON_SAFE_INTEGER_MAX:
+        raise invalid("reference_balance_minor", "must be a representable whole number of minor units.")
+    if connection.in_transaction:
+        raise StorageError("internal", "A transaction is already open on this connection.")
+
+    connection.execute("BEGIN")
+    try:
+        revision = storage.read_revision(connection)
+        if revision != expected_revision:
+            raise StorageError("data.conflict", "The data changed after it was read; nothing was written.")
+        profile = connection.execute(
+            "SELECT currency_code FROM meta WHERE singleton = 1"
+            " AND EXISTS (SELECT 1 FROM products WHERE id = ?)", (product_id,)).fetchone()
+        if profile is None:
+            raise invalid("product_id", "does not name a product of this profile.")
+        # The balance uses the signed sum over the same interval. The two extra sums
+        # describe its components, including each transfer leg on its own date.
+        interval = _OPENING_INTERVAL_SQL.format(opening=":start_date")
+        ((incoming, outgoing, net),) = _fetch_sums(connection, f"""
+            SELECT coalesce(sum(CASE WHEN t.amount_minor > 0 THEN t.amount_minor END), 0),
+                   coalesce(sum(CASE WHEN t.amount_minor < 0 THEN -t.amount_minor END), 0),
+                   coalesce(sum(t.amount_minor), 0)
+              FROM transactions AS t WHERE t.product_id = :product_id AND {interval}""",
+            {"product_id": product_id, "start_date": start, "as_of": end})
+        proposed = reference_balance_minor - net
+        if any(abs(amount) > JSON_SAFE_INTEGER_MAX for amount in (incoming, outgoing, net, proposed)):
+            raise StorageError("amount.aggregate_limit", "An amount is too large to be shown exactly.")
+        if abs(proposed) > AMOUNT_MAX_MINOR:
+            raise invalid("opening_balance_minor", "is outside the range of an opening balance.")
+        return OpeningBalanceCalculation(revision, product_id, profile[0], start, end, incoming, outgoing, net,
+                                         proposed)
+    finally:
+        if connection.in_transaction:
+            connection.execute("ROLLBACK")  # End the snapshot without writing.
+
+
 def _opening_transaction_ids(db, product_id, opening_date, as_of):
     interval = _OPENING_INTERVAL_SQL.format(opening=":opening_date")
     return tuple(row[0] for row in db.execute(

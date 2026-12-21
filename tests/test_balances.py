@@ -582,6 +582,92 @@ class PreviewCoherence(BalancesTestCase):
         self.assertEqual(after.income_total_minor - before.income_total_minor, -1000 + 300)  # the manual in side
 
 
+class OpeningBalanceCalculator(BalancesTestCase):
+    def calculate(self, db, product, start=R, end=R, reference=0):
+        before = state(db)
+        try:
+            return ledger.calculate_opening_balance(
+                db, expected_revision=before[1], product_id=product, start_date=start, reference_date=end,
+                reference_balance_minor=reference)
+        finally:
+            self.assertEqual(state(db), before)
+            self.assertFalse(db.in_transaction)
+
+    def test_inclusive_actual_product_flows_reconstruct_the_reference_balance(self):
+        day = "2026-11-20"
+        db, ids = self.new_profile([
+            ProductInput(name="A", type="checking", opening_date=R, opening_balance_minor=4),
+            ProductInput(name="B", type="prepaid_card"),
+        ], "CHF")
+        a, b = ids["A"], ids["B"]
+        self.add(db, a, "income", 999, "2026-11-19")
+        self.add(db, a, "income", 2_380_000, day)
+        self.add(db, a, "income", 777, "2026-12-01")
+        expense = ledger.save_movement(db, storage.read_revision(db), product_id=a, kind="expense",
+                                      amount_minor=2_090_000, date=R, description="Synthetic", deduction_minor=100)
+        outgoing = ledger.save_transfer(db, storage.read_revision(db), from_product_id=a, to_product_id=b,
+                                        amount_minor=30_000, date=R, description="Transfer")
+        ledger.update_transfer(db, storage.read_revision(db), transfer_id=outgoing.transfer_id,
+                               out_date=R, in_date="2026-11-26")
+        ledger.save_transfer(db, storage.read_revision(db), from_product_id=b, to_product_id=a,
+                             amount_minor=20_000, date=day, description="Incoming")
+        matched = plans.save_plan(db, storage.read_revision(db), product_id=a, date=R, kind="expense",
+                                  amount_minor=-2_090_000, description="Matched")
+        plans.match_plan(db, storage.read_revision(db), planned_id=matched.id, transaction_id=expense.id,
+                         accept_differences=False)
+        plans.save_plan(db, storage.read_revision(db), product_id=a, date=R, kind="income",
+                        amount_minor=12, description="Pending")
+        result = self.calculate(db, a, day, R, 850_000)
+        self.assertEqual((result.incoming_minor, result.outgoing_minor, result.net_minor, result.opening_balance_minor),
+                         (2_400_000, 2_120_000, 280_000, 570_000))
+        self.assertEqual((result.product_id, result.currency_code, result.start_date, result.reference_date),
+                         (a, "CHF", day, R))
+        self.assertEqual(self.calculate(db, b, day, R).net_minor, -20_000)
+        self.assertEqual(self.calculate(db, b, "2026-11-26", "2026-11-26").net_minor, 30_000)
+        self.assertEqual(self.calculate(db, a, day, "2026-12-01").net_minor, 280_777)
+        layout = ProductLayout(groups=[], ungrouped_position=0, ungrouped_products=[
+            ProductInput(id=a, name="A", type="checking", opening_date=day,
+                         opening_balance_minor=result.opening_balance_minor),
+            ProductInput(id=b, name="B", type="prepaid_card"),
+        ])
+        self.assertEqual(settings.save_settings(db, result.revision, product_layout=layout), result.revision + 1)
+        self.assertEqual(self.by_product(self.read(db))[a], 850_000)
+
+    def test_empty_one_day_and_invalid_ranges_preserve_the_snapshot(self):
+        db, ids = self.new_profile([ProductInput(name="Wallet", type="wallet")], "USD")
+        wallet = ids["Wallet"]
+        for amount in (0, -1, ROW_MAX, -ROW_MAX):
+            with self.subTest(amount=amount):
+                self.assertEqual(self.calculate(db, wallet, reference=amount).opening_balance_minor, amount)
+        self.add(db, wallet, "expense", 1, R)
+        result = self.calculate(db, wallet, reference=-100)
+        self.assertEqual((result.incoming_minor, result.outgoing_minor, result.net_minor, result.opening_balance_minor),
+                         (0, 1, -1, -99))
+        for args in (("2026-11-26", R, 0), (R, "2026-02-29", 0), (R, R, True), (R, R, LIMIT + 1)):
+            with self.subTest(args=args), self.assertRaises(StorageError) as error:
+                self.calculate(db, wallet, *args)
+            self.assertEqual(error.exception.code, "data.invalid")
+        for product, amount, code in ((wallet, ROW_MAX, "data.invalid"), (wallet, LIMIT, "amount.aggregate_limit"),
+                                      ("0"*32, 0, "data.invalid")):
+            with self.subTest(product=product, amount=amount), self.assertRaises(StorageError) as error:
+                self.calculate(db, product, reference=amount)
+            self.assertEqual(error.exception.code, code)
+
+    def test_gross_limit_applies_even_when_the_signed_net_cancels(self):
+        db, ids = self.new_profile([ProductInput(name="Cash", type="cash")], "GBP")
+        self.bulk(db, ids["Cash"], [ROW_MAX, -ROW_MAX] * (LIMIT // ROW_MAX + 1), R)
+        with self.assertRaises(StorageError) as error:
+            self.calculate(db, ids["Cash"])
+        self.assertEqual(error.exception.code, "amount.aggregate_limit")
+        failing = FailingSumConnection(db, sqlcipher3.OperationalError("integer overflow"))
+        with self.assertRaises(StorageError) as error:
+            ledger.calculate_opening_balance(failing, expected_revision=storage.read_revision(db),
+                                             product_id=ids["Cash"], start_date=R, reference_date=R,
+                                             reference_balance_minor=0)
+        self.assertEqual(error.exception.code, "amount.aggregate_limit")
+        self.assertFalse(db.in_transaction)
+
+
 class FailingSumConnection(RecordingAllStatements):
     """Test double, passed explicitly: records every statement and makes the first SUM query fail with `error`."""
 

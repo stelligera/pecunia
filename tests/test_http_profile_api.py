@@ -41,6 +41,7 @@ PROFILE_ROUTES = {("GET", "/api/state"), ("POST", "/api/public/preferences"), ("
               ("POST", "/api/profile/lock-minutes"), ("POST", "/api/profile/delete"),
               ("POST", "/api/backups/settings"), ("POST", "/api/backups/auto/run")}
 ACCOUNTING_ROUTES = {("POST", "/api/settings/preview"), ("POST", "/api/settings/save"),
+    ("POST", "/api/settings/opening-balance/calculate"),
     ("POST", "/api/transactions/save"), ("POST", "/api/transactions/delete/preview"),
     ("POST", "/api/transactions/delete/confirm"), ("POST", "/api/transfers/save"),
     ("POST", "/api/transfers/link"), ("POST", "/api/transfers/unlink"),
@@ -117,7 +118,7 @@ class TransportAndAdmission(ProfileApiHttp):
     def test_exact_route_inventory_and_query_only_on_state(self):
         routes = {("GET", path) for path in api.GET_ROUTES} | {("POST", path) for path in api.POST_ROUTES}
         self.assertEqual(routes - {("GET", "/")},
-                         ACCESS_ROUTES | PROFILE_ROUTES | ACCOUNTING_ROUTES | FILE_ROUTES | UPDATE_ROUTES)  # 60 APIs plus inert root
+                         ACCESS_ROUTES | PROFILE_ROUTES | ACCOUNTING_ROUTES | FILE_ROUTES | UPDATE_ROUTES)  # 61 APIs plus inert root
         _, token = self.create()
         for path in ("/api/presence?x=1", "/api/public/bootstrap?year=2026", "/api/state/?year=2026",
                      "/api/%73tate?year=2026", "/api/State?year=2026", "/api/state?year=2026#x"):
