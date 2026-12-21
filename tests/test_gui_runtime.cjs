@@ -1451,15 +1451,20 @@ test('Dashboard category links preserve accepted periods, identities and product
     await page.selectOption(id,value);
     await expect.poll(async()=>(await snapshot())[key]).toBe(expected);
    };
-   async function listed(expected){
-    const seen=[];
+   // Unmatched plans on or after the civil reference day (2026-11-28) are the pending plans, from the SQL oracle.
+   const pending=prepared.planned.filter(row=>!prepared.matches.some(match=>match.planned_id===row.id)&&row.date>='2026-11-28');
+   async function listed(expected,expectedPlans=[]){
+    const seen=[],plans=[];
     for(;;){
      seen.push(...await page.locator('#transactions-body [data-edit]').evaluateAll(nodes=>nodes.map(node=>node.dataset.edit)));
+     plans.push(...await page.locator('#transactions-body [data-plan-edit]').evaluateAll(nodes=>nodes.map(node=>node.dataset.planEdit)));
      if(await page.locator('#next-page').isDisabled())break;
      await page.locator('#next-page').click();
     }
     assert.deepEqual(seen.sort(),expected.map(row=>row.id).sort());
-    const sum=expected.reduce((sum,row)=>sum-BigInt(row.amount_minor),0n);
+    assert.deepEqual(plans.sort(),expectedPlans.map(row=>row.id).sort());
+    // Net expenses cover every listed row, actual and planned, so they equal the linked category amount.
+    const sum=[...expected,...expectedPlans].reduce((sum,row)=>sum-BigInt(row.amount_minor),0n);
     assert.equal(await page.evaluate(async()=>String((await import('/transactions.js')).currentTransactionView().summary.expenses)),String(sum));
    }
    const scopes=['',layout.groups[0].id,layout.groups[1].id,'ungrouped'];
@@ -1478,7 +1483,7 @@ test('Dashboard category links preserve accepted periods, identities and product
        await expect(links.nth(3)).toBeHidden();
        await page.locator('#toggle-categories').click();await expect(links.nth(3)).toBeVisible();
       }
-      if(planned)await expect(page.locator('#categories-panel .panel-heading p')).toContainText(language==='it-IT'?'solo le uscite effettive':'actual expenses only');
+      if(planned)await expect(page.locator('#categories-panel .panel-heading p')).toContainText(language==='it-IT'?'anche le uscite previste in attesa':'also show pending planned expenses');
       for(const category of report){
        // Pending selector edits do not change the report that owns the rendered link.
        await page.locator('#dashboard-month').evaluate(node=>node.value=node.value==='all'?'2026-11':'all');
@@ -1489,9 +1494,16 @@ test('Dashboard category links preserve accepted periods, identities and product
        await expect(page.locator('#filter-to')).toHaveValue(month?'2026-11-30':'2026-12-31');
        await expect(page.locator('#filter-account')).toHaveValue(group==='ungrouped'?group:group?'group:'+group:'');
        const allowed=group==='ungrouped'?layout.ungrouped_products:group?layout.groups.find(g=>g.id===group).products:products;
-       const expected=prepared.transactions.filter(row=>row.kind==='expense'&&row.category_id===category.category_id&&row.date.startsWith(month?'2026-11':'2026-')&&allowed.some(p=>p.id===row.product_id));
-       await listed(expected);
-       await expect(page.locator('#transactions-actual-note')).toContainText(language==='it-IT'?'solo movimenti effettivi':'actual transactions only');
+       const member=row=>row.kind==='expense'&&row.category_id===category.category_id&&row.date.startsWith(month?'2026-11':'2026-')&&allowed.some(p=>p.id===row.product_id);
+       const expected=prepared.transactions.filter(member),expectedPlans=planned?pending.filter(member):[];
+       // The destination lists exactly the rows of the report that owns the link: its actual or its scenario rows.
+       assert.equal(category.expense_count,expected.length+expectedPlans.length);
+       assert.equal(String(category.expense_minor),String([...expected,...expectedPlans].reduce((sum,row)=>sum-BigInt(row.amount_minor),0n)));
+       await expect(page.locator('#filter-include-planned')).toBeChecked({checked:planned});
+       await listed(expected,expectedPlans);
+       // Exact catalogue texts: the combined note also mentions actual transactions, so a fragment cannot tell them apart.
+       await expect(page.locator('#transactions-actual-note')).toHaveText(JSON.parse(readFileSync('web/locales/'+language+'.json','utf8'))[
+        planned?'transactions.filters.combined_note':'transactions.filters.actual_only']);
        await page.locator('[data-view=dashboard]').click();
        await page.locator('#dashboard-month').evaluate((node,value)=>node.value=value,month?'2026-11':'all');
       }
@@ -1503,8 +1515,10 @@ test('Dashboard category links preserve accepted periods, identities and product
    await page.locator('#category-chart a[data-category-id="'+ordinary+'"]').click();
    await page.selectOption('#filter-account','product:'+first);
    await page.selectOption('#filter-category',ordinary);
-   const manual=prepared.transactions.filter(row=>row.kind==='expense'&&row.product_id===first&&row.category_id===ordinary&&row.date.startsWith('2026-'));
-   await listed(manual);
+   const manualMember=row=>row.kind==='expense'&&row.product_id===first&&row.category_id===ordinary&&row.date.startsWith('2026-');
+   const manual=prepared.transactions.filter(manualMember);
+   // The Dashboard still includes plans here, so the list shows them; the export below must still send actual ids only.
+   await listed(manual,pending.filter(manualMember));
    await page.locator('#export').click();await page.selectOption('[name=export_scope]','filtered');
    const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/export'),download=page.waitForEvent('download');
    await page.locator('dialog[open] button.primary').click();

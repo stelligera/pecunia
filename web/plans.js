@@ -401,7 +401,9 @@ function bindPlansEvents(){
   $("planned-match-dialog").addEventListener("close",()=>{
     if(!$("planned-match-dialog").open)planMatch=null;
   });
-  $("planned-body").addEventListener("click",event=>guarded(async()=>{
+  // The Dashboard panel and the plan rows of the Movements combined view share these plan actions; each looks the
+  // plan up among the plans only, never among the actual movements.
+  for(const body of ["planned-body","transactions-body"])$(body).addEventListener("click",event=>guarded(async()=>{
     const button=event.target.closest("[data-plan-edit],[data-plan-delete],[data-plan-match],[data-plan-unlink]");
   if(!button)return;
   const data=button.dataset,expected_revision=state.data_revision;
@@ -409,7 +411,8 @@ function bindPlansEvents(){
   if(data.planMatch!==undefined)return openPlanMatch(data.planMatch);
   if(data.planDelete!==undefined){
       const plan=(state.planned||[]).find(p=>p.id===data.planDelete);
-    if(!(await confirmDeletion(I18n.join([I18n.present("plans.delete.question"),...(plan?.paired_id?[I18n.present("plans.delete.one_side")]:[])],"\n\n"))))return;
+    // The engine always deletes a planned transfer whole, so the consent names both of its planned sides.
+    if(!(await confirmDeletion(I18n.join([I18n.present("plans.delete.question"),...(plan?.kind==="transfer"?[I18n.present("plans.delete.transfer_pair")]:[])],"\n\n"))))return;
     await deletePlan({
         id:data.planDelete,...({
           expected_revision

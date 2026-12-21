@@ -21,11 +21,46 @@ def fixed_identifier(module, number):
 
 
 PASSWORD = "Synthetic-Contract-Password!42"
+
+
+def _combined_view_rows(connection, account, purse, snapshot) -> None:
+    """Rows for the Movements combined view on top of the plain scenario (reference day 2026-11-28).
+
+    An actual expense and a pending plan share one identifier, so actions must be resolved by record type, never by
+    identifier alone. A planned transfer, a planned refund (an ordinary income), a category with forecasts only, an
+    actual and a planned row on the reference day, and enough actual rows to need a second page complete the data.
+    """
+    revision = storage.read_revision
+    category = next(item.id for item in snapshot.categories if item.name == "Synthetic Category")
+    forecast_only = next(item.id for item in snapshot.categories if item.name == "Synthetic Forecast Only")
+    with fixed_identifier(ledger, 0xC0FFEE):
+        ledger.save_movement(connection, revision(connection), product_id=account.id, kind="expense", amount_minor=1500,
+                             date="2026-11-20", description="Synthetic Shared Actual", category_id=category)
+    with fixed_identifier(plans, 0xC0FFEE):
+        plans.save_plan(connection, revision(connection), product_id=account.id, kind="expense", amount_minor=-700,
+                        date="2026-12-10", description="Synthetic Shared Planned", category_id=category)
+    plans.save_planned_transfer(connection, revision(connection), from_product_id=account.id, to_product_id=purse.id,
+                                amount_minor=4000, out_date="2026-12-05", in_date="2026-12-06",
+                                out_description="Synthetic Planned Transfer", in_description="Synthetic Planned Transfer")
+    plans.save_plan(connection, revision(connection), product_id=account.id, kind="expense", amount_minor=-300,
+                    date="2026-12-20", description="Synthetic Forecast Only Plan", category_id=forecast_only)
+    plans.save_plan(connection, revision(connection), product_id=account.id, kind="income", amount_minor=1250,
+                    date="2026-12-18", description="Synthetic Planned Refund")
+    with fixed_identifier(ledger, 0xD001):
+        ledger.save_movement(connection, revision(connection), product_id=account.id, kind="expense", amount_minor=100,
+                             date="2026-11-28", description="Synthetic Same Day Actual", category_id=category)
+    with fixed_identifier(plans, 0xD002):
+        plans.save_plan(connection, revision(connection), product_id=account.id, kind="expense", amount_minor=-100,
+                        date="2026-11-28", description="Synthetic Same Day Planned", category_id=category)
+    for index in range(55):
+        with fixed_identifier(ledger, 0xB000 + index):
+            ledger.save_movement(connection, revision(connection), product_id=account.id, kind="expense",
+                                 amount_minor=1, date="2026-11-15", description=f"Synthetic Filler {index:02}")
 SCENARIOS = (
     "journal-plain", "journal-protected",
     "empty", "plain", "protected", "multiple", "profile-problems",
     "transfers", "transfer-link", "imports", "forecasts", "forecast-transfers",
-    "no-movements", "large", "products",
+    "no-movements", "large", "products", "combined-view",
 )
 
 
@@ -75,7 +110,10 @@ def prepare(directory: Path, scenario: str, language: str, theme: str) -> None:
                 cash = replace(cash, name="Contanti")
                 layout = settings.ProductLayout(groups=[settings.GroupInput(name="Quotidiano", products=[checking, card, wallet])],
                                                 ungrouped_products=[cash], ungrouped_position=1)
-            settings.save_settings(connection, 0, product_layout=layout, categories=[settings.CategoryInput(name="Synthetic Category"), settings.CategoryInput(name="Synthetic Salary")])
+            categories = [settings.CategoryInput(name="Synthetic Category"), settings.CategoryInput(name="Synthetic Salary")]
+            if scenario == "combined-view":
+                categories.append(settings.CategoryInput(name="Synthetic Forecast Only"))
+            settings.save_settings(connection, 0, product_layout=layout, categories=categories)
             snapshot = settings.read_settings(connection)
             account, prepaid, purse = snapshot.product_layout.groups[0].products
             cash = snapshot.product_layout.ungrouped_products[0]
@@ -105,6 +143,8 @@ def prepare(directory: Path, scenario: str, language: str, theme: str) -> None:
                 with fixed_identifier(plans, 0xA001):
                     matched = plans.save_plan(connection, storage.read_revision(connection), product_id=account.id, kind="income", amount_minor=200001, date="2026-11-01", description="Synthetic Matched")
                 plans.match_plan(connection, storage.read_revision(connection), planned_id=matched.id, transaction_id=income.id, accept_differences=False)
+            if scenario == "combined-view":
+                _combined_view_rows(connection, account, purse, snapshot)
             if scenario == "large":
                 for index in range(205):
                     with fixed_identifier(ledger, index + 1):

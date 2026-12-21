@@ -396,8 +396,8 @@ function bindTableResize(table,{rows,values,fixed={},equal=[],shares=SHARED_WIDT
           const cell=row.cells[index];
           cell.classList.add('table-text-cell');
           if(!cell.children.length){const span=text('span',cell.textContent);cell.replaceChildren(span);}
-          // The fiscal deduction badge keeps its own intrinsic width and wraps rather than clipping its amount.
-          for(const span of cell.querySelectorAll(':scope > span:not(.sr-only):not(.deduction-badge)')){
+          // The fiscal deduction and planned badges keep their own intrinsic width and wrap rather than clip.
+          for(const span of cell.querySelectorAll(':scope > span:not(.sr-only):not(.deduction-badge):not(.planned-row-badge)')){
             span.classList.add('table-cell-text');
             if(span.matches('.description-text,.planned-description'))span.classList.add('table-cell-description');
           }

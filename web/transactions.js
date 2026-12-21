@@ -187,13 +187,32 @@ function filterDate(id){
   const field=$(id);
   return field.validity.valid?field.value:"";
 }
-function getFiltered(){
+// One filter predicate for actual and planned rows. A plan has no note and no deduction, so "Tax deductions only"
+// never keeps it.
+function rowFilter(){
   // Search folds case with the default Unicode mapping: the same results in every UI language.
   const search=$("filter-search").value.toLowerCase(),from=filterDate("filter-from"),to=filterDate("filter-to");
-  return state.rows.filter(r=>(!search||[r.description,r.note,r.raw_description].some(t=>t.toLowerCase().includes(search)))&&matchesProductScope(r)&&(!$("filter-category").value||r.category_id===$("filter-category").value)&&(!$("filter-kind").value||r.kind===$("filter-kind").value)&&(!from||r.date>=from)&&(!to||r.date<=to)&&(!$("filter-deduction").checked||hasFiscalDeduction(r))&&(!$("filter-unclassified").checked||(!r.category&&r.kind!=="transfer")));
+  return r=>(!search||[r.description,r.note,r.raw_description].some(t=>t.toLowerCase().includes(search)))&&matchesProductScope(r)&&(!$("filter-category").value||r.category_id===$("filter-category").value)&&(!$("filter-kind").value||r.kind===$("filter-kind").value)&&(!from||r.date>=from)&&(!to||r.date<=to)&&(!$("filter-deduction").checked||hasFiscalDeduction(r))&&(!$("filter-unclassified").checked||(!r.category&&r.kind!=="transfer"));
+}
+// Actual movements only: totals, bulk actions, export and print use this list and never see a plan.
+function getFiltered(){
+  return state.rows.filter(rowFilter());
+}
+// With "Include planned transactions" checked, the plans the engine reports as pending. Matched plans are already
+// represented by their actual movement and expired plans stay on the Dashboard; no date is compared here.
+// `is_planned` marks the record type for rendering and actions; identifiers alone never tell the two lists apart.
+function getFilteredPlans(){
+  if(!$("filter-include-planned").checked)return [];
+  return (state.planned||[]).filter(plan=>plan.status==="pending").filter(rowFilter()).map(plan=>({...plan,is_planned:true}));
+}
+// Default order: newest day first; on one day the actual movements, then the plans, each in engine order
+// (movements arrive newest first, plans oldest first). Array sort is stable, so equal days keep that order.
+function combineRows(actual,planned){
+  if(!planned.length)return actual;
+  return [...actual,...[...planned].reverse()].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
 }
 function transactionViewKey(){
-  return JSON.stringify(["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"].map(id=>$(id).value).concat($("filter-unclassified").checked,$("filter-deduction").checked));
+  return JSON.stringify(["filter-search","filter-account","filter-category","filter-kind","filter-from","filter-to"].map(id=>$(id).value).concat($("filter-unclassified").checked,$("filter-deduction").checked,$("filter-include-planned").checked));
 }
 function filteredTotals(rows){
   const totals={
@@ -211,13 +230,23 @@ function filteredTotals(rows){
   }
   return totals;
 }
+// Summary totals of the view. Without plans they are the actual totals unchanged. With plans, income and net
+// expenses add the pending planned rows of the whole filtered result (every page) by the same rules, so transfers
+// and refunds count as they do for actual movements; tax deductions remain those of actual movements only.
+function viewTotals(actual,planned){
+  const totals=filteredTotals(actual);
+  if(!planned.length)return totals;
+  const plannedTotals=filteredTotals(planned);
+  return {...totals,income:totals.income+plannedTotals.income,expenses:totals.expenses+plannedTotals.expenses};
+}
 function currentTransactionView(reuse){
   const key=transactionViewKey(),products=productsForConfig(),types=productTypes();
   const v=transactionView;
   if(!reuse||!v||v.state!==state||v.rows!==state.rows||v.length!==state.rows.length||v.products!==products||v.types!==types||v.key!==key){
-    const rows=getFiltered();
+    const actual=getFiltered(),planned=getFilteredPlans();
     transactionView={
-      state,rows:state.rows,length:state.rows.length,products,types,key,filtered:rows,summary:filteredTotals(rows)
+      state,rows:state.rows,length:state.rows.length,products,types,key,actual,planned,
+      filtered:combineRows(actual,planned),summary:viewTotals(actual,planned)
     };
   }
   return transactionView;
@@ -228,15 +257,26 @@ function transactionCategoryMarkup(row){
   }
   return `<span class="category-pill ${!row.category?"unclassified":""}">${I18n.markup(row.category||I18n.present("categories.uncategorised"))}</span>`;
 }
+function actualRowMarkup(r){
+  return `<tr><td class="bulk-cell" ${bulkActive?"":"hidden"}><input type="checkbox" data-bulk-id="${esc(r.id)}" ${bulkSelection.has(r.id)?"checked":""} ${I18n.htmlAttribute("aria-label","transactions.bulk.select_row",{date:fmtDate(r.date),description:r.description})}></td><td class="date-cell">${fmtDate(r.date)}</td><td class="desc"><span class="description-text">${esc(r.description)}</span>${(r.note||"")?`<span class="sub-text">${esc((r.note||""))}</span>`:""}${hasFiscalDeduction(r)?`<span class="deduction-badge">${I18n.html("transactions.list.deductions_title",{amount:(money(r.fiscal_deduction_minor))})}</span>`:""}</td><td>${transactionCategoryMarkup(r)}</td><td><span class="kind-label">${esc(r.account)}</span></td><td><span class="kind-label">${I18n.markup(movementLabel(r,true))}</span></td><td class="number ${r.amount_minor>0?"income":""}">${money(r.amount_minor)}</td><td><div class="movement-actions"><button type="button" class="icon-button action-edit" ${I18n.htmlAttribute("title","transactions.editor.edit_title")} ${I18n.htmlAttribute("aria-label","transactions.list.edit_dated",{date:(fmtDate(r.date))})} data-edit="${esc(r.id)}">${remixIcon("edit-line")}</button><button type="button" class="icon-button danger-text" ${I18n.htmlAttribute("title","transactions.editor.delete")} ${I18n.htmlAttribute("aria-label","transactions.list.delete_dated",{date:(fmtDate(r.date))})} data-delete="${esc(r.id)}">${remixIcon("delete-bin-line")}</button></div></td></tr>`;
+}
+// A plan row: same columns, no bulk checkbox, the textual "Planned" badge and the plan actions. Its buttons carry
+// data-plan-edit/data-plan-delete, never data-edit/data-delete, so the actual-movement handlers cannot receive a plan
+// identifier (a plan and a movement may share one). plans.js handles these buttons as on the Dashboard.
+function plannedRowMarkup(r){
+  return `<tr data-planned-row><td class="bulk-cell" ${bulkActive?"":"hidden"}></td><td class="date-cell">${fmtDate(r.date)}</td><td class="desc"><span class="description-text">${esc(r.description)}</span><span class="status-badge planned-row-badge" data-status="info" ${I18n.htmlAttribute("title","transactions.list.planned_hint")}><span aria-hidden="true">${I18n.html("plans.status.planned")}</span><span class="sr-only">${I18n.html("transactions.list.planned_hint")}</span></span></td><td>${transactionCategoryMarkup(r)}</td><td><span class="kind-label">${esc(r.account)}</span></td><td><span class="kind-label">${I18n.markup(movementLabel(r,true))}</span></td><td class="number ${r.amount_minor>0?"income":""}">${money(r.amount_minor)}</td><td><div class="movement-actions"><button type="button" class="icon-button action-edit" ${I18n.htmlAttribute("title","plans.editor.edit_title")} ${I18n.htmlAttribute("aria-label","transactions.list.edit_planned_dated",{date:(fmtDate(r.date))})} data-plan-edit="${esc(r.id)}">${remixIcon("edit-line")}</button><button type="button" class="icon-button danger-text" ${I18n.htmlAttribute("title","common.actions.delete")} ${I18n.htmlAttribute("aria-label","transactions.list.delete_planned_dated",{date:(fmtDate(r.date))})} data-plan-delete="${esc(r.id)}">${remixIcon("delete-bin-line")}</button></div></td></tr>`;
+}
 function renderTransactions(options={
 }){
+  const includePlanned=$("filter-include-planned").checked;
+  const noteKey=includePlanned?'transactions.filters.combined_note':'transactions.filters.actual_only';
   let note=$("transactions-actual-note");
   if(!note){
-    note=text('p',I18n.present('transactions.filters.actual_only'),'muted small-text');
+    note=text('p',I18n.present(noteKey),'muted small-text');
     note.id='transactions-actual-note';
     $("view-transactions").querySelector('.filter-panel').before(note);
   }
-  I18n.applyResolvedText(note,I18n.present('transactions.filters.actual_only'));
+  I18n.applyResolvedText(note,I18n.present(noteKey));
   const view=currentTransactionView(options.reuse===true);
   filtered=transactionSort?transactionSort.sort(view.filtered):view.filtered;
   const pages=Math.max(1,Math.ceil(filtered.length/50));
@@ -245,11 +285,17 @@ function renderTransactions(options={
     ?I18n.join([$("filter-deduction").checked?I18n.present("transactions.list.empty_uncategorised_deductions"):I18n.present("transactions.list.empty_uncategorised"),I18n.present("transactions.list.change_filters")]," ")
     :$("filter-deduction").checked?I18n.present("transactions.list.empty_deductions")
     :I18n.present("transactions.list.empty");
-  const s=view.summary;
-  I18n.applyResolvedText($("filtered-summary"),I18n.present("transactions.list.totals",{
-    count:(filtered.length),income:(formatMinor(s.income)),expenses:(formatMinor(s.expenses)),deductions:(formatMinor(s.fiscal_deduction_minor))
-  }));
-  I18n.applyHTML($("transactions-body"),filtered.length?filtered.slice(page*50,(page+1)*50).map(r=>`<tr><td class="bulk-cell" ${bulkActive?"":"hidden"}><input type="checkbox" data-bulk-id="${esc(r.id)}" ${bulkSelection.has(r.id)?"checked":""} ${I18n.htmlAttribute("aria-label","transactions.bulk.select_row",{date:fmtDate(r.date),description:r.description})}></td><td class="date-cell">${fmtDate(r.date)}</td><td class="desc"><span class="description-text">${esc(r.description)}</span>${(r.note||"")?`<span class="sub-text">${esc((r.note||""))}</span>`:""}${hasFiscalDeduction(r)?`<span class="deduction-badge">${I18n.html("transactions.list.deductions_title",{amount:(money(r.fiscal_deduction_minor))})}</span>`:""}</td><td>${transactionCategoryMarkup(r)}</td><td><span class="kind-label">${esc(r.account)}</span></td><td><span class="kind-label">${I18n.markup(movementLabel(r,true))}</span></td><td class="number ${r.amount_minor>0?"income":""}">${money(r.amount_minor)}</td><td><div class="movement-actions"><button type="button" class="icon-button action-edit" ${I18n.htmlAttribute("title","transactions.editor.edit_title")} ${I18n.htmlAttribute("aria-label","transactions.list.edit_dated",{date:(fmtDate(r.date))})} data-edit="${esc(r.id)}">${remixIcon("edit-line")}</button><button type="button" class="icon-button danger-text" ${I18n.htmlAttribute("title","transactions.editor.delete")} ${I18n.htmlAttribute("aria-label","transactions.list.delete_dated",{date:(fmtDate(r.date))})} data-delete="${esc(r.id)}">${remixIcon("delete-bin-line")}</button></div></td></tr>`).join(""):'<tr><td colspan="8"><div class="chart-empty">'+I18n.markup(emptyMessage)+'</div></td></tr>');
+  // The count and the totals cover the whole filtered result, every page; with plans included the count also says
+  // how many of the rows are planned ("none" when no plan matches the filters).
+  const s=view.summary,amounts={
+    income:(formatMinor(s.income)),expenses:(formatMinor(s.expenses)),deductions:(formatMinor(s.fiscal_deduction_minor))
+  };
+  const summary=includePlanned
+    ?I18n.present("transactions.list.totals_with_planned",{...amounts,count:(view.filtered.length),
+      planned:view.planned.length?I18n.present("transactions.list.planned_count",{count:view.planned.length}):I18n.present("transactions.list.planned_count_none")})
+    :I18n.present("transactions.list.totals",{...amounts,count:(view.actual.length)});
+  I18n.applyResolvedText($("filtered-summary"),summary);
+  I18n.applyHTML($("transactions-body"),filtered.length?filtered.slice(page*50,(page+1)*50).map(r=>r.is_planned?plannedRowMarkup(r):actualRowMarkup(r)).join(""):'<tr><td colspan="8"><div class="chart-empty">'+I18n.markup(emptyMessage)+'</div></td></tr>');
   I18n.applyResolvedText($("page-label"),I18n.present("common.pagination.page_of",{
     page:(page+1),total:(pages)
   }));
@@ -475,6 +521,8 @@ function resetMovementFilters({render=true}={}){
 function showCategoryMovements(categoryId,snapshot){
   if(snapshot!==native)return;
   resetMovementFilters();
+  // The list shows the scenario the Dashboard shows: its pending plans only when the Dashboard includes them.
+  $("filter-include-planned").checked=snapshot.include_planned===true;
   setMovementPeriod(snapshot.year,snapshot.month);
   $("filter-kind").value='expense';
   $("filter-category").value=categoryId;
@@ -585,12 +633,14 @@ function goToPageAfterSearch(requested){
   }),'info');
 }
 function selectAfterSearch(id){
-  if(!filtered.some(row=>row.id===id)){
+  // Only an actual movement can be selected: a plan may share the identifier.
+  const index=filtered.findIndex(row=>!row.is_planned&&row.id===id);
+  if(index<0){
     toast(I18n.present("transactions.search.row_not_in_results"),'info');
     return;
   }
   bulkSelection.add(id);
-  page=Math.floor(filtered.findIndex(row=>row.id===id)/50);
+  page=Math.floor(index/50);
   renderTransactions({
     reuse:true
   });
@@ -624,7 +674,8 @@ function renderBulkControls(){
     unlink.disabled=!bulkActive||!transfers;
     I18n.applyAttributes(unlink,{title:transfers?{text:"",language:null}:I18n.present("transactions.unlink.select_pair")});
   }
-  const visible=filtered.slice(page*50,(page+1)*50),count=visible.filter(r=>bulkSelection.has(r.id)).length;
+  // Plan rows have no checkbox: "Select this page" covers the actual movements of the page only.
+  const visible=filtered.slice(page*50,(page+1)*50).filter(r=>!r.is_planned),count=visible.filter(r=>bulkSelection.has(r.id)).length;
   $("bulk-select-page").checked=Boolean(visible.length)&&count===visible.length;
   $("bulk-select-page").indeterminate=count>0&&count<visible.length;
   $("bulk-select-page").disabled=!visible.length;
@@ -635,7 +686,7 @@ function bindTransactionsEvents(savePlan){
     shares:{description:1,category:1,product:1},
     values:{
       date:row=>fmtDate(row.date),
-      description:row=>[row.description,row.note||'',hasFiscalDeduction(row)
+      description:row=>[row.description,row.note||'',row.is_planned?I18n.present('plans.status.planned').text:hasFiscalDeduction(row)
         ?I18n.present('transactions.list.deductions_title',{amount:money(row.fiscal_deduction_minor)}).text:''],
       category:row=>row.kind==='transfer'?'-':row.category||I18n.present('categories.uncategorised').text,
       product:row=>row.account,
@@ -695,7 +746,7 @@ function bindTransactionsEvents(savePlan){
   for(const id of ["filter-account","filter-category","filter-kind","filter-from","filter-to","filter-unclassified","filter-deduction"]){
     $(id).addEventListener("input",updateTransactionFilters);
   }
-  for(const id of ["filter-unclassified","filter-deduction"]){
+  for(const id of ["filter-unclassified","filter-deduction","filter-include-planned"]){
     $(id).addEventListener("change",updateTransactionFilters);
   }
   // Typing into an empty date field fires no event until the day is complete, so the reason for an incomplete or
@@ -740,7 +791,7 @@ function bindTransactionsEvents(savePlan){
     });
   });
   $("bulk-select-page").addEventListener("change",event=>{
-    invalidateBulkPreview();for(const row of filtered.slice(page*50,(page+1)*50)){
+    invalidateBulkPreview();for(const row of filtered.slice(page*50,(page+1)*50).filter(row=>!row.is_planned)){
       if(event.target.checked)bulkSelection.add(row.id);else bulkSelection.delete(row.id);
     }
     renderTransactions({
@@ -765,6 +816,8 @@ function clearTransactions({render=true}={}) {
   transactionResize?.clear();
   // Keep invalidation and clearing on terminal shutdown without rebuilding the hidden bulk button.
   resetMovementFilters({render});
+  // The planned view is volatile: "Reset filters" keeps it, a profile change or the end of the session does not.
+  $("filter-include-planned").checked=false;
   movementEditor=null;
   clearMovementValidation();
   $("edit-form").reset();

@@ -353,7 +353,7 @@ td.desc {
   min-width:0;
   max-width:none
 }
-#transactions-body .category-pill,#transactions-body .kind-label,#transactions-body .deduction-badge {
+#transactions-body .category-pill,#transactions-body .kind-label,#transactions-body .deduction-badge,#transactions-body .planned-row-badge {
   max-width:100%;
   white-space:normal;
   overflow-wrap:anywhere
@@ -364,10 +364,11 @@ td.desc {
 #transactions-body .movement-actions {
   justify-content:flex-start
 }
-:is(#transactions-body>tr:has([data-edit]),#planned-body>tr:has([data-plan-delete])) {
+:is(#transactions-body>tr:has([data-edit],[data-plan-edit]),#planned-body>tr:has([data-plan-delete])) {
   transition:background-color .15s ease
 }
-#transactions-body>tr:has([data-edit]):is(:hover,:focus-within),
+/* Movement rows, actual or planned (a plan in Transactions has data-plan-edit), share one highlight. */
+#transactions-body>tr:has([data-edit],[data-plan-edit]):is(:hover,:focus-within),
 #planned-body>tr:has([data-plan-delete]):is(:hover,:has(:focus-visible)) {
   background:var(--row-hover-bg)
 }
@@ -483,6 +484,8 @@ th.table-resizable-heading { position:relative; padding-inline-end:calc(24px + 1
 .table-sort > span:first-child { display:inline-block; }
 .table-managed-widths :is(.date-cell,.number) { white-space:nowrap; overflow-wrap:normal; }
 #view-transactions .table-toolbar .check-label { row-gap:0; }
+/* A plan row's badge sits under its description, where an actual row shows its deduction badge. */
+#transactions-body .planned-row-badge { margin-top:6px; }
 .table-toolbar:has(#planned-summary[hidden]) { display:none; }
 :is(#transactions-body,#planned-body) .table-cell-text { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; word-break:normal; }
 #transactions-body .table-text-cell, #planned-body .table-text-cell { max-width:0; }
@@ -510,7 +513,7 @@ th.table-resizable-heading { position:relative; padding-inline-end:calc(24px + 1
 .planned-panel table.table-managed-widths th:has(> [data-table-sort=status]) > .table-sort { padding-inline-start:calc(16px + 6px); }
 #planned-body td:has(> .planned-status) { text-align:center; }
 /* A highlighted row already uses the neutral hover colour, so its neutral action hover takes the next neutral step. */
-:is(#transactions-body>tr:has([data-edit]):is(:hover,:focus-within),#planned-body>tr:has([data-plan-delete]):is(:hover,:has(:focus-visible))) .icon-button:not(.danger-text):hover { background:var(--badge-base-hover); }
+:is(#transactions-body>tr:has([data-edit],[data-plan-edit]):is(:hover,:focus-within),#planned-body>tr:has([data-plan-delete]):is(:hover,:has(:focus-visible))) .icon-button:not(.danger-text):hover { background:var(--badge-base-hover); }
 #planned-body .chart-empty { max-width:calc(100vw - 96px); }
 #import-categories-dialog .pagination { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px; }
 #import-categories-dialog .pagination > :first-child { justify-self: start; }

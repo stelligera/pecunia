@@ -227,7 +227,17 @@ no sidebar layout animation, including with reduced motion.
   Navigation clears other filters, pending search, pagination and bulk selection. It selects actual expenses,
   including future-dated entries within that period. The null category uses the uncategorised filter; a real
   category with the same displayed name remains distinct. Forecast charts retain their scenario amounts and
-  explain that category links open actual expenses only, including when a category contains forecasts alone.
+  their links check **Include planned transactions** in Transactions, so the destination lists the same pending
+  plans, including for a category that contains forecasts alone; without the forecast the option is unchecked.
+- Transactions offers **Include planned transactions** as the first check box of the table toolbar. Unchecked by
+  default and volatile (kept across views and Reset filters, cleared at profile close or change), it merges the
+  plans whose engine status is `pending` into the same table: newest day first, actual rows before plans on one day.
+  Plan rows keep the actual columns, add the existing info status badge with the text Planned and a tooltip, have
+  no bulk checkbox and use `data-plan-edit`/`data-plan-delete`, never the actual row attributes, because a plan and a
+  movement can share an identifier. The summary above the table covers the whole filtered result: its count and its
+  income and net expense totals add the listed plans by the actual-movement rules (`filteredTotals`), and the count
+  states how many are planned; tax deductions stay actual-only. Balances, bulk actions, export and print remain
+  actual-only. The note above the filters states this. Plan rows share the actual rows' hover and focus highlight.
 - The Transactions product selector supports all products, a named group, ungrouped products and a single product.
   Product, group and category choices use native identities. Refresh uses current membership and names.
   An unavailable selection remains explicit and returns no rows until the user changes or resets it.

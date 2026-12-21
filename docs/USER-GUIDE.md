@@ -129,10 +129,17 @@ status and warnings remain available. The greeting and dashboard content scroll 
   The Transactions table starts with equal Description, Category and Product widths. Widths last only for the
   current profile session; closing the profile, reloading or restarting Pecunia restores the defaults.
   No separate width-reset action is shown; resizing retains filters, order and selections.
-- On the **Dashboard**, select a category name in the spending chart to open its actual expenses for the displayed
+- **Include planned transactions**, above the table, adds the pending planned transactions to the same list, with
+  the text badge **Planned**. Matched plans are already represented by their real transaction and expired plans stay
+  on the Dashboard. Filters, sorting and pages apply to both; **Tax deductions only** never shows a plan. The
+  count, income and net expenses above the table then cover every listed row, actual and planned, on all pages, and
+  the count says how many are planned; tax deductions remain those of actual transactions. Balances, selection,
+  printing and export stay actual-only. A planned row offers only **Edit** (the planned form) and **Delete**. The option is off when Pecunia
+  starts, stays on while you change view or reset filters, and turns off when the profile closes or changes.
+- On the **Dashboard**, select a category name in the spending chart to open its expenses for the displayed
   month or year and product scope. This clears earlier filters and selections. Future-dated actual expenses are
-  included within that period. Planned transactions stay out of this list even when the chart includes forecasts;
-  its projected amount can therefore differ from the actual expenses shown.
+  included within that period. When the Dashboard includes planned transactions, the list includes the same
+  pending planned expenses and matches the chart; otherwise it shows actual expenses only.
 - **Select transactions** lets you choose rows on several pages. Then:
   - **Link as transfer** turns an expense and an income of the same amount on two different products into one
     transfer;
@@ -171,6 +178,8 @@ stateDiagram-v2
 - **Match transaction** links the plan to a transaction you already recorded or imported. If date or amount differ,
   Pecunia asks you to accept the difference.
 - **Unlink transaction** removes the link only; the real transaction stays.
+- **Delete** removes a planned income or expense. For a planned transfer it removes both planned sides, and the
+  confirmation says so. Real transactions stay.
 - A matched plan no longer counts in forecasts; its real transaction does.
 
 ## Importing a bank statement

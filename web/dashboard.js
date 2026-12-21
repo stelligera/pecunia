@@ -81,7 +81,7 @@ function renderDashboard(){
     .filter(category=>category.expense_count).slice().sort((a,b)=>b.expense_minor-a.expense_minor);
   const max=Math.max(1,...sorted.map(category=>Math.abs(category.expense_minor)));
   const description=$("categories-panel").querySelector('.panel-heading p');
-  description.dataset.i18n=native.include_planned?'dashboard.categories.actual_only':'dashboard.categories.description';
+  description.dataset.i18n=native.include_planned?'dashboard.categories.scenario_links':'dashboard.categories.description';
   I18n.applyResolvedText(description,I18n.present(description.dataset.i18n));
   I18n.applyHTML($("category-chart"),sorted.length?sorted.map(category=>`<div class="category-row"><div class="category-meta"><a class="category-navigation" href="#transactions" data-category-id="${esc(category.category_id||'')}">${category.category_id===null?I18n.html("categories.uncategorised"):esc(category.category_name)}</a><span>${money(category.expense_minor)}</span></div><div class="bar-track"><div class="bar-fill" data-width="${Math.abs(category.expense_minor)/max*100}"></div></div></div>`).join(""):`<div class="chart-empty">${I18n.html("dashboard.categories.no_expenses")}</div>`);
   $("category-chart").querySelectorAll("[data-width]").forEach(e=>e.style.width=e.dataset.width+"%");
