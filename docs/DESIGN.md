@@ -59,7 +59,9 @@ so changing the sidebar preserves theme, language and update-check preferences.
 
 Collapsed navigation keeps its original controls, accessible names, transaction count and current-page state.
 The count is visually hidden only in the collapsed layout and remains part of its button's accessible name.
-A short underline marks the current icon without a left-side stripe or colour alone. Section labels appear in
+A short underline marks the current icon without a left-side stripe or colour alone. In forced colours, which
+remove the current item's background, the expanded sidebar underlines the current item's name in the same way.
+Section labels appear in
 native top-layer tooltips on hover and keyboard focus, remain hoverable, and dismiss with Escape. Their colours,
 typography and padding share the existing password-help tooltip presentation; placement remains appropriate to
 the sidebar. Information and licence opens the original footer as a native

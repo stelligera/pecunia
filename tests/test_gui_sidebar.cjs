@@ -200,7 +200,24 @@ test('Sidebar tooltips support hover, focus, Escape and forced colours without l
    assert.ok(Math.abs(underline.centre-underline.icon)<=1,'Underline centred under the icon');
    assert.equal(underline.colour,underline.text,'Underline uses the forced text colour');
    assert.equal(await shell(page).evaluate(e=>getComputedStyle(e).transitionProperty.includes('grid-template-columns')),false);
-   await collapsed(page,false);await collapsed(page);await overflow(page);
+   await collapsed(page,false);
+   // Expanded, forced colours remove the current item's background, so its name is underlined instead (at least 2 px,
+   // in the item's own system text colour); the other names are not. The ordinary appearance has no underline.
+   const names=()=>page.locator('.sidebar nav .nav-item > [data-i18n]').evaluateAll(list=>list.map(e=>{
+    const style=getComputedStyle(e);
+    return {current:e.parentElement.getAttribute('aria-current')==='page',line:style.textDecorationLine,
+     thickness:parseFloat(style.textDecorationThickness),colour:style.textDecorationColor,text:getComputedStyle(e.parentElement).color};
+   }));
+   const forcedNames=await names(),currentName=forcedNames.find(name=>name.current);
+   assert.equal(forcedNames.filter(name=>name.current).length,1);
+   assert.equal(currentName.line,'underline','Expanded current item is underlined in forced colours');
+   assert.ok(currentName.thickness>=2,'Expanded current item underline thickness');
+   assert.equal(currentName.colour,currentName.text,'Expanded underline uses the forced text colour');
+   assert.ok(forcedNames.filter(name=>!name.current).every(name=>name.line==='none'),'Only the current item is underlined');
+   await page.emulateMedia({forcedColors:'none',reducedMotion:'reduce'});
+   assert.ok((await names()).every(name=>name.line==='none'),'No underline in the ordinary appearance');
+   await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+   await collapsed(page);await overflow(page);
    await shot(page,'forced-colors-'+colorScheme);
   }
  }finally{await page.close();}

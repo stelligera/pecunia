@@ -167,6 +167,10 @@
 @media (width <= 800px) { #sidebar-toggle { display:none; } }
 @media (forced-colors:active) {
   .sidebar-tooltip[popover],.sidebar-bottom[popover] { border:1px solid CanvasText; }
+  /* Forced colours remove the current item's background. Where its name is shown, the name is underlined instead,
+     as the compact sidebar underlines the icon: a cue that is neither a side stripe nor colour alone. Its colour is
+     the system button text colour, the colour of the navigation buttons' own text in forced colours. */
+  .nav-item.active > [data-i18n] { text-decoration:underline 2px ButtonText; text-underline-offset:4px; }
 }
 .sidebar-bottom #app-version { font-weight:normal; }
 .sidebar-bottom p {
