@@ -55,7 +55,7 @@ sidebar starts expanded. The global boolean `sidebar_collapsed` persists through
 including an application restart on a different loopback port. A missing or invalid saved value means expanded.
 Only confirmed saves change the layout; a failed or uncertain save shows an alert and reconciles the stored
 state without claiming success. Preference requests update only their supplied fields under the manager lock,
-so changing the sidebar preserves theme, language and update-check preferences, including from another tab.
+so changing the sidebar preserves theme, language and update-check preferences.
 
 Collapsed navigation keeps its original controls, accessible names, transaction count and current-page state.
 The count is visually hidden only in the collapsed layout and remains part of its button's accessible name.
@@ -691,8 +691,16 @@ flowchart LR
   synthetic events and presence messages do not extend a protected session. A warning appears 60 seconds before
   the inactivity lock.
 - **Revocation.** A lock, session loss or stop clears views, dialogs, caches and avatar object URLs.
+- **Already open.** A page refused the single operational interface (see
+  [ARCHITECTURE.md](ARCHITECTURE.md#single-operational-interface)) shows the access-page layout with the heading
+  "Pecunia is already open", the reason, an information notice telling the user to return to the open window or
+  close it, and one primary **Try again** button. The heading receives focus when the screen appears and again after
+  a refused retry, so the explanation is read again. The page makes no other request and builds no application
+  controls; a successful retry continues the ordinary start. A page whose interface ends while it is open (Pecunia
+  stopped) shows the terminal screen.
 - **Terminal screen.** A stopped tab clears and invalidates pending work without rebuilding operational controls.
-  Its stop notification ends other tabs directly; it does not trigger an ordinary bootstrap. Repeated stops and late
+  Its stop notification ends any other started page directly (with a single operational interface there is normally
+  none; a refused page has not started and keeps its explanation); it does not trigger an ordinary bootstrap. Repeated stops and late
   replies or ordinary notifications cannot reactivate it. Broadcast delivery is not guaranteed: the existing
   connection-loss handling and backend authority remain necessary. The final screen uses resources already
   available in the document and must not request anything from the stopped server, including fonts, images or CSS

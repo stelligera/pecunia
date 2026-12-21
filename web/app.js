@@ -1,5 +1,5 @@
 import {localError,
-  $, bindUiEvents, clearSharedView, esc, fillProductSelect, initializeUI, monthNames, setMonetaryContext, text, toast, updatePageTitle
+  $, action, bindUiEvents, clearSharedView, esc, fillProductSelect, initializeUI, monthNames, setMonetaryContext, text, toast, updatePageTitle
 }
 from './ui.js';
 import {
@@ -15,7 +15,7 @@ import {
 }
 from './state.js';
 import {
-  admitInstance, initializeTransport, savePreferences, message
+  admitInstance, claimInterface, initializeTransport, savePreferences, message
 }
 from './api.js';
 import {
@@ -114,6 +114,39 @@ function clearViews({render=true}={}) {
   clearBackups();
   clearSharedView();
 }
+// Another page holds the operational interface. This page takes nothing from it and sends nothing else: it waits for
+// the user to retry, which claims the interface once per press. The promise ends when a retry obtains it.
+function waitForInterface() {
+  return new Promise((resolve, reject) => {
+    const page = text('section', '', 'profile-page profile-onboarding definitive-access definitive-single-interface');
+    const title = text('h1', I18n.present('app.single_interface.title'));
+    title.tabIndex = -1;
+    document.title = 'Pecunia - ' + title.textContent;
+    const retry = action('app.single_interface.retry', 'refresh-line', async () => {
+      retry.disabled = true;
+      page.setAttribute('aria-busy', 'true');
+      try {
+        if (await claimInterface()) {
+          page.remove();
+          resolve();
+          return;
+        }
+        // Still held elsewhere: the same explanation stays, read again from its heading.
+        title.focus();
+      } catch (error) {
+        page.remove();
+        reject(error);
+      } finally {
+        retry.disabled = false;
+        page.removeAttribute('aria-busy');
+      }
+    }, 'primary');
+    page.append(title, text('p', I18n.present('app.single_interface.reason')),
+      text('p', I18n.present('app.single_interface.instruction'), 'notice info'), retry);
+    document.body.append(page);
+    title.focus();
+  });
+}
 const localResource = path => fetch(path, {
   cache: 'no-store', credentials: 'omit', redirect: 'error'
 });
@@ -154,6 +187,7 @@ async function start() {
     preference: bootstrap?.preferences.theme || 'system', savePreference: savePreferences
   });
   I18n.apply();
+  if (bootstrap && !await claimInterface()) await waitForInterface();
   bindSidebar({
     collapsed:bootstrap?.preferences.sidebar_collapsed,savePreference:savePreferences,
     translate:(element,key)=>I18n.applyAttribute(element,'aria-label',key),

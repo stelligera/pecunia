@@ -507,26 +507,33 @@ async function terminalPresentation(page){
  return presentation;
 }
 
-for(const mode of ['update','exit'])test('Terminal '+mode+' clears two tabs and refuses late work without bootstrap or icon reconstruction',{timeout:120000},async()=>{
+// Only one page operates Pecunia (single operational interface): the page that stops Pecunia also carries the late
+// work held at the browser boundary, and a second page of the same instance, refused before the stop, stays refused.
+for(const mode of ['update','exit'])test('Terminal '+mode+' clears the page, refuses late work without bootstrap or icon reconstruction and leaves a refused page refused',{timeout:120000},async()=>{
  const {watch,assertClean}=require('./gui_preview/runtime.cjs');
- const page=await suite.open('plain',{language:'en-GB',updates:'available-installed'}),other=await page.context().newPage(),observed=watch(other);
+ const page=await suite.open('plain',{language:'en-GB',updates:'available-installed'}),second=await page.context().newPage(),observed=watch(second),other=page;
  const releases=[],deliveries=[],requests=[],failures=[];let terminalReply=false;
  results['terminal_'+mode]={requests,failures};
  try{
+  // A duplicated tab copies the session record, yet it is refused before it reads anything.
   const storage=await page.evaluate(()=>({instance:sessionStorage.getItem('pecunia.instance'),session:sessionStorage.getItem('pecunia.session')}));
-  await other.addInitScript(({instance,session})=>{sessionStorage.setItem('pecunia.instance',instance);sessionStorage.setItem('pecunia.session',session);},storage);
-  await other.goto(new URL('/#transactions',page.url()).href);
-  await expect(other.locator('body')).not.toHaveClass(/definitive-locked/);
+  await second.addInitScript(({instance,session})=>{sessionStorage.setItem('pecunia.instance',instance);sessionStorage.setItem('pecunia.session',session);},storage);
+  await second.goto(new URL('/#transactions',page.url()).href);
+  // The refusal is the claim's 409 interface.busy answer, logged by the browser as a failed resource.
+  observed.expectHttpFailure('/api/public/interface',409);
+  const refusedHeading=second.getByRole('heading',{level:1,name:EN['app.single_interface.title']});
+  await expect(refusedHeading).toBeVisible();
+  const refusedRoutes=['/api/public/handshake','/api/public/bootstrap','/api/public/interface'];
+  assert.equal(observed.calls.some(call=>!refusedRoutes.includes(call.path)),false);
   assert.equal(await page.evaluate(async()=>Boolean((await import('/state.js')).native?.movements.length)),true);
-  assert.equal(await other.evaluate(async()=>Boolean((await import('/state.js')).native?.movements.length)),true);
   await page.locator('[data-view=transactions]').click();await page.locator('#filter-search').fill('Synthetic terminal filter');
   await other.locator('[data-view=import]').click();
   await other.locator('#import-file').setInputFiles({name:'synthetic-other-tab.csv',mimeType:'text/csv',buffer:Buffer.from('Date;Amount;Description;Currency\n2026-11-28;1.23;Synthetic other-tab draft;EUR\n')});
   await expect(other.locator('#custom-mapping-panel')).toBeVisible();
   assert.equal(await other.evaluate(async()=>Boolean((await import('/imports.js')).customUpload)),true);
-  for(const tab of [page,other]){
-   tab.on('request',request=>{if(terminalReply)requests.push({tab:tab===page?'initiator':'recipient',path:new URL(request.url()).pathname});});
-   tab.on('requestfailed',request=>{if(terminalReply)failures.push({tab:tab===page?'initiator':'recipient',path:new URL(request.url()).pathname,error:request.failure()?.errorText});});
+  for(const tab of [page,second]){
+   tab.on('request',request=>{if(terminalReply)requests.push({tab:tab===page?'initiator':'refused',path:new URL(request.url()).pathname});});
+   tab.on('requestfailed',request=>{if(terminalReply)failures.push({tab:tab===page?'initiator':'refused',path:new URL(request.url()).pathname,error:request.failure()?.errorText});});
    await tab.evaluate(()=>{
     window.terminalProbe={messages:[]};
     window.terminalProbe.channel=new BroadcastChannel('pecunia.runtime');
@@ -565,25 +572,23 @@ for(const mode of ['update','exit'])test('Terminal '+mode+' clears two tabs and 
    await menu(page);await page.locator('#definitive-profile-menu').getByRole('button',{name:EN['app.exit.title'],exact:true}).click();
    await page.locator('dialog[open] .primary').click();
   }
-  for(const tab of [page,other])await expect(tab.getByRole('heading',{name:EN['app.exit.goodbye_title']})).toBeVisible();
+  await expect(page.getByRole('heading',{name:EN['app.exit.goodbye_title']})).toBeVisible();
   await other.waitForFunction(()=>window.terminalProbe.messages.includes('stop'));
   await other.evaluate(()=>new Promise(requestAnimationFrame));
   results['terminal_'+mode].messages=await other.evaluate(()=>window.terminalProbe.messages);
-  results['terminal_'+mode].noticeStyles=await Promise.all([page,other].map(tab=>tab.locator('.definitive-access .notice.info').evaluate(node=>({
+  results['terminal_'+mode].noticeStyles=await Promise.all([page].map(tab=>tab.locator('.definitive-access .notice.info').evaluate(node=>({
    screenClass:node.parentElement.className,content:getComputedStyle(node,'::before').content,mask:getComputedStyle(node,'::before').maskImage,
    padding:[getComputedStyle(node).paddingInlineStart,getComputedStyle(node).paddingInlineEnd]
   }))));
-  assert.deepEqual(requests.filter(request=>request.path==='/api/public/bootstrap'),[],'stop must not trigger ordinary bootstrap in either tab');
+  assert.deepEqual(requests.filter(request=>request.path==='/api/public/bootstrap'),[],'stop must not trigger ordinary bootstrap in either page');
   assert.deepEqual(requests.filter(request=>request.path.startsWith('/assets/')),[],'stop must not reconstruct resource-bearing controls');
   results['terminal_'+mode].presentation=[];
-  for(const tab of [page,other]){
-   results['terminal_'+mode].presentation.push(await terminalPresentation(tab));
-   await suite.shot(tab,mode+'-'+(tab===page?'initiator':'recipient')+'-terminal',{fullPage:true});
-  }
+  results['terminal_'+mode].presentation.push(await terminalPresentation(page));
+  await suite.shot(page,mode+'-initiator-terminal',{fullPage:true});
   for(const release of releases)release();await Promise.all(deliveries);
   const late=await other.evaluate(async()=>Promise.all([window.lateBootstrap,window.lateState,window.lateActivity]));
   assert.deepEqual(late,['view.superseded','view.superseded','view.superseded']);
-  for(const tab of [page,other]){
+  for(const tab of [page]){
    assert.deepEqual(await terminalSnapshot(tab),emptyTerminal);
    await tab.evaluate(async()=>{window.terminalProbe.heading=document.querySelector('.definitive-access h1');window.terminalProbe.generation=(await import('/api.js')).generation;});
   }
@@ -593,7 +598,7 @@ for(const mode of ['update','exit'])test('Terminal '+mode+' clears two tabs and 
    channel.close();
   });
   await other.waitForFunction(()=>window.terminalProbe.messages.filter(kind=>kind==='stop').length===3&&window.terminalProbe.messages.includes('activity'));
-  for(const tab of [page,other]){
+  for(const tab of [page]){
    assert.deepEqual(await terminalSnapshot(tab),emptyTerminal);
    assert.equal(await tab.evaluate(async()=>window.terminalProbe.heading===document.querySelector('.definitive-access h1')&&window.terminalProbe.generation===(await import('/api.js')).generation),true,'repeated stop must preserve the terminal screen and cleared generation');
   }
@@ -615,9 +620,12 @@ for(const mode of ['update','exit'])test('Terminal '+mode+' clears two tabs and 
   });
   assert.deepEqual(await terminalSnapshot(other),emptyTerminal);
   assert.deepEqual(requests,[],'remaining global events must not revive operational work');
-  await assertClean(other,observed);await page.close();
+  // The refused page is not revived by the stop: it still shows only its explanation and never read a profile.
+  await expect(refusedHeading).toBeVisible();
+  assert.equal(observed.calls.some(call=>!refusedRoutes.includes(call.path)),false);
+  await assertClean(second,observed);await page.close();
  }finally{
   for(const release of releases)release();
-  await Promise.all(deliveries);await other.close();
+  await Promise.all(deliveries);await second.close();
  }
 });

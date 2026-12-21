@@ -17,7 +17,7 @@ import {
 }
 from './backups.js';
 import {
-  boot, bootstrap, credential, fail, generation, hasInstance, message, readSessionReference, rememberSession, revokeAuthority, rpc, sessionId, setSession, stopAuthority, stopped
+  boot, bootstrap, fail, generation, hasInstance, message, readSessionReference, rememberSession, revokeAuthority, rpc, sessionId, setSession, stopAuthority, stopped
 }
 from './api.js';
 import {
@@ -37,7 +37,7 @@ import {
 }
 from './about.js';
 let accessPage=null,channel=null,nonce='',lastAdmission=0,lastAdmissionMono=0,lastActivitySent=0,activityBusy=false,presenceTimer=null,lockTimer=null,selectedId=null;
-const urls=new Set(),pendingSessionRequests=new Set();
+const urls=new Set();
 let avatarUrl='',onClear=()=>{
 };
 function setAdmission(at){
@@ -54,7 +54,6 @@ function revokeUrls(){
   avatarUrl='';
 }
 function clearView({render=!stopped}={}){
-  pendingSessionRequests.clear();
   document.title='Pecunia';
   revokeAuthority();
   clearState();
@@ -1170,12 +1169,6 @@ async function activity(event){
     activityBusy=false;
   }
 }
-function answerSessionRequest(sender){
-  checkInactivity();
-  if(native?.profile&&sessionId&&credential(sessionId))channel?.postMessage({
-    kind:'session',sender:nonce,target:sender,sid:sessionId,at:lastAdmission
-  });
-}
 async function recoverSession(){
   const stored=readSessionReference(),context=generation;
   const route=location.hash.slice(1)||stored?.route||'dashboard';
@@ -1183,20 +1176,12 @@ async function recoverSession(){
   if(typeof BroadcastChannel!=='function')return stored?resume(stored,route,context):false;
   channel?.close();
   channel=new BroadcastChannel('pecunia.runtime');
-  let answer=null;
   channel.onmessage=event=>{
     const m=event.data;
     if(!m||m.sender===nonce)return;
     if(m.kind==='stop'){finishStop(true);return;}
     if(stopped)return;
-    if(m.kind==='request'&&sessionId&&credential(sessionId)){
-      // A simultaneous opener may ask before our first state read finishes.
-      // Defer this same reply until native authorization, never share a provisional token.
-      if(native?.profile)answerSessionRequest(m.sender);
-      else if(pendingSessionRequests.size<32)pendingSessionRequests.add(m.sender);
-    }
-      else if(m.kind==='session'&&m.target===nonce&&credential(m.sid))answer?.(m);
-    else if(m.kind==='invalidate'&&(!m.previous||m.previous===sessionId)){
+    if(m.kind==='invalidate'&&(!m.previous||m.previous===sessionId)){
       clearView();
       bootstrap().then(()=>access(true)).catch(runtimeStopped);
     }
@@ -1209,18 +1194,9 @@ async function recoverSession(){
       scheduleLock();
     }
   };
-  if(stored)return resume(stored,route,context);
-  const m=await new Promise(resolve=>{
-    const timeout=setTimeout(()=>{
-      answer=null;resolve(null);
-    },350);answer=value=>{
-      clearTimeout(timeout);answer=null;resolve(value);
-    };channel.postMessage({
-      kind:'request',sender:nonce
-    });
-  });
-  if(context!==generation||!m||!Number.isFinite(m.at)||m.at>Date.now())return false;
-  return resume({session:m.sid,activity:m.at,profile:null},route,context);
+  // Only this page holds the operational interface, so no other page can hand over a session: a reload resumes
+  // the stored reference of this tab, and anything else goes through the access page.
+  return stored?resume(stored,route,context):false;
 }
 async function resume(reference,route,context){
   if(context!==generation)return false;
@@ -1262,9 +1238,8 @@ async function startupAccess(){
         offerMaintenance();
         return;
       }
-        // Another tab may have won the atomic admission. Recover its token, never reopen it.
-
-      if(await recoverSession())return;
+      // The profile already has a session, left by a page that is no longer open (this page holds the only
+      // interface). It is never reopened automatically: the access page lets the user decide.
     }catch(error){
       if(context!==generation||stopped)return;
       access(false);
@@ -1294,8 +1269,6 @@ function stateLoaded() {
   automaticUpdateCheck();
   selectedId = native.profile.id;
   rememberSession(native.profile.id,lastAdmission);
-  const waiting=[...pendingSessionRequests];pendingSessionRequests.clear();
-  for(const sender of waiting)answerSessionRequest(sender);
   refreshMaintenanceNotice();
   scheduleLock();
 }

@@ -59,8 +59,8 @@ Products are your accounts: **Current account**, **Prepaid card**, **Digital wal
   you can still spend in the month.
 - A product that has transactions or planned transactions cannot be deleted.
 
-Changes in **Settings** are saved only when you confirm them. If someone (or another tab) changed the same profile
-meanwhile, Pecunia asks you to reload instead of overwriting.
+Changes in **Settings** are saved only when you confirm them. If the same profile changed meanwhile, Pecunia asks
+you to reload instead of overwriting.
 
 ## Categories and rules
 
@@ -314,5 +314,5 @@ never deletes personal data when it is uninstalled.
 
 ## Exiting
 
-Open the profile menu (your avatar and name in the header) and choose **Exit Pecunia**. Exiting closes Pecunia in all its tabs; unconfirmed changes are lost. If you
+Open the profile menu (your avatar and name in the header) and choose **Exit Pecunia**. Exiting closes Pecunia; unconfirmed changes are lost. If you
 close the browser without exiting, Pecunia stops by itself after about ten minutes.

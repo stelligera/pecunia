@@ -4,6 +4,15 @@ const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {chromium,expect}=require('playwright/test');
 const {visit,start,watch,api,ready,PASSWORD,assertClean}=require('./gui_preview/runtime.cjs');
+const {readFileSync}=require('node:fs');
+const refusedTitle=JSON.parse(readFileSync('web/locales/it-IT.json','utf8'))['app.single_interface.title'];
+// Requests a page refused the single operational interface may make: nothing that reads or changes a profile.
+const REFUSED_PAGE_ROUTES=['/api/public/handshake','/api/public/bootstrap','/api/public/interface'];
+async function refused(page,observed){
+ await expect(page.getByRole('heading',{level:1,name:refusedTitle})).toBeVisible();
+ await expect(page.locator('#metrics')).toBeEmpty();
+ assert.equal(observed.calls.some(c=>!REFUSED_PAGE_ROUTES.includes(c.path)),false);
+}
 let browser;before(async()=>{browser=await chromium.launch();});after(async()=>{await browser?.close();});
 const key='pecunia.session';
 async function open(v){
@@ -44,6 +53,8 @@ test('Native session deadline is unchanged by repeated reload and expires at the
   assert.equal(await runtime.control('SESSION_ELAPSED '+(limit-1),'elapsed'),true);
   await reload(v);await reload(v);
   assert.equal(await runtime.control('SESSION_ELAPSED '+(limit-.001),'elapsed'),true);
+  // Each reload claims a new operational interface: the session under test is the copied one, the interface current.
+  credentials.interface=observed.credentials.interface;
   assert.equal((await api(page,credentials,'/api/state?year=2026')).status,200);
   assert.equal(await runtime.control('SESSION_ELAPSED '+limit,'elapsed'),true);
   observed.expectHttpFailure('/api/state',409);
@@ -75,6 +86,7 @@ test('Malformed, mismatched and revoked records never reveal a profile; unknown 
   }
   await page.evaluate(({key,saved})=>{sessionStorage.setItem(key,JSON.stringify(saved));location.hash='not-a-route';},{key,saved});
   await reload(v);assert.equal(await page.evaluate(()=>location.hash),'#dashboard');
+  credentials.interface=observed.credentials.interface;
   assert.equal((await api(page,credentials,'/api/session/close',{})).status,200);
   observed.expectHttpFailure('/api/state',409);
   await page.evaluate(({key,saved})=>sessionStorage.setItem(key,JSON.stringify(saved)),{key,saved});await page.reload();
@@ -99,24 +111,30 @@ test('Denied writes or removals keep memory access usable but never authorize a 
  }
 });
 
-test('Copied tab records recover only current authority; invalidation cancels an in-flight recovery',async()=>{
+// A duplicated tab copies sessionStorage. While the original page holds the single operational interface the copy is
+// refused before it reads anything; once the original closes, the copied record recovers only the current authority,
+// and an invalidation still cancels a recovery in flight.
+test('Copied tab records are refused while the page is open, then recover only current authority; invalidation cancels an in-flight recovery',async()=>{
  const v=await visit(browser,{scenario:'protected'});let tab;
+ const seed=({key,saved})=>{sessionStorage.setItem('pecunia.instance',saved.instance);sessionStorage.setItem(key,JSON.stringify(saved));};
  try{
   await open(v);const saved=await record(v.page);
-  const copied=await v.context.newPage();
+  const copied=await v.context.newPage(),copiedObserved=watch(copied);
   try{
-   await copied.addInitScript(({key,saved})=>{sessionStorage.setItem('pecunia.instance',saved.instance);sessionStorage.setItem(key,JSON.stringify(saved));},{key,saved});
+   await copied.addInitScript(seed,{key,saved});
    await copied.goto(new URL('/#settings',v.runtime.url).href);
-   await expect(copied.locator('body')).not.toHaveClass(/definitive-locked/);
-   assert.equal((await record(copied)).session===saved.session,true);
+   await refused(copied,copiedObserved);
   }finally{await copied.close();}
+  assert.equal((await api(v.page,v.observed.credentials,'/api/state?year=2026')).status,200);
+  await v.page.close();
   tab=await v.context.newPage();const observed=watch(tab);
-  await tab.addInitScript(({key,saved})=>{sessionStorage.setItem('pecunia.instance',saved.instance);sessionStorage.setItem(key,JSON.stringify(saved));},{key,saved});
+  await tab.addInitScript(seed,{key,saved});
   let release,seen;const arrived=new Promise(r=>seen=r),held=new Promise(r=>release=r);
   await tab.route('**/api/state?*',async route=>{const response=await route.fetch();seen();await held;await route.fulfill({response});});
   const navigation=tab.goto(new URL('/#transactions',v.runtime.url).href);await arrived;
-  const credentials={...v.observed.credentials};assert.equal((await api(v.page,credentials,'/api/session/close',{})).status,200);
-  await v.page.evaluate(async previous=>{const channel=new BroadcastChannel('pecunia.runtime');channel.postMessage({kind:'invalidate',previous,sender:'synthetic-test'});channel.close();},saved.session);
+  const credentials={...observed.credentials};assert.equal(credentials.session===saved.session,true);
+  assert.equal((await api(tab,credentials,'/api/session/close',{})).status,200);
+  await tab.evaluate(async previous=>{const channel=new BroadcastChannel('pecunia.runtime');channel.postMessage({kind:'invalidate',previous,sender:'synthetic-test'});channel.close();},saved.session);
   await expect(tab.locator('.definitive-access')).toBeVisible();const delivered=tab.waitForResponse(r=>r.url().includes('/api/state?'));release();await delivered;await navigation;
   await expect(tab.locator('#metrics')).toBeEmpty();
   assert.equal(await record(tab),null);assert.equal(observed.errors.length,0);
@@ -148,23 +166,21 @@ test('A restarted native runtime rejects a previous instance record, even on a s
  }finally{await v.close();}
 });
 
-test('Broadcast recovery and a copied tab remain coordinated across a real profile change',async()=>{
+// The former handoff of a session to a second tab over BroadcastChannel no longer exists: a second page, even of the
+// same instance, is refused. A real profile change on the operating page revokes the previous session and clears its
+// transient search, and the refused page never shows data.
+test('A second page is refused across a real profile change, which revokes the previous session and its transient search',async()=>{
  const v=await visit(browser,{scenario:'protected'});let tab;
  try{
   await open(v);const saved=await record(v.page);
   tab=await v.context.newPage();const observed=watch(tab);
-  // No cached session: exercise the existing BroadcastChannel admission.
   await tab.addInitScript(instance=>sessionStorage.setItem('pecunia.instance',instance),saved.instance);
   await tab.goto(new URL('/#transactions',v.runtime.url).href);
-  await expect(tab.locator('body')).not.toHaveClass(/definitive-locked/);
-  assert.equal((await record(tab)).session===saved.session,true);
-  assert.equal(await tab.evaluate(()=>location.hash),'#transactions');
+  await refused(tab,observed);assert.equal(await record(tab),null);
   await v.page.reload();await expect(v.page.locator('body')).not.toHaveClass(/definitive-locked/);
   await v.page.locator('[data-view=settings]').click();
-  await tab.locator('[data-view=settings]').click();
-  const search=v.page.locator('#category-search'),remoteSearch=tab.locator('#category-search');
+  const search=v.page.locator('#category-search');
   await search.fill('First tab synthetic query');
-  await remoteSearch.fill('Second tab synthetic query');
   await expect(search).toHaveValue('First tab synthetic query');
   assert.equal(await v.page.evaluate(()=>JSON.stringify(sessionStorage).includes('synthetic query')||JSON.stringify(localStorage).includes('synthetic query')||location.href.includes('synthetic%20query')),false);
   await v.page.getByRole('button',{name:'Nuovo profilo',exact:true}).click();
@@ -179,14 +195,12 @@ test('Broadcast recovery and a copied tab remain coordinated across a real profi
   assert.notEqual(next,null,'The new session reference is saved once the new profile is shown');
   assert.equal(next.session!==saved.session&&next.session===v.observed.credentials.session,true);
   assert.equal(next.profile!==saved.profile&&next.profile===current,true);
-  await expect(tab.locator('.definitive-access')).toBeVisible();assert.equal(await record(tab),null);
-  await expect(tab.locator('#metrics')).toBeEmpty();
-  await expect(remoteSearch).toHaveValue('');
-  await expect(tab.locator('#category-search-status')).toBeEmpty();
+  await refused(tab,observed);assert.equal(await record(tab),null);
   await v.page.locator('[data-view=settings]').click();
   await expect(search).toHaveValue('');
   await expect(v.page.locator('#category-search-status')).toHaveText('Non ci sono ancora categorie.');
-  observed.expectHttpFailure('/api/state',409);
-  assert.equal((await api(tab,{instance:saved.instance,session:saved.session},'/api/state?year=2026')).status,409);
+  v.observed.expectHttpFailure('/api/state',409);
+  const previous=await api(v.page,{instance:saved.instance,session:saved.session,interface:v.observed.credentials.interface},'/api/state?year=2026');
+  assert.equal(previous.status,409);assert.equal(previous.body.error.code.startsWith('session.'),true);
  }finally{await tab?.close();await v.close();}
 });

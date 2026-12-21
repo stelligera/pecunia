@@ -39,7 +39,9 @@ flowchart LR
 
 Open Pecunia from its shortcut in the Start menu, or double-click `Pecunia.exe` in the extracted portable folder.
 Pecunia opens a tab in your default web browser. It has no window of its own: use **Exit Pecunia** in the profile
-menu to stop it (see step 7). Starting Pecunia again while it is running only opens another tab.
+menu to stop it (see step 7). Pecunia works in one browser window or tab at a time: starting it again while it is
+running opens a tab that says Pecunia is already open. Return to the open window, or close it and choose
+**Try again**.
 
 To run a prepared source copy, use this command from the repository root and keep the command window open while you
 use Pecunia:

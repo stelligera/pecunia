@@ -168,7 +168,9 @@ test('Settings bulk: singular counts and same-section drafts disable deletion wi
   await assertClean(p,v.observed);
  }finally{await v.close();}
 });
-for(const section of ['models','rules'])test('Settings bulk '+section+': stale tab cannot extend consent to newly saved objects',async()=>{
+// A second tab opened from the page is refused (single operational interface); the concurrent save is therefore
+// sent with this page's own credentials while its consent is checked.
+for(const section of ['models','rules'])test('Settings bulk '+section+': a concurrent save cannot extend consent to newly saved objects',async()=>{
  const v=await visit(browser,{scenario:'plain'}),p=v.page;
  try{
   const initial=await oracle(v),key=section==='models'?'import_models':'rules',first=section==='models'?model('First'):{pattern:'First',category_id:initial.categories[0].id};
@@ -176,12 +178,13 @@ for(const section of ['models','rules'])test('Settings bulk '+section+': stale t
   const opened=v.context.waitForEvent('page');
   await p.evaluate(()=>{window.open(location.href,'_blank');});
   const tab=await opened;
-  await expect(tab.locator('#definitive-profile-trigger')).toBeVisible();
+  await expect(tab.locator('.definitive-single-interface h1')).toBeVisible();
+  await expect(tab.locator('#definitive-profile-trigger')).toBeHidden();
   const snapshot=await oracle(v);
-  const authoritative=await api(tab,v.observed.credentials,'/api/state?year=2026');
+  const authoritative=await api(p,v.observed.credentials,'/api/state?year=2026');
   const saved=authoritative.body.state.settings[key];
   const second=section==='models'?model('Concurrent'):{pattern:'Concurrent',category_id:initial.categories[1].id};
-  const response=await api(tab,v.observed.credentials,'/api/settings/save',{expected_revision:snapshot.revision,[key]:[...saved,second]});
+  const response=await api(p,v.observed.credentials,'/api/settings/save',{expected_revision:snapshot.revision,[key]:[...saved,second]});
   assert.equal(response.status,200);
   const concurrent=await oracle(v);
   v.observed.expectedHttpFailures.add('/api/settings/save:409');

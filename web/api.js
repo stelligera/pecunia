@@ -11,6 +11,13 @@ let instance='';
 let sessionId='',generation=0,stopped=false,boot=null,preferences={
   theme:'system',language:null
 },preferencesBusy=false;
+// Stops the user asks for; their accepted reply may still arrive after this page has stopped (see rpc).
+const USER_STOP_ROUTES=new Set(['/api/app/exit','/api/public/updates/install']);
+// The operational interface (docs/ARCHITECTURE.md): the engine lets one page at a time act, the page whose claim
+// request it keeps open. Its identifier lives only in this page's memory, never in storage, so a duplicated tab never
+// has it.
+let interfaceId='',leavingPage=false,listeningForUnload=false;
+const interfaceHold=new AbortController();
 let onSessionLost=()=>{
 },onStopped=()=>{
 },onAdmission=()=>{
@@ -53,6 +60,7 @@ async function rpc(path,body,{
     'X-Pecunia-Token':instance
   };
   if(!publicCall&&sid)headers['X-Pecunia-Session']=sid;
+  if(interfaceId)headers['X-Pecunia-Interface']=interfaceId;
   const options={
     headers,cache:'no-store',credentials:'omit',redirect:'error'
   };
@@ -68,7 +76,11 @@ async function rpc(path,body,{
   }catch{
     throw fail(stopped?'view.superseded':'engine.uncertain');
   }
-  if(stopped)throw fail('view.superseded');
+  // A stopped page never publishes a late result. The one exception is the acceptance of a stop the user asked for
+  // (exit, or closing for the installer): the engine may end this page's interface before that reply is read, and the
+  // reply only turns the terminal screen into the confirmed goodbye.
+  const stopAccepted=response.ok&&USER_STOP_ROUTES.has(path);
+  if(stopped&&!stopAccepted)throw fail('view.superseded');
   if(body===undefined&&!png&&!file&&rawJson===null&&!publicCall&&(captured!==generation||sid!==sessionId))throw fail('view.superseded');
   if(download&&response.ok){
     if(response.headers.get('Content-Type')!==download)throw fail('files.invalid_download');
@@ -97,14 +109,14 @@ async function rpc(path,body,{
   const payload=binary&&response.ok?(response.status===204?null:await response.blob()):await response.json().catch(()=>{
     throw fail(body!==undefined||png||file||rawJson!==null?'engine.uncertain':'engine.failed');
   });
-  // Public replies can also carry profile access. A stopped tab must never publish a late result.
-  if(stopped)throw fail('view.superseded');
+  // Public replies can also carry profile access: check again after reading the body.
+  if(stopped&&!stopAccepted)throw fail('view.superseded');
   if(!response.ok&&!(payload?.access||payload?.result||payload?.reference||payload?.outcome)){
     const code=payload?.error?.code;
     if(code?.startsWith('session.')&&sid===sessionId&&captured===generation){
       onSessionLost();
     }
-    if(code==='instance.stopping'){
+    if(code==='instance.stopping'||code==='interface.required'){
       onStopped();
     }
     const error=fail(response.status>=500&&code!=='instance.stopping'?'engine.uncertain':code);
@@ -154,6 +166,55 @@ async function savePreferences(change){
   }finally{
     preferencesBusy=false;
   }
+}
+// Ask the engine for the operational interface. True: this page holds it until it is unloaded. False: another page
+// holds it; nothing is taken from that page and nothing is retried here.
+async function claimInterface(){
+  // Registered here, not when the module is imported: importing a module never acts on the page.
+  if(!listeningForUnload){
+    listeningForUnload=true;
+    addEventListener('pagehide',()=>{
+      // Closing the held connection gives the interface back at once, so a reload can claim it again.
+      leavingPage=true;
+      interfaceHold.abort();
+    });
+    addEventListener('pageshow',event=>{
+      // A page restored from the browser's back-forward cache no longer holds the interface: load it again.
+      if(event.persisted)location.reload();
+    });
+  }
+  let response;
+  try{
+    response=await fetch('/api/public/interface',{
+      method:'POST',headers:{'X-Pecunia-Token':instance,'Content-Type':'application/json'},body:'{}',
+      cache:'no-store',credentials:'omit',redirect:'error',signal:interfaceHold.signal
+    });
+  }catch{
+    throw fail('engine.uncertain');
+  }
+  const identifier=response.headers.get('X-Pecunia-Interface');
+  if(!response.ok||!credential(identifier)){
+    const code=(await response.json().catch(()=>null))?.error?.code;
+    if(code==='interface.busy')return false;
+    if(code==='instance.stopping')onStopped();
+    throw fail(code||'engine.failed');
+  }
+  interfaceId=identifier;
+  holdInterface(response.body.getReader());
+  return true;
+}
+// The answer has no body: it ends only when its connection closes. Unloading this page closes it on purpose; any
+// other end (Pecunia stopped, the connection lost) leaves this page without the interface, so it stops like a page
+// whose engine stopped.
+async function holdInterface(reader){
+  try{
+    while(!(await reader.read()).done);
+  }catch{
+    // A read error is an end of the connection too; what follows is the same for every end.
+  }
+  if(leavingPage)return;
+  interfaceId='';
+  onStopped();
 }
 function initializeTransport(callbacks) {
   ({
@@ -245,5 +306,5 @@ async function admitInstance() {
   return boot;
 }
 export {
-  admitInstance, boot, bootstrap, credential, errorKey, errorText, fail, generation, hasInstance, initializeTransport, message, notifyAdmission, readSessionReference, rememberRoute, rememberSession, revokeAuthority, rpc, savePreferences, sessionId, setSession, stopAuthority, stopped
+  admitInstance, boot, bootstrap, claimInterface, credential, errorKey, errorText, fail, generation, hasInstance, initializeTransport, message, notifyAdmission, readSessionReference, rememberRoute, rememberSession, revokeAuthority, rpc, savePreferences, sessionId, setSession, stopAuthority, stopped
 };

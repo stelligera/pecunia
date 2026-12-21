@@ -109,6 +109,8 @@ function watch(page) {
     const headers = request.headers();
     if (headers['x-pecunia-token']) credentials.instance = headers['x-pecunia-token'];
     if (headers['x-pecunia-session']) credentials.session = headers['x-pecunia-session'];
+    // The page's own identifier of the single operational interface, so an oracle call made from the page is admitted.
+    if (headers['x-pecunia-interface']) credentials.interface = headers['x-pecunia-interface'];
   });
   page.addInitScript(() => {
     globalThis.__cspViolations = [];
@@ -122,6 +124,7 @@ async function api(page, credentials, path, body, {publicCall = false} = {}) {
   return page.evaluate(async ({credentials, path, body, publicCall}) => {
     const headers = {'X-Pecunia-Token': credentials.instance};
     if (!publicCall && credentials.session) headers['X-Pecunia-Session'] = credentials.session;
+    if (credentials.interface) headers['X-Pecunia-Interface'] = credentials.interface;
     const options = {headers};
     if (body !== undefined) { options.method = 'POST'; headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(body); }
     const response = await fetch(path, options);

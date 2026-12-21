@@ -533,7 +533,9 @@ test('Bulk categories: unused categories, zero counts, English dark mobile and e
  }finally{await v.close();}
 });
 
-test('Bulk categories: dependent draft guard, stale two-tab consent and revoked late preview',async()=>{
+// Only one page operates Pecunia (single operational interface): the concurrent save and the revocation below are
+// sent with this page's own credentials while its consent dialog or preview is open.
+test('Bulk categories: dependent draft guard, stale concurrent consent and revoked late preview',async()=>{
  const v=await visit(browser,{scenario:'plain'}),{page,runtime,observed}=v;
  try{
   await page.locator('[data-view=settings]').click();
@@ -552,13 +554,8 @@ test('Bulk categories: dependent draft guard, stale two-tab consent and revoked 
   await expect(draft.locator('.rule-contains')).toHaveValue('Dependent draft');
   await draft.locator('.rule-category').selectOption('');
   const preview=await bulkCategoryPreview(page);
-  const tab=await v.context.newPage();
-  const stored=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)));
-  await tab.addInitScript(saved=>{for(const [key,value]of Object.entries(saved))sessionStorage.setItem(key,value);},stored);
-  await tab.goto(page.url());
-  await expect(tab.locator('#definitive-profile-trigger')).toBeVisible();
   const categories=await runtime.control('ORACLE','oracle');
-  const response=await api(tab,observed.credentials,'/api/settings/save',{expected_revision:categories.revision,categories:[...categories.categories.map(row=>({id:row.id,name:row.name})),{name:'Concurrent category'}]});
+  const response=await api(page,observed.credentials,'/api/settings/save',{expected_revision:categories.revision,categories:[...categories.categories.map(row=>({id:row.id,name:row.name})),{name:'Concurrent category'}]});
   assert.equal(response.status,200);
   observed.expectHttpFailure('/api/settings/save',409);
   await page.locator('#delete-categories-dialog [name=consent]').check();
@@ -602,15 +599,18 @@ test('Bulk categories: dependent draft guard, stale two-tab consent and revoked 
   await page.route('**/api/settings/preview',async route=>{const response=await route.fetch();entered();await released;await route.fulfill({response});});
   await page.locator('#delete-all-categories').click();
   await arrived;
-  await tab.locator('[data-view=settings]').click();
-  await tab.locator('#definitive-profile').getByRole('button',{name:'Cambia profilo',exact:true}).click();
+  // Revoke the session exactly as a profile change does: close it, then announce the invalidation.
+  const revoked=observed.credentials.session;
+  assert.equal((await api(page,observed.credentials,'/api/session/close',{})).status,200);
+  await page.evaluate(previous=>{const channel=new BroadcastChannel('pecunia.runtime');channel.postMessage({kind:'invalidate',previous,sender:'synthetic-test'});channel.close();},revoked);
   await expect(page.locator('body')).toHaveClass(/definitive-locked/);
   release();
   await page.unrouteAll({behavior:'wait'});
   await expect(page.locator('#delete-categories-dialog')).toHaveCount(0);
   await expect(search).toHaveValue('');
-  await tab.locator('.definitive-access button.primary').click();
-  await expect(tab.locator('body')).not.toHaveClass(/definitive-locked/);
+  await page.locator('.definitive-access button.primary').click();
+  await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
+  assert.notEqual(observed.credentials.session,revoked);
   assert.deepEqual(await runtime.control('ORACLE','oracle'),concurrent);
   await assertClean(page,observed);
  }finally{await v.close();}

@@ -143,7 +143,12 @@ def _static_content(route):
     return (_WEB / name).read_bytes(), mime
 
 STATE_ROUTE = "/api/state"
-POST_ROUTES = frozenset(("/api/public/handshake", "/api/instance/launch-code", "/api/public/profiles/create",
+# The single operational interface (docs/SECURITY.md): one browser page holds it through an open connection.
+INTERFACE_ROUTE = "/api/public/interface"
+# Routes admitted without the interface: the claim itself, the bootstrap that lets a refused page speak the user's
+# language, and the launch code that a second start of Pecunia requests from outside any browser page.
+INTERFACE_FREE_ROUTES = frozenset((INTERFACE_ROUTE, "/api/public/bootstrap", "/api/instance/launch-code"))
+POST_ROUTES = frozenset(("/api/public/handshake", INTERFACE_ROUTE, "/api/instance/launch-code", "/api/public/profiles/create",
     "/api/public/open", "/api/session/activity", "/api/session/close", "/api/presence", "/api/app/exit",
     # profile and preference routes
     "/api/public/preferences", "/api/public/profiles/forget", "/api/profile/rename", "/api/profile/protect",
@@ -204,6 +209,15 @@ _QUERY_TEXT = re.compile(r"[A-Za-z0-9_=&-]*")
 SAFE_INTEGER = ledger.JSON_SAFE_INTEGER_MAX  # 2**53 - 1: exactly representable in JavaScript
 
 
+def _connection_ended(connection) -> bool:
+    """True when the browser has closed or reset a held interface connection (readable, or no longer open)."""
+    try:
+        readable, _, _ = select.select([connection], [], [], 0)
+    except (OSError, ValueError):  # already closed on this side
+        return True
+    return bool(readable)
+
+
 def valid_credential(value: object) -> bool:
     return type(value) is str and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
@@ -219,7 +233,7 @@ def _error_status(code):
         return 500
     if code.startswith("auth.") or code == "profile.credentials":
         return 403
-    if code.startswith("session.") or code == "data.conflict":
+    if code.startswith(("session.", "interface.")) or code == "data.conflict":
         return 409
     return 400
 
@@ -238,6 +252,44 @@ class ApiContext:
         self._codes: dict[str, float] = {}
         self._last_contact = self._last_check = clock()
         self._uploads = {"import": False, "restore": False}
+        # (identifier, connection) of the page that holds the operational interface, or None.
+        self._interface = None
+
+    def claim_interface(self, connection):
+        """Give the operational interface to the page on `connection`; return its identifier, or refuse.
+
+        The check and the assignment happen under one lock, so of two simultaneous claims exactly one wins. The
+        holder keeps the interface while its connection stays open (Handler._hold_interface). A holder connection
+        that is already readable has been closed by its browser (a page never sends on it), so it no longer counts
+        even if its thread has not yet released it: closing a tab, reloading or a crashed browser therefore never
+        leaves a permanent refusal, and no timer or heartbeat decides who holds the interface.
+        """
+        with self._mutex:
+            self._require_running()
+            if self._interface is not None and not _connection_ended(self._interface[1]):
+                raise _failure("interface.busy")
+            identifier = secrets.token_hex(32)
+            self._interface = (identifier, connection)
+            return identifier
+
+    def release_interface(self, identifier):
+        with self._mutex:
+            if self._interface is not None and self._interface[0] == identifier:
+                self._interface = None
+
+    def authorize_interface(self, value):
+        """Admit a request only from the page that holds the interface, while one does.
+
+        The identifier exists only in that page's memory: a duplicated tab copies session storage, never it. While no
+        page holds the interface, requests without one are admitted on the token alone, as for clients that are not a
+        browser page (the tests' HTTP clients). Every page of Pecunia claims the interface before anything else.
+        """
+        with self._mutex:
+            held = self._interface
+            if value is None and held is None:
+                return
+            if held is None or not valid_credential(value) or not hmac.compare_digest(value, held[0]):
+                raise _failure("interface.required")
 
     def reserve_upload(self, kind):
         with self._mutex:
@@ -1117,7 +1169,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         ) or (self.command == "POST" and route not in POST_ROUTES):
             raise HttpFailure(405, "request.invalid")
         for name in ("Content-Length", "Content-Type", "Transfer-Encoding", "Content-Encoding", "Expect",
-                     "X-Pecunia-Session"):
+                     "X-Pecunia-Session", "X-Pecunia-Interface"):
             self._one(name)
         if len(self.headers.get_all("X-Pecunia-Token", [])) > 1:
             raise HttpFailure(403, "auth.token")
@@ -1125,6 +1177,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             raise HttpFailure(400, "request.invalid")
         if route not in STATIC_FILES and route != "/api/public/handshake":
             self.server.context.authorize_token(self._one("X-Pecunia-Token"))
+            if route not in INTERFACE_FREE_ROUTES:
+                self.server.context.authorize_interface(self._one("X-Pecunia-Interface"))
         elif route not in STATIC_FILES:
             self.server.context._require_running()
         length = self._one("Content-Length")
@@ -1223,6 +1277,9 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._handle_files(length)
                 return
             body = self._body(length) if self.command == "POST" else {}
+            if self.route == INTERFACE_ROUTE:
+                self._hold_interface()
+                return
             try:
                 status, response = self._dispatch(body)
             except _Delivery as delivery:
@@ -1236,7 +1293,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._error(409 if code in ("update.offer_unavailable", "update.busy") else
                         503 if code == "update.stopping" else 500 if code == "internal" else 400, code)
         except StorageError as error:
-            allowed_codes = _DOMAIN_CODES | {"auth.token", "auth.launch_code"}
+            allowed_codes = _DOMAIN_CODES | {"auth.token", "auth.launch_code", "interface.busy", "interface.required"}
             if getattr(self, "route", None) in ACCOUNTING_POST | ACCOUNTING_GET:
                 allowed_codes |= _ACCOUNTING_CODES
             if getattr(self, "route", None) in FILE_POST | FILE_GET:
@@ -1269,6 +1326,36 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._error(400, "request.invalid")
         except Exception:
             self._error(500, "internal")
+
+    def _hold_interface(self):
+        """Hold the operational interface for this page until its connection closes or Pecunia stops.
+
+        The answer carries the identifier in a header and then sends no body: the browser keeps reading until the
+        connection closes. The page closes it when it is unloaded, the browser's network process when the browser
+        exits or crashes, and this thread when Pecunia stops. Any of these ends the hold.
+        """
+        context = self.server.context
+        identifier = context.claim_interface(self.connection)
+        self._response_started = True
+        self.close_connection = True
+        try:
+            self.send_response(200)
+            for name, value in SECURITY_HEADERS.items():
+                self.send_header(name, value)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("X-Pecunia-Interface", identifier)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            # A page never sends on this connection, so readable means closed, reset or misused: all end the hold.
+            while not context.stop_requested.is_set():
+                readable, _, _ = select.select([self.connection], [], [], IDLE_CHECK_SECONDS)
+                if readable:
+                    break
+        except (OSError, TimeoutError, ValueError):
+            # The connection is already gone, which ends the hold exactly as a close does; nothing is left to answer.
+            return
+        finally:
+            context.release_interface(identifier)
 
     def _handle_files(self, length):
         if self.route in ("/api/models/export", "/api/models/import-preview"):

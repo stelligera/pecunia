@@ -34,7 +34,7 @@ NEW_PASSWORD = "SyntheticHttp-81!"
 ACCESS_ROUTES = {("GET", "/api/public/bootstrap"), ("POST", "/api/public/handshake"),
               ("POST", "/api/instance/launch-code"), ("POST", "/api/public/profiles/create"),
               ("POST", "/api/public/open"), ("POST", "/api/session/activity"), ("POST", "/api/session/close"),
-              ("POST", "/api/presence"), ("POST", "/api/app/exit")}
+              ("POST", "/api/presence"), ("POST", "/api/app/exit"), ("POST", "/api/public/interface")}
 PROFILE_ROUTES = {("GET", "/api/state"), ("POST", "/api/public/preferences"), ("POST", "/api/public/profiles/forget"),
               ("POST", "/api/profile/maintenance"),
               ("POST", "/api/profile/rename"), ("POST", "/api/profile/protect"), ("POST", "/api/profile/password"),
@@ -118,7 +118,7 @@ class TransportAndAdmission(ProfileApiHttp):
     def test_exact_route_inventory_and_query_only_on_state(self):
         routes = {("GET", path) for path in api.GET_ROUTES} | {("POST", path) for path in api.POST_ROUTES}
         self.assertEqual(routes - {("GET", "/")},
-                         ACCESS_ROUTES | PROFILE_ROUTES | ACCOUNTING_ROUTES | FILE_ROUTES | UPDATE_ROUTES)  # 61 APIs plus inert root
+                         ACCESS_ROUTES | PROFILE_ROUTES | ACCOUNTING_ROUTES | FILE_ROUTES | UPDATE_ROUTES)  # 62 APIs plus inert root
         _, token = self.create()
         for path in ("/api/presence?x=1", "/api/public/bootstrap?year=2026", "/api/state/?year=2026",
                      "/api/%73tate?year=2026", "/api/State?year=2026", "/api/state?year=2026#x"):

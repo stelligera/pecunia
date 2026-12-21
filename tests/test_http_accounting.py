@@ -82,7 +82,7 @@ class AccountingHttpTests(unittest.TestCase):
         routes={('GET',p) for p in api.GET_ROUTES}|{('POST',p) for p in api.POST_ROUTES}
         self.assertEqual(routes-{('GET','/')},fixtures.ACCESS_ROUTES|fixtures.PROFILE_ROUTES|fixtures.ACCOUNTING_ROUTES|fixtures.FILE_ROUTES|fixtures.UPDATE_ROUTES)
         self.assertIn(("POST", "/api/profile/maintenance"), fixtures.PROFILE_ROUTES)
-        self.assertEqual(len(routes),62)
+        self.assertEqual(len(routes),63)  # 62 APIs plus the inert root
         before=self.tables()
         # TEST-HTTP-EARLY-REJECT-10053: the body is only declared (Content-Length) and never sent. The refusal is decided
         # from the request line and headers, so no late body can race the server's close; a server that read the body

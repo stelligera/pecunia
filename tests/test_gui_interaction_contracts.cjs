@@ -20,6 +20,15 @@ test('Native controls, row spacing and shared password frame',async()=>{
 const {api,ready,assertClean}=require('./gui_preview/runtime.cjs');
 const oracle=page=>page.runtime.control('ORACLE','oracle');
 const calls=(page,path)=>page.observed.calls.filter(call=>call.path===path).length;
+// Playwright's 'networkidle' never comes while a page holds the single operational interface: its claim request stays
+// open by design. apiSettled waits instead until no other API request of the page is in flight, on two consecutive
+// checks separated by two rendering frames, so a request started by a just-finished reply is still awaited.
+function apiActivity(page){
+ const open=new Set(),path=request=>new URL(request.url()).pathname;
+ page.on('request',request=>{if(path(request).startsWith('/api/')&&path(request)!=='/api/public/interface')open.add(request);});
+ for(const event of ['requestfinished','requestfailed'])page.on(event,request=>open.delete(request));
+ return async()=>{for(let i=0;i<2;i++){await expect.poll(()=>open.size).toBe(0);await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));}await expect.poll(()=>open.size).toBe(0);};
+}
 async function snapshot(page){return page.evaluate(async()=>(await import('/state.js')).native);}
 async function seedSettings(page,sections){const before=await snapshot(page);const result=await api(page,page.observed.credentials,'/api/settings/save',{expected_revision:before.revision,...sections});assert.equal(result.status,200);await page.evaluate(async()=>{await(await import('/state.js')).refresh();(await import('/settings.js')).renderSettings(true);});}
 async function previewFile(page,rows=['2026-11-28;-1.23;Synthetic import;EUR']){
@@ -208,18 +217,23 @@ test('Ungrouped: native scope, selectors, stale/error guards and authoritative d
  }finally{release();await page.close();}
 });
 
-test('One exit notice, cancel, acknowledged goodbye in two tabs and unavailable errors',async()=>{
+// A second tab of the instance is refused the single operational interface before it reads anything; the exit ends
+// Pecunia on the operating page and leaves the refused page on its explanation.
+test('One exit notice, cancel, acknowledged goodbye, a refused second tab left refused and unavailable errors',async()=>{
  const page=await open('plain');let tab;try{
   const initial=await oracle(page);const record=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('pecunia.session')));
   tab=await page.context().newPage();
   const observed=watch(tab);
   await tab.addInitScript(instance=>sessionStorage.setItem('pecunia.instance',instance),record.instance);
   await tab.goto(new URL('/#dashboard',page.url()).href);
-  await ready(tab);
+  // The refusal is the claim's 409 interface.busy answer, logged by the browser as a failed resource.
+  observed.expectHttpFailure('/api/public/interface',409);
+  const refused=tab.locator('.definitive-single-interface h1');
+  await expect(refused).toHaveText('Pecunia è già aperto');
   const exit=async()=>{await page.locator('#definitive-profile-trigger').click();await page.getByRole('button',{name:'Esci da Pecunia',exact:true}).click();};
   await exit();
   const dialog=page.locator('dialog[open]:visible');
-  assert.equal(await dialog.getByText('L’uscita chiude Pecunia anche nelle altre schede. Eventuali modifiche non confermate andranno perse.',{exact:true}).count(),1);
+  assert.equal(await dialog.getByText('Questa operazione chiude Pecunia. Eventuali modifiche non confermate andranno perse.',{exact:true}).count(),1);
   await page.keyboard.press('Escape');
   assert.deepEqual(await oracle(page),initial);
   // Keep already installed static SVGs available while the real server shuts down.
@@ -232,8 +246,9 @@ test('One exit notice, cancel, acknowledged goodbye in two tabs and unavailable 
   await exit();
   await dialog.locator('[type=submit]').click();
   await expect(page.locator('.definitive-access h1')).toHaveText('A presto!');
-  await expect(tab.locator('.definitive-access h1')).toHaveText('A presto!');
-  await assertClean(tab,observed);results.exit={single_notice:true,cancel:true,two_tabs_acknowledged:true};
+  await expect(refused).toHaveText('Pecunia è già aperto');
+  assert.equal(observed.calls.some(call=>!['/api/public/handshake','/api/public/bootstrap','/api/public/interface'].includes(call.path)),false);
+  await assertClean(tab,observed);results.exit={single_notice:true,cancel:true,refused_tab_left_refused:true};
  }finally{await tab?.close();await page.close();}
  const failed=await open('plain');try{
   failed.observed.expectHttpFailure('/api/app/exit',503);await failed.route('**/api/app/exit',route=>route.fulfill({status:503,json:{error:{code:'engine.uncertain'}}}));
@@ -549,6 +564,7 @@ test('System readback, browser order, theme and resolved export language',async(
 
 test('Latest group wins, annual selection follows order and profile boundary clears scope',async()=>{
  const page=await open('plain');let release=()=>{};try{
+  const apiSettled=apiActivity(page);
   const initial=await snapshot(page),a=initial.settings.product_layout.groups[0],b=initial.settings.product_layout.groups[1];
   const filters=await page.evaluate(()=>({year:document.querySelector('#dashboard-year').value,month:document.querySelector('#dashboard-month').value}));
   let admitted;const arrived=new Promise(resolve=>admitted=resolve),held=new Promise(resolve=>release=resolve);
@@ -558,7 +574,7 @@ test('Latest group wins, annual selection follows order and profile boundary cle
   await page.selectOption('#dashboard-group',b.id);
   await expect.poll(async()=>(await snapshot(page)).group_id).toBe(b.id);
   release();
-  await page.waitForLoadState('networkidle');
+  await apiSettled();
   assert.equal((await snapshot(page)).group_id,b.id);
   await expect(page.locator('#annual-account option')).toHaveCount(0);
   await page.unroute('**/api/state?**');
@@ -571,7 +587,7 @@ test('Latest group wins, annual selection follows order and profile boundary cle
   await seedSettings(page,{product_layout:layout});
   await expect(page.locator('#annual-account')).toHaveValue(a.products[1].id);
   await expect.poll(()=>page.locator('#annual-account option').evaluateAll(nodes=>nodes.map(n=>n.value))).toEqual(layout.groups[0].products.map(p=>p.id));
-  await page.waitForLoadState('networkidle');
+  await apiSettled();
   const queries=[];
   page.on('request',request=>{const u=new URL(request.url());if(u.pathname==='/api/state')queries.push(Object.fromEntries(u.searchParams));});
   layout=structuredClone((await snapshot(page)).settings.product_layout);
@@ -580,7 +596,7 @@ test('Latest group wins, annual selection follows order and profile boundary cle
   layout.groups[1].products.push(moved);
   await seedSettings(page,{product_layout:layout});
   await expect(page.locator('#annual-account')).toHaveValue(layout.groups[0].products[0].id);
-  await page.waitForLoadState('networkidle');
+  await apiSettled();
   assert.ok(queries.filter(q=>q.product_id).every(q=>layout.groups[0].products.some(p=>p.id===q.product_id)));
   assert.equal((await snapshot(page)).year,Number(filters.year));
   assert.equal((await snapshot(page)).month,filters.month==='all'?null:Number(filters.month.slice(5)));

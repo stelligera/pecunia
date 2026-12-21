@@ -19,7 +19,7 @@ and closes the connection.
 ```mermaid
 flowchart TD
   accTitle: Admission of an HTTP request
-  accDescr: A request must have the exact loopback Host, an allowed Origin, a known route and method, single framing headers, a valid instance token unless it is static or the handshake, an allowed media type and a size within the route limit. Only then is the body parsed against the exact schema of the route.
+  accDescr: A request must have the exact loopback Host, an allowed Origin, a known route and method, single framing headers, a valid instance token unless it is static or the handshake, the identifier of the single operational interface while one is held (except on the claim, bootstrap and launch-code routes), an allowed media type and a size within the route limit. Only then is the body parsed against the exact schema of the route.
   R["Request"] --> H{"Host = 127.0.0.1:port?"}
   H -- no --> E1["403 request.host"]
   H -- yes --> O{"POST: Origin = http://127.0.0.1:port?<br/>GET: no Origin or the same"}
@@ -29,7 +29,9 @@ flowchart TD
   P -- yes --> T{"static file or handshake?"}
   T -- no --> K{"X-Pecunia-Token valid?"}
   K -- no --> E4["403 auth.token"]
-  K -- yes --> L
+  K -- yes --> I{"interface held and route not exempt:<br/>X-Pecunia-Interface matches?"}
+  I -- no --> E6["409 interface.required"]
+  I -- yes --> L
   T -- yes --> L{"media type and length allowed?"}
   L -- no --> E5["415 request.media_type or 413 request.too_large"]
   L -- yes --> B["Exact body schema, then engine call"]
@@ -51,6 +53,7 @@ flowchart TD
 | --- | --- | --- |
 | `X-Pecunia-Token` | 64 lowercase hexadecimal characters | Instance token: proves the browser was admitted by this running instance |
 | `X-Pecunia-Session` | 64 lowercase hexadecimal characters | Session reference: names the open profile session |
+| `X-Pecunia-Interface` | 64 lowercase hexadecimal characters | Identifier of the single operational interface, held by this page |
 
 - The browser gets the instance token by exchanging a **launch code** at `POST /api/public/handshake`. The code
   arrives in the URL fragment `#c=<code>`, which browsers never send to a server. A code is valid for 60 seconds and
@@ -59,6 +62,13 @@ flowchart TD
   need no session; the others need the session reference of the open profile, and the profile always comes from
   the session, never from the body.
 - The interface keeps the token and the session reference in `sessionStorage` for the tab only.
+- **Single interface.** `POST /api/public/interface` (body `{}`) claims the operational interface. The answer is
+  `200` with the identifier in the `X-Pecunia-Interface` response header and no body: it stays open while the page
+  holds the interface and ends when either side closes the connection. Another holder answers `409 interface.busy`.
+  While a page holds the interface, every route except the claim, `GET /api/public/bootstrap` and
+  `POST /api/instance/launch-code` needs its identifier (`409 interface.required`); while none does, a request
+  without an identifier is admitted on the token alone and a request with one is refused. See
+  [ARCHITECTURE.md](ARCHITECTURE.md#single-operational-interface).
 
 ### Connections
 
@@ -96,7 +106,7 @@ An error is a JSON body with a stable code. The interface translates the code wi
 | 400 | Validation and domain refusals: `data.invalid`, `profile.*` except credentials, `import.*`, `backup.*`, `transfer.*`, `plan.*`, `request.invalid` |
 | 403 | `auth.token`, `auth.launch_code`, `profile.credentials`, `request.host`, `request.origin` |
 | 404, 405 | `request.invalid` (unknown route or method) |
-| 409 | `session.required`, `session.stale`, `session.expired`, `session.unavailable`, `data.conflict` |
+| 409 | `session.required`, `session.stale`, `session.expired`, `session.unavailable`, `data.conflict`, `interface.busy`, `interface.required` |
 | 413 | `request.too_large` |
 | 415 | `request.media_type` |
 | 400 | `update.*` refusals other than those below |
@@ -125,7 +135,7 @@ Every financial write carries `expected_revision`. A stale revision refuses the 
 
 ## Routes
 
-The allowlist contains 61 API routes (54 `POST`, 7 `GET`), the static root `/` and 88 static files.
+The allowlist contains 62 API routes (55 `POST`, 7 `GET`), the static root `/` and 88 static files.
 
 ### Instance, access and preferences
 
@@ -140,6 +150,7 @@ false is omitted on save. Existing readers ignore the additional key; they may d
 | Method and path | Body or query | Purpose |
 | --- | --- | --- |
 | `POST /api/public/handshake` | `code` | Exchange a launch code for the instance token |
+| `POST /api/public/interface` | none | Claim the single operational interface; held while the response stays open |
 | `POST /api/instance/launch-code` | none | Issue a launch code (used by a second launch) |
 | `GET /api/public/bootstrap` | none | Profile list, preferences, product version and About facts (`about`: distribution, donation link, fixed project website (`website_url`), automatic-check preference) |
 | `POST /api/public/preferences` | Non-empty subset of `theme`, `language`, `sidebar_collapsed` | Merge global UI preferences atomically; omitted fields stay unchanged |

@@ -757,43 +757,48 @@ for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]
  });
 }
 
-test('Two authorized tabs keep a conflicting or deleted product draft blocked after reload',async()=>{
- const v=await visit(browser,{scenario:'no-movements'}),{page,context,observed}=v,shots=artifactDirectory('two-tabs');let tab;
+// Only one page operates Pecunia (single operational interface). The competing changes are therefore settings saves
+// sent with this page's own credentials while its draft stays open: they replay the exact body the page itself sent
+// for a rename, changed only in the name or without the product.
+test('A concurrent change keeps a conflicting or deleted product draft blocked after reload',async()=>{
+ const v=await visit(browser,{scenario:'no-movements'}),{page,observed}=v,shots=artifactDirectory('two-tabs');
  try{
-  const stored=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)));
-  tab=await context.newPage();const second=require('./gui_preview/runtime.cjs').watch(tab);
-  await tab.addInitScript(values=>{for(const [k,v]of Object.entries(values))sessionStorage.setItem(k,v);},stored);await tab.goto(new URL('/',page.url()).href);
-  await expect(tab.locator('body')).not.toHaveClass(/definitive-locked/);
+  const revisionNow=async()=>(await api(page,observed.credentials,'/api/state?year=2026')).body.state.revision;
+  const concurrentSave=async body=>(await api(page,observed.credentials,'/api/settings/save',{...body,expected_revision:await revisionNow()})).status;
   const state=(await api(page,observed.credentials,'/api/state?year=2026')).body.state,id=state.settings.product_layout.groups[0].products[0].id;
-  for(const p of [page,tab]){await p.locator('[data-view=settings]').click();await p.locator('[data-drop-product="'+id+'"] [data-rename-badge]').click();}
-  await page.locator('#badge-name').fill('Other tab name');await page.locator('#save-badge').click();await expect(page.locator('#badge-dialog')).not.toBeVisible();
-  await tab.locator('#badge-name').fill('Unsaved competing draft');
-  second.expectHttpFailure('/api/settings/preview',409);
-  await tab.locator('#save-badge').click();
-  await expect(tab.locator('#badge-dialog [data-reload-settings]')).toBeVisible();
-  await expect(tab.locator('#badge-error')).toHaveText(catalog('it-IT')['settings.reload.concurrent']);
-  const button=tab.locator('#badge-dialog [data-reload-settings]');
+  const renameDraft=async()=>{await page.locator('[data-view=settings]').click();await page.locator('[data-drop-product="'+id+'"] [data-rename-badge]').click();};
+  await renameDraft();
+  const sent=page.waitForRequest('**/api/settings/save');
+  await page.locator('#badge-name').fill('Synthetic first name');await page.locator('#save-badge').click();await expect(page.locator('#badge-dialog')).not.toBeVisible();
+  const renameBody=(await sent).postDataJSON();
+  // 1. The product is renamed concurrently while this page's own rename draft is open.
+  await renameDraft();
+  await page.locator('#badge-name').fill('Unsaved competing draft');
+  assert.equal(await concurrentSave(JSON.parse(JSON.stringify(renameBody).replaceAll('Synthetic first name','Other tab name'))),200);
+  observed.expectHttpFailure('/api/settings/preview',409);
+  await page.locator('#save-badge').click();
+  await expect(page.locator('#badge-dialog [data-reload-settings]')).toBeVisible();
+  await expect(page.locator('#badge-error')).toHaveText(catalog('it-IT')['settings.reload.concurrent']);
+  const button=page.locator('#badge-dialog [data-reload-settings]');
   const sizes=await button.evaluate(e=>{const parent=e.parentElement,style=getComputedStyle(parent);return {button:e.getBoundingClientRect().width,available:parent.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)};});
   assert.ok(Math.abs(sizes.button-sizes.available)<2,JSON.stringify(sizes));
-  await tab.locator('#badge-dialog').screenshot({path:path.join(shots,'same-product-conflict.png')});
-  const revision=(await api(page,observed.credentials,'/api/state?year=2026')).body.state.revision;
-  await button.click();await expect(tab.locator('#delete-confirm-dialog')).not.toBeVisible();await expect(tab.locator('#badge-dialog')).not.toBeVisible();
-  assert.equal((await api(page,observed.credentials,'/api/state?year=2026')).body.state.revision,revision);
-  await tab.locator('#settings-products-panel').screenshot({path:path.join(shots,'after-reload.png')});
-  await tab.locator('[data-drop-product="'+id+'"] [data-rename-badge]').click();await expect(tab.locator('#badge-name')).toHaveValue('Other tab name');
-  // The other tab deletes the now-unused product through both explicit consents.
-  await page.locator('[data-drop-product="'+id+'"] [data-remove-badge]').click();
-  const confirm=page.locator('dialog[open]').last();
-  await confirm.locator('[name=consent]').check();
-  await confirm.locator('button.primary').click();
+  await page.locator('#badge-dialog').screenshot({path:path.join(shots,'same-product-conflict.png')});
+  const revision=await revisionNow();
+  await button.click();await expect(page.locator('#delete-confirm-dialog')).not.toBeVisible();await expect(page.locator('#badge-dialog')).not.toBeVisible();
+  assert.equal(await revisionNow(),revision);
+  await page.locator('#settings-products-panel').screenshot({path:path.join(shots,'after-reload.png')});
+  await page.locator('[data-drop-product="'+id+'"] [data-rename-badge]').click();await expect(page.locator('#badge-name')).toHaveValue('Other tab name');
+  // 2. The now-unused product is deleted concurrently while the draft is open.
+  const withoutProduct=value=>Array.isArray(value)?value.filter(item=>item?.id!==id).map(withoutProduct):
+   value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,withoutProduct(item)])):value;
+  assert.equal(await concurrentSave(withoutProduct(renameBody)),200);
+  await page.locator('#save-badge').click();
+  await page.locator('#badge-dialog [data-reload-settings]').click();
+  await expect(page.locator('#badge-dialog')).not.toBeVisible();
   await expect(page.locator('[data-drop-product="'+id+'"]')).toHaveCount(0);
-  await tab.locator('#save-badge').click();
-  await tab.locator('#badge-dialog [data-reload-settings]').click();
-  await expect(tab.locator('#badge-dialog')).not.toBeVisible();
-  await expect(tab.locator('[data-drop-product="'+id+'"]')).toHaveCount(0);
   assert.equal((await api(page,observed.credentials,'/api/state?year=2026')).body.state.settings.product_layout.groups.flatMap(g=>g.products).some(p=>p.id===id),false);
-  await assertClean(page,observed);await assertClean(tab,second);
- }finally{await tab?.close();await v.close();}
+  await assertClean(page,observed);
+ }finally{await v.close();}
 });
 
 for(const [language,theme,width] of [['it-IT','light',1440],['en-GB','dark',390]]){

@@ -38,7 +38,7 @@ try {
                 'import_suggestions', 'import_commit', 'import_commit_links', 'import_commit_plans',
                 'plans_match', 'plans_confirm', 'plans_confirm_transfers', 'plans_unmatch', 'plans_save',
                 'plans_save_transfers', 'plans_update_transfers', 'plans_delete', 'plans_read', 'balances', 'movements_read', 'settings_read', 'projected_balances', 'reports', 'savings_report', 'category_report', 'last_imports', 'exports', 'plain_profiles', 'profile_protection', 'profile_password_change', 'avatar', 'profile_metadata', 'profile_deletion', 'backup', 'backup_inspection', 'backup_restore', 'backup_settings', 'auto_backup', 'backup_retention'
-                'session', 'auto_open', 'access_orchestration', 'temporary_connections', 'sensitive_profile_orchestration', 'state_snapshot', 'session_runtime', 'sidebar_preferences', 'http_access', 'http_profile_api', 'journal_maintenance', 'accounting_reads', 'http_accounting',
+                'session', 'auto_open', 'access_orchestration', 'temporary_connections', 'sensitive_profile_orchestration', 'state_snapshot', 'session_runtime', 'sidebar_preferences', 'http_access', 'http_interface', 'http_profile_api', 'journal_maintenance', 'accounting_reads', 'http_accounting',
                 'file_imports', 'file_backups', 'http_files', 'http_persistent', 'languages', 'updates', 'update_network', 'handoff'
             ) | ForEach-Object { "tests.test_$_" }
             Invoke-Checked $Python (@('-B','-E','-s','-W','error::ResourceWarning','-m','unittest') + $Modules + '-v')

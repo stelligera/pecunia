@@ -137,6 +137,10 @@ prints; Pecunia does not store it. Anyone who reads a sheet that includes the pa
   closes the profile.
 - The browser keeps the token and session reference in `sessionStorage` only, never in `localStorage`, cookies or
   URLs.
+- Only one page operates the instance at a time (see [ARCHITECTURE.md](ARCHITECTURE.md#single-operational-interface)).
+  Its identifier exists only in that page's memory, so a duplicated tab, which copies `sessionStorage`, cannot act.
+  A second page can neither take the interface nor end the first page's session. This exclusivity is not an
+  authentication factor: token, session, password and encryption checks are unchanged and do not depend on it.
 
 ## Untrusted files
 

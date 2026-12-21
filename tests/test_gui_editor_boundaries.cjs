@@ -93,7 +93,7 @@ test('Native avatar editor is local, cancellable and exports the actual centered
    await expect(page.locator('.profile-settings-avatar img')).toBeVisible();
    assert.equal(writes,1);
    const id=await page.evaluate(async()=>(await import('/state.js')).native.profile.id);
-   const png=await page.request.get(new URL('/api/public/avatar?profile_id='+id,page.url()).href,{headers:{'X-Pecunia-Token':observed.credentials.instance}});
+   const png=await page.request.get(new URL('/api/public/avatar?profile_id='+id,page.url()).href,{headers:{'X-Pecunia-Token':observed.credentials.instance,'X-Pecunia-Interface':observed.credentials.interface}});
    assert.equal(png.status(),200);
    uploaded=await png.body();
    assert.ok(uploaded.length<=2*1024*1024);

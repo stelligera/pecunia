@@ -36,9 +36,10 @@ async function fixture({protectedProfile=false,directory=null,second=false}={}){
  const url=await new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('Native startup did not complete')),15000);child.stdout.on('data',b=>{output+=b;try{const value=JSON.parse(output.split('\n')[0]);clearTimeout(timer);ok(value.url);}catch{}});child.once('exit',code=>{clearTimeout(timer);no(Error('Runtime startup failed '+code+' '+errors));});});
  return {url,directory,child,exited,async stop(){if(child.exitCode===null)child.stdin.end('STOP\n');assert.equal(await exited,0);assert.ok(!errors.includes('Traceback'),'No unhandled Python error');}};
 }
-function watch(page){const calls=[],errors=[],authority={};page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const path=new URL(r.url()).pathname;if(!path.startsWith('/api/'))return;const h=r.headers();routeCoverage.add(r.method()+' '+path);calls.push({path,method:r.method(),filename:h['x-pecunia-file-name'],session:Boolean(h['x-pecunia-session'])});if(h['x-pecunia-token'])authority.instance=h['x-pecunia-token'];if(h['x-pecunia-session'])authority.session=h['x-pecunia-session'];});return {calls,errors,authority};}
-async function visit(page,url,password=null){await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));await page.goto(url);if(password){await page.locator('.definitive-access input[name=unlock]').fill(password);await page.locator('.definitive-access button.primary').click();}await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);await expect(page.locator('#definitive-profile')).toHaveCount(1);}
-async function native(page,authority){return page.evaluate(async headers=>{const r=await fetch('/api/state?year=2026',{headers});if(!r.ok)throw Error('Native oracle read rejected');return(await r.json()).state;},{'X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session});}
+function watch(page){const calls=[],errors=[],authority={};page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const path=new URL(r.url()).pathname;if(!path.startsWith('/api/'))return;const h=r.headers();routeCoverage.add(r.method()+' '+path);calls.push({path,method:r.method(),filename:h['x-pecunia-file-name'],session:Boolean(h['x-pecunia-session'])});if(h['x-pecunia-token'])authority.instance=h['x-pecunia-token'];if(h['x-pecunia-session'])authority.session=h['x-pecunia-session'];if(h['x-pecunia-interface'])authority.interface=h['x-pecunia-interface'];});return {calls,errors,authority};}
+// `refused`: the page is expected to be refused the single operational interface and to show only its explanation.
+async function visit(page,url,password=null,{refused=false}={}){await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));await page.goto(url);if(refused){const heading=page.locator('.definitive-single-interface h1');await expect(heading).toBeVisible();await expect(heading).toHaveText(catalogue(await page.evaluate(()=>document.documentElement.lang))['app.single_interface.title']);await expect(page.locator('body')).toHaveClass(/definitive-locked/);return;}if(password){await page.locator('.definitive-access input[name=unlock]').fill(password);await page.locator('.definitive-access button.primary').click();}await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);await expect(page.locator('#definitive-profile')).toHaveCount(1);}
+async function native(page,authority){return page.evaluate(async headers=>{const r=await fetch('/api/state?year=2026',{headers});if(!r.ok)throw Error('Native oracle read rejected');return(await r.json()).state;},{'X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface});}
 async function upload(page,bytes,name='synthetic.csv'){await page.locator('[data-view=import]').click();if(await page.locator('#import-done').isVisible())await page.locator('#import-another').click();await page.locator('#import-file').setInputFiles({name,mimeType:name.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/csv',buffer:bytes});await expect(page.locator('#custom-mapping-panel')).toBeVisible();await expect(page.locator('#custom-field-value_date')).not.toBeVisible();}
 async function mapping(page,prefix='custom',{currency=true,split=false}={}){
  await page.selectOption('#'+prefix+'-date-format','ymd');await page.selectOption('#'+prefix+'-decimal','dot');if(split)await page.selectOption('#'+prefix+'-amount-mode','split');
@@ -388,7 +389,10 @@ test('Explicit possible/contended consents, transfer link and differing planned 
 
 async function freshPreview(page,description){await page.locator('[data-view=import]').click();if(await page.locator('#preview-panel').isVisible())await page.locator('#cancel-preview').click();await upload(page,Buffer.from('Date;Amount;Description;Currency\n2026-11-28;-1.23;'+description+';USD\n'));await mapping(page);await page.locator('#custom-preview').click();await expect(page.locator('#preview-body tr')).toHaveCount(1);}
 
-test('Two tabs replace authority; stale revision, double submit, lost commit and late revoked reply',{timeout:120000},async()=>{
+// Only one page operates Pecunia (single operational interface), so the concurrent requests below are sent from the
+// page itself with its own credentials: the engine must still refuse every import that a newer preview, file or write
+// has made stale.
+test('Concurrent requests replace authority; stale revision, double submit, lost commit and late revoked reply',{timeout:120000},async()=>{
  const instance=await fixture(),context=await italianContext(),page=await context.newPage(),observed=watch(page);
  try{
   await visit(page,instance.url);
@@ -399,24 +403,31 @@ test('Two tabs replace authority; stale revision, double submit, lost commit and
   await expect(page.locator('#confirm-import')).toBeDisabled();
   await freshPreview(page,'Synthetic Replaced');
   const initial=await native(page,observed.authority);
-  const second=await fixture({directory:instance.directory,second:true}),tab=await context.newPage(),other=watch(tab);await visit(tab,second.url);assert.equal(await second.exited,0);
-  // Another authorized tab can replace the native preview without replacing its file.
+  // A concurrent preview request replaces the native preview without replacing its file.
   const previewRequest=page.waitForRequest('**/api/import/preview');await freshPreview(page,'Synthetic Replaced Preview');const requestBody=(await previewRequest).postDataJSON();
-  const replaced=await tab.evaluate(async({authority,body})=>{const response=await fetch('/api/import/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session},body:JSON.stringify(body)});return {status:response.status,value:await response.json()};},{authority:other.authority,body:requestBody});
+  const replaced=await page.evaluate(async({authority,body})=>{const response=await fetch('/api/import/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:JSON.stringify(body)});return {status:response.status,value:await response.json()};},{authority:observed.authority,body:requestBody});
   assert.equal(replaced.status,200);
   await page.locator('#confirm-import').click();
   await page.locator('#accept-delete-confirm').click();
   await expect(page.locator('#global-error')).toBeVisible();
   await expect(page.locator('#confirm-import')).toBeDisabled();
   assert.equal((await native(page,observed.authority)).revision,initial.revision);
+  // A concurrent upload replaces the session's bank file: the preview on screen can no longer be imported.
   await freshPreview(page,'Synthetic Replaced');
-  await upload(tab,Buffer.from('Date;Amount;Description;Currency\n2026-11-28;-2.00;Synthetic Other Tab;USD\n'));
-  await expect(page.locator('#confirm-import')).toBeDisabled();
-  await expect(page.locator('#preview-errors')).toContainText('sostituiti');
+  const uploaded=await page.evaluate(async authority=>{const response=await fetch('/api/files',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Pecunia-File-Name':'other.csv','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:'Date;Amount;Description;Currency\n2026-11-28;-2.00;Synthetic Other Upload;USD\n'});return response.status;},observed.authority);
+  assert.equal(uploaded,200);
+  await page.locator('#confirm-import').click();
+  if(await page.locator('#delete-confirm-dialog').isVisible())await page.locator('#accept-delete-confirm').click();
+  await expect(page.locator('#global-error')).toBeVisible();
   assert.equal((await native(page,observed.authority)).revision,initial.revision);
+  assert.ok(!(await native(page,observed.authority)).movements.some(row=>/Synthetic (Replaced|Other Upload)/.test(row.description)));
+  // A concurrent write makes the preview's revision stale.
   await freshPreview(page,'Synthetic Stale');
-  await manual(tab,{amount:'1,00',description:'Synthetic Concurrent',date:'2026-11-28'});
-  const concurrent=await native(tab,other.authority);
+  const product=await page.locator('#import-account').inputValue();
+  const written=await page.evaluate(async({authority,body})=>{const response=await fetch('/api/transactions/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:JSON.stringify(body)});return response.status;},
+   {authority:observed.authority,body:{expected_revision:initial.revision,product_id:product,kind:'expense',amount_minor:-100,date:'2026-11-28',description:'Synthetic Concurrent'}});
+  assert.equal(written,200);
+  const concurrent=await native(page,observed.authority);
   await page.locator('#confirm-import').click();
   if(await page.locator('#delete-confirm-dialog').isVisible())await page.locator('#accept-delete-confirm').click();
   await expect(page.locator('#confirm-import')).toBeDisabled();
@@ -459,7 +470,6 @@ test('Two tabs replace authority; stale revision, double submit, lost commit and
   assert.equal((await native(page,observed.authority)).movements.length,0);
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),[]);
   assert.deepEqual(observed.errors,[]);
-  assert.deepEqual(other.errors,[]);
  }finally{await context.close();await instance.stop();}
 });
 
@@ -518,16 +528,17 @@ test('Invalid inputs, native row warnings, rejected downloads and model draft co
   await expect(page.locator('#model-preview-mapping-panel')).toBeVisible();
   await mapping(page,'model-preview');
   await page.locator('#model-name').fill('Synthetic Unsaved Draft');
-  const second=await fixture({directory:instance.directory,second:true}),tab=await context.newPage(),other=watch(tab);
-  await visit(tab,second.url);
-  assert.equal(await second.exited,0);
-  await manual(tab,{description:'Synthetic Changed Revision'});
-  const changed=await native(tab,other.authority);
+  // A concurrent write (only this page can operate, so it is sent with this page's own credentials) changes the
+  // revision under the open draft.
+  const written=await page.evaluate(async({authority,body})=>{const response=await fetch('/api/transactions/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:JSON.stringify(body)});return response.status;},
+   {authority:observed.authority,body:{expected_revision:(await native(page,observed.authority)).revision,product_id:await page.locator('#import-account').inputValue(),kind:'expense',amount_minor:-100,date:'2026-11-28',description:'Synthetic Changed Revision'}});
+  assert.equal(written,200);
+  const changed=await native(page,observed.authority);
   await page.locator('#apply-model-editor').click();
   await expect(page.locator('#model-editor-error')).toBeVisible();
   await expect(page.locator('#model-name')).toHaveValue('Synthetic Unsaved Draft');
   await expect(page.locator('#model-preview-map-date')).toHaveValue('1');
-  const after=await native(tab,other.authority);
+  const after=await native(page,observed.authority);
   assert.equal(after.revision,changed.revision);
   assert.deepEqual(after.settings.import_models,initial.settings.import_models);
   assert.deepEqual(after.settings.categories,initial.settings.categories);
@@ -535,7 +546,7 @@ test('Invalid inputs, native row warnings, rejected downloads and model draft co
  }finally{await context.close();await instance.stop();}
 });
 
-test('Replaced public restore and lost reply preserve original and never retry',{timeout:120000},async()=>{
+test('A second launch cannot replace an open restore, and a lost restore reply preserves the original and never retries',{timeout:120000},async()=>{
  const instance=await fixture(),context=await italianContext({acceptDownloads:true}),page=await context.newPage(),observed=watch(page);
  try{
   await visit(page,instance.url);
@@ -548,26 +559,27 @@ test('Replaced public restore and lost reply preserve original and never retry',
   await(await downloading).saveAs(archive);
   const restoreOpen=async target=>{await target.locator('[data-view=settings]').click();await target.locator('#definitive-profile').getByRole('button',{name:restoreLabel,exact:true}).click();await target.locator('dialog[open] input[name=backup_file]').setInputFiles(archive);await expect(target.locator('dialog[open] input[name=restore_name]')).toBeVisible();};
   await restoreOpen(page);
+  // A second launch is refused (single operational interface) and leaves the open restore dialog untouched.
   const second=await fixture({directory:instance.directory,second:true}),tab=await context.newPage(),other=watch(tab);
-  await visit(tab,second.url);
+  await visit(tab,second.url,null,{refused:true});
   assert.equal(await second.exited,0);
-  await restoreOpen(tab);
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('dialog[open] input[name=restore_name]')).toBeVisible();
+  assert.equal(other.calls.some(call=>!['/api/public/handshake','/api/public/bootstrap','/api/public/interface'].includes(call.path)),false);
   assert.equal(observed.calls.filter(call=>call.path==='/api/public/backups/restore').length,0);
   let sent=0;
-  await tab.route('**/api/public/backups/restore',async route=>{sent++;const response=await route.fetch();assert.equal(response.status(),200);assert.equal((await response.json()).outcome,'completed');await route.abort('failed');});
-  await tab.locator('dialog[open] input[name=restore_name]').fill('Synthetic Lost Restore');
-  await tab.locator('dialog[open] input[name=restore_consent]').check();
-  const opens=other.calls.filter(call=>call.path==='/api/public/open').length;
-  await tab.locator('dialog[open] .primary').evaluate(button=>{button.click();button.click();});
-  await expect(tab.locator('dialog[open] [role=alert]')).toBeVisible();
-  await expect(tab.locator('dialog[open] .primary')).toBeDisabled();
+  await page.route('**/api/public/backups/restore',async route=>{sent++;const response=await route.fetch();assert.equal(response.status(),200);assert.equal((await response.json()).outcome,'completed');await route.abort('failed');});
+  await page.locator('dialog[open] input[name=restore_name]').fill('Synthetic Lost Restore');
+  await page.locator('dialog[open] input[name=restore_consent]').check();
+  const opens=observed.calls.filter(call=>call.path==='/api/public/open').length;
+  await page.locator('dialog[open] .primary').evaluate(button=>{button.click();button.click();});
+  await expect(page.locator('dialog[open] [role=alert]')).toBeVisible();
+  await expect(page.locator('dialog[open] .primary')).toBeDisabled();
   assert.equal(sent,1);
-  assert.equal(other.calls.filter(call=>call.path==='/api/public/open').length,opens);
-  const state=await native(tab,other.authority);
+  assert.equal(observed.calls.filter(call=>call.path==='/api/public/open').length,opens);
+  const state=await native(page,observed.authority);
   assert.equal(state.profile.id,initial.profile.id);
   assert.equal(state.revision,initial.revision);
-  const profiles=await tab.evaluate(async token=>(await(await fetch('/api/public/bootstrap',{headers:{'X-Pecunia-Token':token}})).json()).profiles,other.authority.instance);
+  const profiles=await page.evaluate(async token=>(await(await fetch('/api/public/bootstrap',{headers:{'X-Pecunia-Token':token}})).json()).profiles,observed.authority.instance);
   assert.equal(profiles.filter(profile=>profile.name==='Synthetic Lost Restore').length,1);
   assert.equal(createHash('sha256').update(readFileSync(source)).digest('hex'),originalHash);
   assert.deepEqual(observed.errors,[]);
@@ -959,7 +971,7 @@ test('Targeted reread: model editor row nineteen, saved null header and portable
   const saved=await native(page,observed.authority),model=saved.settings.import_models[0];assert.equal(model.header_row,19);assert.deepEqual(model.sheet_names,[' Statement ']);
   // Seed the already-supported portable configuration; its None semantics belong to the native mapper.
   const response=await page.evaluate(async({authority,model,revision})=>{
-   const r=await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session},body:JSON.stringify({expected_revision:revision,import_models:[{...model,header_row:null,delimiter:';',description_headers:['Description','Detail'],sheet_names:['Missing alias',' Statement ']}]})});
+   const r=await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:JSON.stringify({expected_revision:revision,import_models:[{...model,header_row:null,delimiter:';',description_headers:['Description','Detail'],sheet_names:['Missing alias',' Statement ']}]})});
    return {status:r.status,body:await r.json()};
   },{authority:observed.authority,model,revision:saved.revision});assert.equal(response.status,200,JSON.stringify(response.body));
   await page.reload();await expect(page.locator('#definitive-profile')).toBeVisible();await page.locator('[data-view=settings]').click();
@@ -1131,7 +1143,7 @@ test('Category import: bulk matches span pages, preserve individual overrides an
   assert.equal((await revoked).status(),200);
   await expect(page.locator('#custom-mapping-panel')).toBeVisible();
   await expect(page.locator('#preview-panel')).toBeHidden();
-  const denied=await page.evaluate(async({authority,preview})=>{const r=await fetch('/api/import/commit',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session},body:JSON.stringify({preview_id:preview.preview_id,expected_revision:preview.revision,confirm_missing_currency:false,rows:[{source_row:2,category_id:null,confirm_possible:false,confirm_contended:false}]})});return r.status;},{authority:observed.authority,preview});
+  const denied=await page.evaluate(async({authority,preview})=>{const r=await fetch('/api/import/commit',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:JSON.stringify({preview_id:preview.preview_id,expected_revision:preview.revision,confirm_missing_currency:false,rows:[{source_row:2,category_id:null,confirm_possible:false,confirm_contended:false}]})});return r.status;},{authority:observed.authority,preview});
   assert.equal(denied,409);
   assert.deepEqual(await native(page,observed.authority),initial);
   await page.locator('#custom-preview').click();
@@ -1182,11 +1194,13 @@ test('Category import: English dark mobile groups, invalid names and reset witho
   await page.locator('#apply-category-matches').click();await expect(page.locator('#preview-body tr')).toHaveCount(22);
   await page.locator('#match-import-categories').click();await page.locator('#import-categories-dialog').press('Escape');
   await page.locator('#match-import-categories').click();
+  // A second launch cannot replace the file any more (single operational interface): it is refused, and the open
+  // category dialog and the data stay exactly as they were.
   const second=await fixture({directory:instance.directory,second:true}),tab=await context.newPage(),other=watch(tab);
-  await visit(tab,second.url);assert.equal(await second.exited,0);
-  await upload(tab,Buffer.from('Date;Amount;Description;Currency\n2026-11-28;1.00;Synthetic replacement;USD\n'));
-  await expect(page.locator('#import-categories-dialog')).toHaveCount(0);await expect(page.locator('#confirm-import')).toBeDisabled();
-  assert.deepEqual(await native(tab,other.authority),initial);assert.deepEqual(observed.errors,[]);assert.deepEqual(other.errors,[]);
+  await visit(tab,second.url,null,{refused:true});assert.equal(await second.exited,0);
+  await expect(page.locator('#import-categories-dialog')).toBeVisible();
+  assert.equal(other.calls.some(call=>!['/api/public/handshake','/api/public/bootstrap','/api/public/interface'].includes(call.path)),false);
+  assert.deepEqual(await native(page,observed.authority),initial);assert.deepEqual(observed.errors,[]);assert.deepEqual(other.errors,[]);
  }finally{await context.close();await instance.stop();}
 });
 
@@ -1236,7 +1250,7 @@ test('Import model save: stale update cannot recreate deleted model',{timeout:12
   await page.locator('#save-custom-template').click();
   await expect.poll(async()=>(await native(page,observed.authority)).settings.import_models.length).toBe(1);
   const saved=await native(page,observed.authority);await page.locator('#save-custom-template').click();await expect(page.locator('#update-import-model-dialog')).toBeVisible();
-  const result=await page.evaluate(async({authority,revision})=>{const r=await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session},body:JSON.stringify({expected_revision:revision,import_models:[]})});return r.status;},{authority:observed.authority,revision:saved.revision});
+  const result=await page.evaluate(async({authority,revision})=>{const r=await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:JSON.stringify({expected_revision:revision,import_models:[]})});return r.status;},{authority:observed.authority,revision:saved.revision});
   assert.equal(result,200);
   const changed=await native(page,observed.authority);await page.locator('#confirm-update-import-model').click();await expect(page.locator('#custom-mapping-error')).toContainText('cambiati');
   assert.deepEqual(await native(page,observed.authority),changed);
@@ -1402,7 +1416,7 @@ test('Import model editor: native revision conflict preserves unsaved configurat
   await expect(page.locator('#model-preview-mapping-panel')).toBeVisible();
   await mapping(page,'model-preview');
   await page.locator('#model-name').fill('Synthetic preserved draft');
-  const response=await page.evaluate(async({authority,snapshot})=>{const r=await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session},body:JSON.stringify({expected_revision:snapshot.revision,categories:[...snapshot.settings.categories,{name:'Synthetic concurrent category'}]})});return r.status;},{authority:observed.authority,snapshot:initial});
+  const response=await page.evaluate(async({authority,snapshot})=>{const r=await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json','X-Pecunia-Token':authority.instance,'X-Pecunia-Session':authority.session,'X-Pecunia-Interface':authority.interface},body:JSON.stringify({expected_revision:snapshot.revision,categories:[...snapshot.settings.categories,{name:'Synthetic concurrent category'}]})});return r.status;},{authority:observed.authority,snapshot:initial});
   assert.equal(response,200);
   const changed=await native(page,observed.authority);
   await page.locator('#apply-model-editor').click();
@@ -1705,11 +1719,10 @@ test('Import history navigation: empty state, late reads, contextual errors, sta
   await expect(page.locator('#import-batches-dialog [role=alert]')).toBeVisible();
   await expect(page.locator('.batch-deletion-dialog')).toHaveCount(0);
   await page.unrouteAll({behavior:'wait'});
-  const preview=await historyDetail(page,batches[0].id),tab=await context.newPage(),other=watch(tab),stored=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)));
-  await tab.addInitScript(saved=>{for(const [key,value]of Object.entries(saved))sessionStorage.setItem(key,value);},stored);
-  await tab.goto(page.url());
-  await expect(tab.locator('#definitive-profile-trigger')).toBeVisible();
-  const competing=await nativeApi(tab,observed.authority,'/api/transactions/save',{expected_revision:before.revision,product_id:before.movements[0].product_id,kind:'income',amount_minor:1,date:'2026-10-01',description:'Synthetic concurrent change'});
+  // Only one page operates Pecunia (single operational interface): the concurrent change and the later revocation are
+  // sent with this page's own credentials while its consent dialog is open.
+  const preview=await historyDetail(page,batches[0].id);
+  const competing=await nativeApi(page,observed.authority,'/api/transactions/save',{expected_revision:before.revision,product_id:before.movements[0].product_id,kind:'income',amount_minor:1,date:'2026-10-01',description:'Synthetic concurrent change'});
   assert.equal(competing.status,200);
   const request=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/imports/delete/confirm');
   await page.locator('.batch-deletion-dialog [name=consent]').check();
@@ -1737,18 +1750,20 @@ test('Import history navigation: empty state, late reads, contextual errors, sta
   await page.route('**/api/imports/delete/preview',async route=>{const response=await route.fetch();entered();await released;await route.fulfill({response});});
   await page.locator('[data-view-import-batch="'+batches[0].id+'"]').click();
   await arrived;
-  await tab.locator('[data-view=settings]').click();
-  await tab.locator('#definitive-profile').getByRole('button',{name:'Cambia profilo',exact:true}).click();
+  // Revoke the session exactly as a profile change does: close it, then announce the invalidation.
+  const revoked=observed.authority.session;
+  assert.equal((await nativeApi(page,observed.authority,'/api/session/close',{})).status,200);
+  await page.evaluate(previous=>{const channel=new BroadcastChannel('pecunia.runtime');channel.postMessage({kind:'invalidate',previous,sender:'synthetic-test'});channel.close();},revoked);
   await expect(page.locator('body')).toHaveClass(/definitive-locked/);
   release();
   await page.unrouteAll({behavior:'wait'});
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#transactions-body')).toBeEmpty();
-  await tab.locator('.definitive-access button.primary').click();
-  await expect(tab.locator('body')).not.toHaveClass(/definitive-locked/);
-  assert.deepEqual(await native(tab,other.authority),concurrent);
+  await page.locator('.definitive-access button.primary').click();
+  await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);
+  assert.notEqual(observed.authority.session,revoked);
+  assert.deepEqual(await native(page,observed.authority),concurrent);
   assert.deepEqual(observed.errors,[]);
-  assert.deepEqual(other.errors,[]);
   assert.deepEqual(await page.evaluate(async()=>(await import('/i18n.js')).I18n.diagnostics()),[]);
  }finally{await context.close();await instance.stop();}
 });
@@ -1979,8 +1994,9 @@ test('Targeted import model product compatibility is specific and localised',{ti
   const model={name:'Synthetic cash only',product_type:'cash',columns:{date:'Date',amount:'Amount'},description_headers:['Description'],currency_headers:['Currency'],sheet_names:[],header_row:1,amount_mode:'signed',delimiter:';',decimal:'dot',date_format:'ymd'};
   const saved=await nativeApi(page,observed.authority,'/api/settings/save',{expected_revision:initial.revision,import_models:[model,{...model,name:'Synthetic all products',product_type:null}]});
   assert.equal(saved.status,200,JSON.stringify(saved.body));
-  await page.reload();await expect(page.locator('#definitive-profile')).toHaveCount(1);
-  if(language==='en-GB'){await page.locator('[data-view=settings]').click();await page.selectOption('#settings-language',language);await expect(page.locator('html')).toHaveAttribute('lang',language);}
+  // A reload claims a new operational interface; the oracle reads only after the reloaded page has its profile.
+  await page.reload();await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);await expect(page.locator('#definitive-profile')).toHaveCount(1);
+  if(language==='en-GB'){await page.locator('[data-view=settings]').click();await page.selectOption('#settings-language',language);await expect(page.locator('html')).toHaveAttribute('lang',language);await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);}
   const baseline=await native(page,observed.authority),models=baseline.settings.import_models,products=[...baseline.settings.product_layout.ungrouped_products,...baseline.settings.product_layout.groups.flatMap(group=>group.products)];
   const checking=products.find(product=>product.type==='checking'),cash=products.find(product=>product.type==='cash');
   await page.locator('[data-view=import]').click();

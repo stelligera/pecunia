@@ -10,6 +10,7 @@ const {chromium,expect}=require('playwright/test');
 const evidence=resolve(process.env.PECUNIA_GUI_EVIDENCE||'.local/gui-runtime-evidence');
 mkdirSync(evidence,{recursive:true});
 const catalogIt=JSON.parse(readFileSync('web/locales/it-IT.json','utf8'));
+const catalogEn=JSON.parse(readFileSync('web/locales/en-GB.json','utf8'));
 let browser;
 // These workflows read Italian catalogue text over instances without a saved language: an unsaved preference is
 // System, which follows the browser, so every context declares an Italian browser.
@@ -31,25 +32,38 @@ async function fixture(seed=false,missing=false){return runtime(join(evidence,'i
 // - abortInjected(route) fails exactly the intercepted request, with net::ERR_FAILED; another failure, even of the same
 //   path or with the same error text, is still reported;
 // - expectServerStop() is called just before the action that stops the runtime: from then on a refused connection
-//   (net::ERR_CONNECTION_REFUSED, and only that error) is the expected outcome of the page's later requests.
+//   (net::ERR_CONNECTION_REFUSED, and only that error) is the expected outcome of the page's later requests;
+// - the page's claim of the single operational interface (POST /api/public/interface) stays open for the page's whole
+//   life, and the page aborts it when it is unloaded: net::ERR_ABORTED is the normal end of that request only.
+// `credentials.interface` is the identifier the page itself sends, so an oracle read made from the page is admitted.
 // A report names the method, the path (no query or fragment) and the error text; never tokens, headers or bodies.
 function watch(page){
  page.addInitScript(()=>{globalThis.__cspViolations=[];addEventListener('securitypolicyviolation',event=>__cspViolations.push(event.violatedDirective+':'+event.blockedURI));});
  const errors=[],calls=[],credentials={},injected=new Set();let serverStopped=false;
  page.on('pageerror',e=>errors.push(e.message));
- page.on('request',r=>{const path=new URL(r.url()).pathname;if(!path.startsWith('/api/'))return;calls.push([r.method(),path]);const h=r.headers();if(h['x-pecunia-token'])credentials.instance=h['x-pecunia-token'];if(h['x-pecunia-session'])credentials.session=h['x-pecunia-session'];});
+ page.on('request',r=>{const path=new URL(r.url()).pathname;if(!path.startsWith('/api/'))return;calls.push([r.method(),path]);const h=r.headers();if(h['x-pecunia-token'])credentials.instance=h['x-pecunia-token'];if(h['x-pecunia-session'])credentials.session=h['x-pecunia-session'];if(h['x-pecunia-interface'])credentials.interface=h['x-pecunia-interface'];});
  page.on('requestfailed',request=>{
   const failure=request.failure()?.errorText,url=new URL(request.url());
-  const expected=(injected.has(request)&&failure==='net::ERR_FAILED')||(serverStopped&&failure==='net::ERR_CONNECTION_REFUSED');
+  const expected=(injected.has(request)&&failure==='net::ERR_FAILED')||(serverStopped&&failure==='net::ERR_CONNECTION_REFUSED')||
+   (request.method()==='POST'&&url.pathname==='/api/public/interface'&&failure==='net::ERR_ABORTED');
   if(!expected)errors.push('Unexpected request failure: '+request.method()+' '+(url.protocol.startsWith('http')?url.pathname:url.protocol)+' '+failure);
  });
  return {errors,calls,credentials,
   abortInjected(route){injected.add(route.request());return route.abort('failed');},
   expectServerStop(){serverStopped=true;}};
 }
-async function api(page,credentials,path,body){return page.evaluate(async({credentials,path,body})=>{const headers={'X-Pecunia-Token':credentials.instance};if(credentials.session)headers['X-Pecunia-Session']=credentials.session;const options={headers};if(body!==undefined){options.method='POST';headers['Content-Type']='application/json';options.body=JSON.stringify(body);}const r=await fetch(path,options);return {status:r.status,body:await r.json()};},{credentials,path,body});}
+async function api(page,credentials,path,body){return page.evaluate(async({credentials,path,body})=>{const headers={'X-Pecunia-Token':credentials.instance};if(credentials.session)headers['X-Pecunia-Session']=credentials.session;if(credentials.interface)headers['X-Pecunia-Interface']=credentials.interface;const options={headers};if(body!==undefined){options.method='POST';headers['Content-Type']='application/json';options.body=JSON.stringify(body);}const r=await fetch(path,options);return {status:r.status,body:await r.json()};},{credentials,path,body});}
 async function visit(page,url){await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));return page.goto(url);}
 async function ready(page,name){await expect(page.locator('body')).not.toHaveClass(/definitive-locked/);await expect(page.locator('#definitive-profile .definitive-profile-name')).toHaveText(name);await expect(page.locator('#toast')).toHaveText('');}
+// A page refused the single operational interface: its explanation and explicit retry, and never the application.
+async function blockedInterface(page,catalog=catalogIt){
+ await expect(page.getByRole('heading',{level:1,name:catalog['app.single_interface.title']})).toBeVisible();
+ await expect(page.getByText(catalog['app.single_interface.reason'],{exact:true})).toBeVisible();
+ await expect(page.getByText(catalog['app.single_interface.instruction'],{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:catalog['app.single_interface.retry']})).toBeEnabled();
+ await expect(page.locator('body')).toHaveClass(/definitive-locked/);
+ await expect(page.locator('#definitive-profile')).toBeHidden();
+}
 async function open(page,password){if(password!==undefined)await page.locator('.definitive-access input[name=unlock]').fill(password);await page.locator('.definitive-access button.primary').click();}
 async function settings(page){await page.locator('[data-view=settings]').click();await expect(page.locator('#definitive-profile')).toBeVisible();}
 function profileAction(page,name){return page.locator('#definitive-profile').getByRole('button',{name,exact:true});}
@@ -169,13 +183,15 @@ test('Native financial views, deferred controls, two real tabs, stale responses 
   await expect(page.locator('#transactions-body tr')).toHaveCount(6);
   await expect(page.locator('#transactions-body [data-edit]').first()).toBeEnabled();
   assert.equal(observed.calls.some(([method,path])=>method==='POST'&&/accounting|movements|plans|imports/.test(path)),false);
-  // Second launch is the real application entry point, not a copied token or URL.
+  // Second launch is the real application entry point, not a copied token or URL. With one operational interface it
+  // is refused, and the first page keeps working undisturbed through the rest of this scenario.
   const second=await runtime(instance.directory,false,true),tab=await context.newPage(),tabWatch=watch(tab);
   await page.bringToFront();
   await visit(tab,second.url);
-  await ready(tab,'Synthetic USD');
+  await blockedInterface(tab);
   assert.equal(await second.exited,0);
-  assert.equal(tabWatch.calls.some(([,path])=>path==='/api/public/open'),false);
+  assert.deepEqual([...new Set(tabWatch.calls.map(([method,path])=>method+' '+path))].sort(),
+   ['GET /api/public/bootstrap','POST /api/public/handshake','POST /api/public/interface'],'The refused tab reads nothing else');
   let heldResolve,releaseResolve,deliveredResolve,held=false;
   const deliveredRead=new Promise(ok=>deliveredResolve=ok);
   const heldRead=new Promise(ok=>heldResolve=ok),releaseRead=new Promise(ok=>releaseResolve=ok);
@@ -192,7 +208,7 @@ test('Native financial views, deferred controls, two real tabs, stale responses 
   await page.unroute('**/api/state?**');
   await expect(page.locator('#metrics')).not.toContainText('1.000,01');
   await expect(page.locator('#toast')).toHaveText('');
-  await expect(tab.locator('.definitive-access')).toBeVisible();
+  await blockedInterface(tab);
   assert.equal(await tab.locator('#transactions-body').textContent(),'');
   assert.equal(await tab.locator('#metrics').textContent(),'');
   assert.equal(await tab.locator('#account-balances').textContent(),'');
@@ -532,7 +548,8 @@ test('Transfer categories are not applicable; ordinary badges and unclassified f
   await visit(page,instance.url);await open(page,'Synthetic-Accounting-Pass1!');await ready(page,'Synthetic USD');
   await newMovement(page,{kind:'income',amount:'2,34',description:'Category <income> & classified'});await saveMovement(page);
   await newMovement(page,{amount:'1,23',description:'Category <expense> & unclassified',category:catalogIt['categories.uncategorised']});await saveMovement(page);
-  const before=await oracle(instance),writes=()=>observed.calls.filter(([method,path])=>method==='POST'&&!['/api/public/preferences','/api/session/activity','/api/presence'].includes(path));
+  // The interface claim that each reload sends holds the interface; like presence, it writes nothing.
+  const before=await oracle(instance),writes=()=>observed.calls.filter(([method,path])=>method==='POST'&&!['/api/public/preferences','/api/session/activity','/api/presence','/api/public/interface'].includes(path));
   const initialWrites=writes().length;
   const native=(await api(page,observed.credentials,'/api/state?year=2026&month=11')).body.state;
   const sorted=rows=>[...rows].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
@@ -1064,9 +1081,10 @@ test('Concurrent revisions, civil-day previews, duplicate submit, lost reply and
    await page.unroute('**/api/state?**');
    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    await expect.poll(()=>page.evaluate(async()=>(await import('/state.js')).state.data_revision)).toBe(db.revision);
+  // A second launch is refused while this page holds the single operational interface.
   const tab=await context.newPage(),tabWatch=watch(tab),second=await runtime(instance.directory,false,true);
   await visit(tab,second.url);
-  await ready(tab,'Synthetic USD');
+  await blockedInterface(tab);
   assert.equal(await second.exited,0);
   assert.equal(tabWatch.calls.some(([,p])=>p==='/api/public/open'),false);
   let responseResolve,continueResolve;
@@ -1075,16 +1093,18 @@ test('Concurrent revisions, civil-day previews, duplicate submit, lost reply and
   await newMovement(page,{kind:'income',amount:'1,00',description:'Accounting late reply'});
   await page.locator('#edit-form [type=submit]').click();
   await responded;
-  await settings(tab);
-  await profileAction(tab,'Cambia profilo').click();
+  // No other page can end this session any more, so the engine ends it while the reply is held (the page's own
+  // credentials, as an oracle), and the page learns it from its next read before the late reply arrives.
+  assert.equal((await api(page,observed.credentials,'/api/session/close',{})).status,200);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('.definitive-access')).toBeVisible();
   continueResolve();
   await expect(page.locator('#edit-dialog')).not.toBeVisible();
   assert.equal(await page.locator('#transactions-body').textContent(),'');
   assert.equal(await page.locator('#account-balances').textContent(),'');
   await page.unroute('**/api/transactions/save');
-  await open(tab);
-  await ready(tab,'Synthetic USD');
+  await open(page);
+  await ready(page,'Synthetic USD');
   db=await oracle(instance);
   assert.equal(db.transactions.filter(r=>r.description==='Accounting late reply').length,1);
   assert.deepEqual(observed.errors,[]);
@@ -1092,15 +1112,17 @@ test('Concurrent revisions, civil-day previews, duplicate submit, lost reply and
   await secretsAbsent(page);
   // The native COMMIT is real; only post-commit session availability is injected.
   let partial=0;
-  await tab.route('**/api/transactions/save',async route=>{partial++;const response=await route.fetch(),body=await response.json();assert.equal(body.outcome,'completed');body.session_available=false;await route.fulfill({status:200,json:body});});
-  await newMovement(tab,{kind:'income',amount:'1,00',description:'Accounting confirmed without session'});
-  await tab.locator('#edit-form [type=submit]').click();
-  await expect(tab.locator('.definitive-access')).toBeVisible();
-  await expect(tab.locator('#toast')).toHaveText(catalogIt['errors.engine.completed_no_session']);
+  await page.route('**/api/transactions/save',async route=>{partial++;const response=await route.fetch(),body=await response.json();assert.equal(body.outcome,'completed');body.session_available=false;await route.fulfill({status:200,json:body});});
+  await newMovement(page,{kind:'income',amount:'1,00',description:'Accounting confirmed without session'});
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('.definitive-access')).toBeVisible();
+  await expect(page.locator('#toast')).toHaveText(catalogIt['errors.engine.completed_no_session']);
   assert.equal(partial,1);
   db=await oracle(instance);
   assert.equal(db.transactions.filter(r=>r.description==='Accounting confirmed without session').length,1);
-  assert.equal(await tab.locator('#transactions-body').textContent(),'');
+  assert.equal(await page.locator('#transactions-body').textContent(),'');
+  await blockedInterface(tab);
+  assert.deepEqual(observed.errors,[]);
   assert.deepEqual(tabWatch.errors,[]);
  }finally{await context.close();await instance.stop();}
 });
@@ -1178,28 +1200,155 @@ test('Dashboard and Movements New movement open one actual editor, write once ea
  }finally{await context.close();await instance.stop();}
 });
 
-test('Two real simultaneous tabs open a sole plain profile once without invalidating each other',{timeout:60000},async()=>{
- const instance=await fixture(true),context=await italianContext(),first=await context.newPage(),second=await context.newPage(),a=watch(first),b=watch(second),responses=[];
- for(const page of [first,second])page.on('response',response=>{if(new URL(response.url()).pathname==='/api/public/open')responses.push(response.json());});
+test('Two real simultaneous pages: one obtains the single interface, the other is refused and never disturbs it',{timeout:90000},async()=>{
+ const instance=await fixture(true),context=await italianContext(),first=await context.newPage(),second=await context.newPage(),a=watch(first),b=watch(second),claims=[];
+ for(const page of [first,second])page.on('response',response=>{if(new URL(response.url()).pathname==='/api/public/interface')claims.push({page,status:response.status()});});
  try{
-  // A request barrier controls scheduling only; both HTTP admissions and native opens remain real.
-  let arrived=0,release;
-  const both=new Promise(ok=>release=ok);
-  for(const page of [first,second])await page.route('**/api/public/open',async route=>{if(++arrived===2)release();await both;await route.continue();});
+  // A request barrier releases both claims together; admission stays real. The winner's first state read is then held
+  // until the other page has settled: before the single interface, a reply slower than 350 ms left the second tab on
+  // the profile access page, and opening the profile there locked the first tab.
+  let arrived=0,release,releaseRead;
+  const both=new Promise(ok=>release=ok),readReleased=new Promise(ok=>releaseRead=ok);
+  for(const page of [first,second]){
+   await page.route('**/api/public/interface',async route=>{if(++arrived===2)release();await both;await route.continue();});
+   await page.route('**/api/state?**',async route=>{await readReleased;await route.continue();});
+  }
   const launch=await runtime(instance.directory,false,true);
   await Promise.all([visit(first,instance.url),visit(second,launch.url)]);
   assert.equal(await launch.exited,0);
-  await Promise.all([ready(first,'Synthetic USD'),ready(second,'Synthetic USD')]);
-  const opened=await Promise.all(responses);
-  assert.equal(opened.length,2);
-  assert.equal(opened.filter(r=>r.access===null).length,1);
-  assert.equal(opened.filter(r=>r.access?.opened===true).length,1);
-  assert.equal(a.credentials.session===b.credentials.session,true,'Both tabs use the same authority');
+  await expect.poll(()=>claims.length).toBe(2);
+  assert.deepEqual(claims.map(claim=>claim.status).sort(),[200,409],'Exactly one claim obtains the interface');
+  const winner=claims.find(claim=>claim.status===200).page,loser=claims.find(claim=>claim.status===409).page;
+  const [winnerWatch,loserWatch]=winner===first?[a,b]:[b,a];
+  await blockedInterface(loser);
+  await expect(loser.getByRole('heading',{level:1})).toBeFocused();
+  releaseRead();
+  await ready(winner,'Synthetic USD');
+  // An explicit retry while the winner is open is refused again and changes nothing for the winner.
+  await loser.getByRole('button',{name:catalogIt['app.single_interface.retry']}).click();
+  await expect.poll(()=>claims.length).toBe(3);
+  assert.equal(claims[2].status,409);
+  await blockedInterface(loser);
+  await expect(loser.getByRole('heading',{level:1})).toBeFocused();
+  assert.equal((await api(winner,winnerWatch.credentials,'/api/state?year=2026')).status,200,'The winner keeps its session');
+  await ready(winner,'Synthetic USD');
+  assert.equal(loserWatch.calls.some(([,path])=>['/api/public/open','/api/state'].includes(path)),false,'The refused page never opens or reads a profile');
+  assert.equal(await loser.locator('.definitive-form').count(),0,'The refused page never shows the access form');
+  assert.equal([...a.calls,...b.calls].filter(([,path])=>path==='/api/public/open').length,1,'The sole plain profile is opened once');
   assert.equal([...a.calls,...b.calls].filter(([,path])=>path==='/api/backups/auto/run').length,0);
+  // Closing the winner gives the interface back. The other page's retry obtains it; the session the closed page left
+  // open is reopened only through the access page.
+  await winner.close();
+  await loser.getByRole('button',{name:catalogIt['app.single_interface.retry']}).click();
+  await expect(loser.locator('.definitive-access .definitive-form')).toBeVisible();
+  await open(loser);
+  await ready(loser,'Synthetic USD');
   assert.deepEqual(a.errors,[]);
   assert.deepEqual(b.errors,[]);
-  await secretsAbsent(first);
-  await secretsAbsent(second);
+  await secretsAbsent(loser);
+ }finally{await context.close();await instance.stop();}
+});
+
+// Copies one page's session storage into a new page, as a browser does when it duplicates a tab: the token and the
+// session reference travel, the interface identifier (memory only) does not.
+async function duplicate(source,context){
+ const stored=await source.evaluate(()=>({...sessionStorage})),copy=await context.newPage();
+ await copy.addInitScript(values=>{for(const [key,value] of Object.entries(values))sessionStorage.setItem(key,value);},stored);
+ return copy;
+}
+function retry(page,catalog=catalogIt){return page.getByRole('button',{name:catalog['app.single_interface.retry']});}
+function interfaceClaims(page){const statuses=[];page.on('response',response=>{if(new URL(response.url()).pathname==='/api/public/interface')statuses.push(response.status());});return statuses;}
+
+test('A duplicated tab, reloads under a slow processor and a frozen holder keep exactly one operational interface',{timeout:120000},async()=>{
+ const instance=await fixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await ready(page,'Synthetic USD');
+  const copy=await duplicate(page,context),copyWatch=watch(copy),copyClaims=interfaceClaims(copy);
+  await visit(copy,page.url());
+  await blockedInterface(copy);await expect(copy.getByRole('heading',{level:1})).toBeFocused();
+  assert.deepEqual(copyClaims,[409]);
+  // Reloading the holder gives the interface back and claims it again; its stored session resumes without opening.
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+  for(let index=0;index<10;index++){await page.reload();await ready(page,'Synthetic USD');}
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
+  assert.equal(observed.calls.filter(([,path])=>path==='/api/public/open').length,1,'Reloads never reopen the profile');
+  assert.deepEqual(copyClaims,[409],'The refused tab never retries by itself');
+  // A frozen holder keeps the interface: the copy's explicit retry is refused, and the holder works on afterwards.
+  await cdp.send('Page.setWebLifecycleState',{state:'frozen'});
+  await retry(copy).click();await expect.poll(()=>copyClaims.length).toBe(2);assert.equal(copyClaims[1],409);
+  await blockedInterface(copy);await expect(copy.getByRole('heading',{level:1})).toBeFocused();
+  await cdp.send('Page.setWebLifecycleState',{state:'active'});
+  await page.locator('[data-view=transactions]').click();await expect(page.locator('#transactions-body tr').first()).toBeVisible();
+  assert.equal((await api(page,observed.credentials,'/api/state?year=2026')).status,200);
+  // Closing the holder: the copy's retry obtains the interface and resumes the copied, still valid session.
+  await page.close();
+  await retry(copy).click();
+  await ready(copy,'Synthetic USD');
+  assert.equal(copyWatch.calls.some(([,path])=>path==='/api/public/open'),false,'The duplicate resumes, it never reopens');
+  assert.deepEqual(observed.errors,[]);assert.deepEqual(copyWatch.errors,[]);
+  await secretsAbsent(copy);
+ }finally{await context.close();await instance.stop();}
+});
+
+test('Another browser is refused in its own language, and a crashed browser leaves no lasting refusal',{timeout:120000},async()=>{
+ const instance=await fixture(true),context=await italianContext(),first=await context.newPage(),a=watch(first);
+ const server=await chromium.launchServer(),other=await chromium.connect(server.wsEndpoint());let crashed=false;
+ try{
+  await visit(first,instance.url);await ready(first,'Synthetic USD');
+  const otherPage=await (await other.newContext({locale:'en-GB'})).newPage(),b=watch(otherPage);
+  const launch=await runtime(instance.directory,false,true);await visit(otherPage,launch.url);assert.equal(await launch.exited,0);
+  await blockedInterface(otherPage,catalogEn);
+  await expect(otherPage.locator('html')).toHaveAttribute('lang','en-GB');
+  assert.equal((await api(first,a.credentials,'/api/state?year=2026')).status,200,'The first page keeps working');
+  // The other browser obtains the interface once the first page is closed; the session that page left open is
+  // reopened only through the access page.
+  await first.close();
+  await retry(otherPage,catalogEn).click();
+  await expect(otherPage.locator('.definitive-access .definitive-form')).toBeVisible();
+  await open(otherPage);await ready(otherPage,'Synthetic USD');
+  assert.deepEqual(b.errors,[]);
+  // The holding browser process ends abruptly. Once it has exited, a new page is not refused.
+  const exited=new Promise(ok=>server.process().once('exit',ok));
+  server.process().kill('SIGKILL');await exited;crashed=true;
+  const next=await context.newPage(),c=watch(next),relaunch=await runtime(instance.directory,false,true);
+  await visit(next,relaunch.url);
+  await expect(next.locator('.definitive-access .definitive-form')).toBeVisible();
+  await open(next);await ready(next,'Synthetic USD');
+  assert.deepEqual(a.errors,[]);assert.deepEqual(c.errors,[]);
+ }finally{if(!crashed){await other.close();await server.close();}await context.close();await instance.stop();}
+});
+
+test('Locking or changing profile keeps the single interface, and a stale copied session reopens nothing',{timeout:120000},async()=>{
+ const instance=await accountingFixture(true),context=await italianContext(),page=await context.newPage(),observed=watch(page);
+ try{
+  await visit(page,instance.url);await open(page,'Synthetic-Accounting-Pass1!');await ready(page,'Synthetic USD');
+  const tab=await context.newPage(),tabWatch=watch(tab),tabClaims=interfaceClaims(tab),launch=await runtime(instance.directory,false,true);
+  await visit(tab,launch.url);await blockedInterface(tab);
+  // Copied now, while its session is valid; the lock below makes that session reference stale.
+  const stale=await duplicate(page,context);
+  // The engine's inactivity lock: the holder returns to the access page and still holds the interface.
+  await instance.advance(15*60+1);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('.definitive-access .definitive-form')).toBeVisible();
+  // Keyboard retry from the refused tab: still refused, focus back on the explanation.
+  await retry(tab).focus();await tab.keyboard.press('Enter');
+  await expect.poll(()=>tabClaims.length).toBe(2);assert.deepEqual(tabClaims,[409,409]);
+  await blockedInterface(tab);await expect(tab.getByRole('heading',{level:1})).toBeFocused();
+  // Reopening and changing profile happen in the holder; the refused tab is never involved.
+  await open(page,'Synthetic-Accounting-Pass1!');await ready(page,'Synthetic USD');
+  await settings(page);await profileAction(page,'Cambia profilo').click();
+  await expect(page.locator('.definitive-access .definitive-form')).toBeVisible();
+  assert.deepEqual(tabClaims,[409,409]);assert.equal(tabWatch.calls.some(([,path])=>['/api/public/open','/api/state'].includes(path)),false);
+  // A copy of the locked page's storage names an expired session: once it holds the interface it shows the access
+  // page with no financial data, and opens nothing by itself.
+  await page.close();
+  const staleWatch=watch(stale);await visit(stale,instance.url.split('#')[0]);
+  await expect(stale.locator('.definitive-access .definitive-form')).toBeVisible();
+  assert.equal(await stale.locator('#transactions-body').textContent(),'');
+  assert.equal(staleWatch.calls.some(([,path])=>path==='/api/public/open'),false);
+  await retry(tab).click();await expect.poll(()=>tabClaims.length).toBe(3);assert.equal(tabClaims[2],409);
+  assert.deepEqual(observed.errors,[]);assert.deepEqual(tabWatch.errors,[]);assert.deepEqual(staleWatch.errors,[]);
  }finally{await context.close();await instance.stop();}
 });
 
@@ -1267,7 +1416,9 @@ test('Static startup notice: failed or held module, handled start failure, norma
 
   // 3. A module and then the bootstrap request are held until the test releases them. The notice is shown while each
   //    waits (also while the catalogues hide the body: data-i18n-pending) and the start then reaches the application.
-  //    Same browser context as page 2: its open session is shared through the existing tab channel.
+  //    Same browser context as page 2, which is closed first: only one page holds the operational interface. Its
+  //    session stays open in the engine, so the new page reaches the access page and opens the profile.
+  await normal.close();
   const held=await normalContext.newPage(),heldObserved=watch(held),heldUrl=await launch();
   let moduleEntered,releaseModule,bootstrapEntered,releaseBootstrap,bootstrapCalls=0;
   const moduleArrived=new Promise(ok=>moduleEntered=ok),moduleReleased=new Promise(ok=>releaseModule=ok);
@@ -1289,17 +1440,21 @@ test('Static startup notice: failed or held module, handled start failure, norma
   assert.deepEqual(await adviceAt(15000),[1,1,1],'The reload advice once per language after 15 seconds');
   releaseModule();await bootstrapArrived;
   await expect(held.locator('html')).toHaveAttribute('data-i18n-pending','');await startupNoticeShown(held);
-  releaseBootstrap();await loading;await ready(held,'Synthetic USD');await expect(held.locator('#startup-notice')).toHaveCount(0);
+  releaseBootstrap();await loading;await expect(held.locator('.definitive-access')).toBeVisible();await open(held);
+  await ready(held,'Synthetic USD');await expect(held.locator('#startup-notice')).toHaveCount(0);
   await secretsAbsent(held);assert.deepEqual(heldObserved.errors,[]);
 
   // 4. Start failures already handled by the application keep their own message, without the static notice:
   //    a failed language registry shows the emergency alert, and reloading after the failure starts normally;
-  //    a page without admission shows the stopped page.
+  //    a page without admission shows the stopped page. Page 3 is closed first (one operational interface), so the
+  //    reloaded page reaches the access page of the session that page 3 left open, and opens it.
+  await held.close();
   const handled=await normalContext.newPage(),handledObserved=watch(handled),handledUrl=await launch();
   await handled.route('**/locales/languages.json',route=>handledObserved.abortInjected(route));
   await visit(handled,handledUrl);await expect(handled.getByRole('alert')).toHaveText('Open Pecunia from the application’s launch link to continue.');
   await expect(handled.locator('#startup-notice')).toHaveCount(0);
-  await handled.unroute('**/locales/languages.json');await handled.reload();await ready(handled,'Synthetic USD');
+  await handled.unroute('**/locales/languages.json');await handled.reload();
+  await expect(handled.locator('.definitive-access')).toBeVisible();await open(handled);await ready(handled,'Synthetic USD');
   await expect(handled.locator('#startup-notice')).toHaveCount(0);await expect(handled.getByRole('alert')).toHaveCount(0);assert.deepEqual(handledObserved.errors,[]);
   const unauthorized=await (await newContext()).newPage(),unauthorizedObserved=watch(unauthorized);await unauthorized.goto(new URL('/',instance.url).href);
   await expect(unauthorized.locator('.definitive-access')).toContainText('collegamento');

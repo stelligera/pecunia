@@ -204,6 +204,33 @@ sequenceDiagram
 
 Details of tokens, expiry and revocation are in [SECURITY-MODEL.md](SECURITY-MODEL.md).
 
+## Single operational interface
+
+One running instance has exactly one operational interface: one browser page, whatever the tab, window, browser or
+browser profile. The engine decides, not the pages:
+
+- At start each page claims the interface with `POST /api/public/interface`. The engine answers at most one claim
+  at a time with an identifier in a response header and then keeps that response open without a body. The open
+  connection is the hold. The check and the assignment happen under the transport mutex, so simultaneous claims
+  have exactly one winner.
+- The identifier lives only in that page's memory and accompanies every request. While a page holds the interface,
+  the engine refuses every other request except the claim, the bootstrap and the launch code
+  (`interface.required`). A duplicated tab copies `sessionStorage`, never the identifier.
+- The hold ends when its connection closes: the page closes it when it is unloaded (reload, navigation, tab
+  closed), the browser's network process when the browser exits or crashes, the engine when the instance stops. A
+  claim also treats a holder connection that the browser has already closed as ended. No timer, heartbeat or
+  copyable value decides who holds the interface, so a frozen or minimised page keeps it and a crash leaves no
+  permanent refusal.
+- A refused page shows "Pecunia is already open" with **Try again**. Each press is one claim; nothing is taken from
+  the holder and nothing is retried automatically.
+- The interface is not authentication. Token, session, profile passwords, encryption and profile isolation are
+  checked exactly as before and independently of it.
+
+Clients that are not a browser page (the second launch asking for a launch code, test clients) are admitted on the
+token alone while no page holds the interface. The rule belongs to the engine's HTTP boundary, not to the browser,
+so it applies unchanged to a future desktop window (planned for 1.2.0): that window will be one more page that
+claims the interface, and an open browser tab and the window will exclude each other.
+
 ## Project structure
 
 ```text
@@ -226,7 +253,8 @@ code or dependencies. The main decisions and their reasons:
 | SQLCipher 4 for encryption | Whole-file encryption with its own key derivation, page authentication and a single driver for plain and encrypted files | Application-level encryption, key stores, encrypted ZIP files |
 | Rollback journal (`journal_mode=DELETE`) with `synchronous=FULL` | SQLite's own atomic commit and crash recovery; one file per profile plus a transient journal | WAL (extra files to back up and recover), application journals |
 | Schema rules in SQL (`STRICT`, `CHECK`, composite deferred foreign keys, triggers) | Invalid data cannot be stored even by a faulty caller | Checks only in Python |
-| Optimistic revision per profile | Detects stale screens and concurrent tabs without locks held across requests | Server-side locks, per-row versions |
+| Optimistic revision per profile | Detects stale screens without locks held across requests | Server-side locks, per-row versions |
+| One operational interface, held by an open HTTP connection | The engine decides atomically; closing, reloading or a crash ends the hold through the connection itself | Cross-tab messages and timeouts, heartbeats, Web Locks alone (browser-local), a second authentication |
 | Python standard library HTTP server on loopback | No web framework to audit or update; one process, one port | Web frameworks, desktop shells such as Electron |
 | Native browser features (`fetch`, `Intl`, `BigInt`, `<dialog>`, CSS) | Exact money handling and localisation without libraries | Front-end frameworks, number libraries |
 | `openpyxl` (with `defusedxml`) to read XLSX, `XlsxWriter` to write XLSX | Mature parsers and writers; the hardened XML parser is required | Custom XLSX readers or writers |
