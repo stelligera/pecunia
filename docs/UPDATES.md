@@ -92,6 +92,12 @@ The SQLCipher source companion `pecunia-sqlcipher3-0.6.5+pecunia.1.zip` is a sup
 outside the two-package update manifest. Other assets are ignored by update checks. The release body is shown as
 plain text (control and bidirectional formatting characters removed, at most 20,000 characters); write it in English.
 
+The repository uses GitHub's immutable releases. Once a release is published, its assets and its tag can no longer
+be added, replaced, moved or deleted, while its title, notes and prerelease flag can still be edited. Publish from a
+draft that already holds every asset, and check the draft before publishing it. A published release cannot be
+corrected in place: marking it as a prerelease stops Pecunia from offering it, because prereleases are ignored, and
+any correction is a new release with a higher version. A deleted immutable release's tag can never be reused.
+
 The manifest is produced by `releases.manifest_bytes(version, packages)` and must have this exact shape:
 
 ```json
@@ -384,3 +390,8 @@ omitted.
   service. The public update path is not qualified end to end. The product's own checks refused an altered manifest,
   another key, an altered package and an `installed` label without Setup's uninstall entry.
 - Neither the installer nor `Pecunia.exe` carries an Authenticode signature.
+- Release 1.1.0, before publication: the automated suites passed on the release source; the private update path
+  (test builds with a synthetic key and a local channel) passed its automated checks and the interface path from
+  1.0.0, including the installer hand-over and a cancelled wizard; the genuine 1.0.0 installer was updated with the
+  exact 1.1.0 installer and the installed packages passed the manual checks. Publication is still to be done, and
+  the public update from 1.0.0 through **Check for updates** has not been run; it is checked after publication.
