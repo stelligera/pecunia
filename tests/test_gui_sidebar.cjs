@@ -89,7 +89,32 @@ test('Sidebar responsive boundaries restore desktop choice and keep focus and sh
   await page.setViewportSize({width:1150,height:900});await collapsed(page,false);
   assert.equal((await geometry(page)).width,205);
   await overflow(page);
-  assert.ok(await page.locator('.sidebar-heading').evaluate(e=>e.querySelector('.brand').getBoundingClientRect().right<=e.querySelector('button').getBoundingClientRect().left),'Logo and toggle do not overlap');
+  // The toggle sits in the footer, after the information details, 10 px above the sidebar's bottom edge. Its centre
+  // keeps the same distance from the sidebar's right edge in both modes, which in compact mode is the icon column's
+  // centre line. It overlaps neither the logo, the navigation nor the details.
+  const footerToggle=()=>page.evaluate(()=>{
+   const box=element=>{const r=element.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,centre:r.left+r.width/2};};
+   const toggle=document.getElementById('sidebar-toggle'),footer=document.querySelector('.sidebar-footer');
+   const items=[...document.querySelectorAll('.sidebar nav .nav-item')];
+   return {inFooterAfterDetails:toggle.parentElement===footer&&document.getElementById('sidebar-details').compareDocumentPosition(toggle)===Node.DOCUMENT_POSITION_FOLLOWING,
+    toggle:box(toggle),sidebar:box(document.querySelector('.sidebar')),brand:box(document.querySelector('.brand')),
+    lastItem:box(items.at(-1)),details:document.getElementById('sidebar-details').checkVisibility()?box(document.getElementById('sidebar-details')):null,
+    icon:box(items[0].querySelector('.nav-icon'))};
+  });
+  const apart=(a,b)=>a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top;
+  const expandedFooter=await footerToggle();
+  assert.equal(expandedFooter.inFooterAfterDetails,true,'Toggle follows the footer details');
+  for(const [name,other] of [['logo',expandedFooter.brand],['navigation',expandedFooter.lastItem],['details',expandedFooter.details]]){
+   if(other)assert.ok(apart(expandedFooter.toggle,other),'Toggle and '+name+' do not overlap');
+  }
+  assert.ok(expandedFooter.toggle.width>=24&&expandedFooter.toggle.height>=24,'Toggle target size');
+  assert.ok(Math.abs(expandedFooter.sidebar.bottom-expandedFooter.toggle.bottom-10)<=1,'Toggle 10 px above the sidebar bottom');
+  await collapsed(page);
+  const compactFooter=await footerToggle();
+  assert.ok(Math.abs(compactFooter.toggle.centre-compactFooter.icon.centre)<=1,'Compact toggle on the icon column');
+  assert.ok(Math.abs((expandedFooter.sidebar.right-expandedFooter.toggle.centre)-(compactFooter.sidebar.right-compactFooter.toggle.centre))<=1,'Same toggle inset from the right edge in both modes');
+  assert.ok(Math.abs(compactFooter.sidebar.bottom-compactFooter.toggle.bottom-10)<=1,'Compact toggle 10 px above the sidebar bottom');
+  await collapsed(page,false);
   await page.setViewportSize({width:800,height:900});await page.locator('#sidebar-details a').focus();
   // The desktop preference remains expanded here, so a footer link must stay visible after the breakpoint.
   await page.setViewportSize({width:1000,height:900});await expect(page.locator('#sidebar-details a')).toBeFocused();
@@ -161,7 +186,19 @@ test('Sidebar tooltips support hover, focus, Escape and forced colours without l
    assert.ok(ratio(colors.icon,colors.sidebar)>=3,'Sidebar control icon contrast');
    await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
    await expect(page.locator('[aria-current=page]')).toBeVisible();
-   assert.ok(await page.locator('[aria-current=page]').evaluate(e=>parseFloat(getComputedStyle(e).borderInlineStartWidth)>=3));
+   // The compact current item keeps a non-colour cue in forced colours: a solid underline at least 2 px thick,
+   // centred under the item's icon, in the item's own (system) text colour.
+   const underline=await page.locator('[aria-current=page]').evaluate(e=>{
+    const mark=getComputedStyle(e,'::after'),item=e.getBoundingClientRect(),icon=e.querySelector('.nav-icon').getBoundingClientRect();
+    return {content:mark.content,style:mark.borderBottomStyle,thickness:parseFloat(mark.borderBottomWidth),length:parseFloat(mark.width),
+     centre:item.left+parseFloat(mark.left)+parseFloat(mark.width)/2,icon:icon.left+icon.width/2,
+     colour:mark.borderBottomColor,text:getComputedStyle(e).color};
+   });
+   assert.notEqual(underline.content,'none','Current item underline is rendered');
+   assert.equal(underline.style,'solid');
+   assert.ok(underline.thickness>=2&&underline.length>0,'Current item underline size');
+   assert.ok(Math.abs(underline.centre-underline.icon)<=1,'Underline centred under the icon');
+   assert.equal(underline.colour,underline.text,'Underline uses the forced text colour');
    assert.equal(await shell(page).evaluate(e=>getComputedStyle(e).transitionProperty.includes('grid-template-columns')),false);
    await collapsed(page,false);await collapsed(page);await overflow(page);
    await shot(page,'forced-colors-'+colorScheme);

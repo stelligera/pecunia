@@ -45,7 +45,9 @@ Only the four canonical English fragments are recognised. An unrecognised fragme
 navigation replaces the current history entry and remembers the canonical route for session restoration.
 
 In the lateral layout (above 800 CSS px), a separate button below the footer credits or information icon collapses
-the sidebar to 64 CSS px. It sits 10 CSS px from the sidebar's outer right and bottom edges. Its transparent hover
+the sidebar to 64 CSS px. It sits 10 CSS px above the sidebar's bottom edge. Horizontally its centre keeps the same
+distance from the sidebar's right edge in both widths: in the compact sidebar this is the centre line of the icon
+column, so the button stays aligned with the navigation icons. Its transparent hover
 changes only the icon colour to the existing green accent; the keyboard focus outline remains. Footer elements
 stay in normal flex flow, so short sidebars scroll rather than overlapping credits, navigation or controls.
 The main Grid column recovers the released space without changing the document's vertical scrolling. The
