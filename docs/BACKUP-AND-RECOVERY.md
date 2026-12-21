@@ -140,6 +140,10 @@ Pecunia relies on SQLite's rollback journal for atomic writes (see [DATABASE.md]
 - protecting a profile and changing a password replace the database in one atomic rename, so the old or the new
   file is complete;
 - files in `staging/` are never authoritative; leftovers of an interrupted operation are removed at the next start.
+  This includes a prepared backup download and a received backup upload: a plain profile's copy in them is not
+  encrypted, so after a crash or power loss it stays in the private `staging/` folder, readable only by the user's
+  account, until Pecunia starts again. Removal deletes the file through the file system; it does not overwrite the
+  data on the storage device.
 
 Pecunia never deletes a journal or another file that SQLite may need for recovery.
 

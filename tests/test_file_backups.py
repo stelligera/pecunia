@@ -5,6 +5,9 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -357,6 +360,75 @@ class BackupResourceTests(unittest.TestCase):
         self.assertFalse(upload.handle.closed)
         self.assertTrue(upload.path.exists())
         upload.close(self.lock)
+
+
+class UploadResidueTests(unittest.TestCase):
+    """A received backup left by a crash is removed at the next start, and nothing else is."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.data_dir = Path(self.temp.name) / "private"
+
+    def test_uploads_get_distinct_exclusive_names_that_the_start_recognises(self):
+        with profiles.acquire_instance_lock(self.data_dir) as lock:
+            first, second = file_backups.new_upload(lock), file_backups.new_upload(lock)
+            try:
+                self.assertNotEqual(first.path, second.path)
+                for upload in (first, second):
+                    self.assertEqual(upload.path.parent, lock.staging_dir)
+                    self.assertRegex(upload.path.name, r"\Apecunia-upload-[0-9a-f]{32}\.pecunia\Z")
+                    self.assertTrue(profiles.UPLOAD_RESIDUE_FILE.fullmatch(upload.path.name))
+                # An existing file of the same name is never opened: creation is exclusive.
+                occupied = lock.staging_dir / ("pecunia-upload-" + "a" * 32 + ".pecunia")
+                occupied.write_bytes(b"synthetic occupant")
+                with mock.patch.object(file_backups.secrets, "token_hex", return_value="a" * 32):
+                    with self.assertRaises(storage.StorageError) as refused:
+                        file_backups.new_upload(lock)
+                self.assertEqual(refused.exception.code, "storage.io")
+                self.assertEqual(occupied.read_bytes(), b"synthetic occupant")
+            finally:
+                for upload in (first, second):
+                    upload.close(lock)
+
+    def test_upload_left_by_an_abrupt_end_is_removed_at_the_next_start(self):
+        # A real child process receives part of a synthetic plain backup and ends without any cleanup (os._exit), as
+        # after a crash or power loss: only the operating system releases its instance lock.
+        script = ("import os, sys; from pathlib import Path; from pecunia import file_backups, profiles; "
+                  "lock = profiles.acquire_instance_lock(Path(sys.argv[1])); upload = file_backups.new_upload(lock); "
+                  "upload.write(b'synthetic plain profile copy'); upload.handle.flush(); "
+                  "print(upload.path.name, flush=True); os._exit(0)")
+        child = subprocess.run([sys.executable, "-B", "-E", "-s", "-c", script, str(self.data_dir)],
+                               cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=60)
+        self.assertEqual((child.returncode, child.stderr), (0, ""))
+        name = child.stdout.strip()
+        with profiles.acquire_instance_lock(self.data_dir) as lock:
+            residue = lock.staging_dir / name
+            self.assertEqual(residue.read_bytes(), b"synthetic plain profile copy")
+            self.assertEqual(profiles.remove_creation_residues(lock), (1, 0))
+            self.assertFalse(residue.exists())
+
+    def test_sweep_removes_new_and_1_0_0_uploads_only_under_the_strict_rule(self):
+        with profiles.acquire_instance_lock(self.data_dir) as lock:
+            staging = lock.staging_dir
+            removed = [staging / ("pecunia-upload-" + "b" * 32 + ".pecunia"),
+                       staging / "pecunia-upload-k3_9xq0a.pecunia"]  # the tempfile.mkstemp form of Pecunia 1.0.0
+            kept = [staging / name for name in (
+                "pecunia-upload-" + "b" * 31 + ".pecunia", "pecunia-upload-" + "c" * 33 + ".pecunia",
+                "pecunia-upload-k3_9xq0.pecunia", "pecunia-upload-k3_9xq0ab.pecunia",
+                # Upper case: distinct names here, because Windows compares file names without case.
+                "pecunia-upload-Q7_2MN4Z.pecunia", "PECUNIA-upload-" + "9" * 32 + ".pecunia", "pecunia-upload-" + "b" * 32 + ".zip",
+                "pecunia-upload-k3_9xq0a.pecunia.part", "pecunia-upload-" + "d" * 32 + ".db")]
+            for path in removed + kept:
+                path.write_bytes(b"synthetic")
+            linked = staging / ("pecunia-upload-" + "e" * 32 + ".pecunia")
+            os.link(kept[0], linked)  # a second name for another file is never deleted
+            folder = staging / ("pecunia-upload-" + "f" * 32 + ".pecunia")
+            folder.mkdir()
+            self.assertEqual(profiles.remove_creation_residues(lock), (2, len(kept) + 2))
+            self.assertFalse(any(path.exists() for path in removed))
+            self.assertTrue(all(path.read_bytes() == b"synthetic" for path in kept + [linked]))
+            self.assertTrue(folder.is_dir())
 
 
 if __name__ == "__main__":

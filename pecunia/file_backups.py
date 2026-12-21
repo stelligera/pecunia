@@ -9,8 +9,8 @@ change the backup format or the size of a download.
 from __future__ import annotations
 
 import os
+import secrets
 import sys
-import tempfile
 import zipfile
 from pathlib import Path
 from typing import BinaryIO
@@ -138,21 +138,22 @@ class BackupUpload:
 
 
 def new_upload(lock: profiles.InstanceLock) -> BackupUpload:
-    """Create one temporary file exclusively in the existing private `staging/` folder."""
+    """Create one temporary file exclusively in the existing private `staging/` folder.
+
+    The name `pecunia-upload-<32 hex>.pecunia` is the one profiles.remove_creation_residues() recognises, so an upload
+    left by a crash or power loss is removed at the next start, like an interrupted backup. Exclusive creation ("x")
+    never opens an existing file, so two uploads can never share one.
+    """
     backup._folders(lock)
-    descriptor = None
+    path = lock.staging_dir / f"pecunia-upload-{secrets.token_hex(16)}.pecunia"
     handle = None
     try:
-        descriptor, name = tempfile.mkstemp(prefix="pecunia-upload-", suffix=".pecunia", dir=lock.staging_dir)
-        info = os.fstat(descriptor)
-        handle = os.fdopen(descriptor, "wb")
-        descriptor = None  # fdopen now owns it.
-        return BackupUpload(lock, Path(name), handle, (info.st_dev, info.st_ino))
+        handle = path.open("xb")
+        info = os.fstat(handle.fileno())
+        return BackupUpload(lock, path, handle, (info.st_dev, info.st_ino))
     except OSError:
         if handle is not None:
             handle.close()
-        elif descriptor is not None:
-            os.close(descriptor)
         # A reservation whose identity could not be established is preserved.
         raise StorageError("storage.io", "A private backup upload could not be reserved.") from None
 

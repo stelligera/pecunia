@@ -81,6 +81,9 @@ REKEY_RESIDUE_FILE = re.compile(r"pecunia-rekey-[0-9a-f]{32}\.db")
 JSON_TEMPORARY_FILE = re.compile(r"[0-9a-f]{32}\.json\.tmp-[0-9a-f]{32}")
 PNG_TEMPORARY_FILE = re.compile(r"[0-9a-f]{32}\.png\.tmp-[0-9a-f]{32}")  # avatar written before its replace
 BACKUP_RESIDUE_FILE = re.compile(r"pecunia-backup-[0-9a-f]{32}\.pecunia")
+# A received backup (file_backups.new_upload). Pecunia 1.0.0 named it with tempfile.mkstemp: 8 characters of
+# "a-z0-9_". It holds a copy of a profile (plain for a plain profile) and is never needed again after a restart.
+UPLOAD_RESIDUE_FILE = re.compile(r"pecunia-upload-(?:[0-9a-f]{32}|[a-z0-9_]{8})\.pecunia")
 RESTORE_RESIDUE_FILE = re.compile(r"pecunia-restore-(src|new)-[0-9a-f]{32}\.db")
 SQLITE_SIDECAR_SUFFIXES = ("-journal", "-wal", "-shm")
 DELETION_INCOMPLETE = "profile.deletion_incomplete"  # the database was deleted, not all of its public files
@@ -792,7 +795,8 @@ def remove_creation_residues(lock: InstanceLock) -> tuple[int, int]:
     Strict rule: only regular files (never links or folders), directly in `staging/` named
     `pecunia-create-<32 hex>.db` or `pecunia-recover-copy-<32 hex>.db` (and that file's own `-journal`, only together),
     `pecunia-rekey-<32 hex>.db` together with its `-journal` (the journal only with its database, both
-    regular files), or directly in `profiles/` named
+    regular files), `pecunia-backup-<32 hex>.pecunia` and `pecunia-upload-<32 hex or 1.0.0 form>.pecunia` (regular
+    files with a single link), or directly in `profiles/` named
     `<id>.json.tmp-<32 hex>` or `<id>.png.tmp-<32 hex>` (the latter only if it is also no reparse point).
     These are never a source of truth: the published database is renamed, never copied, and a temporary JSON or PNG is
     renamed into place only after it is complete. A final `<id>.png`, even without JSON or with the flag false, is
@@ -817,7 +821,10 @@ def remove_creation_residues(lock: InstanceLock) -> tuple[int, int]:
     for path, pattern in sorted(candidates):  # sorted: a "...db" comes before its "...db-journal"
         if not os.path.lexists(path):
             continue  # already removed together with its rekey database
-        if path.parent == lock.staging_dir and BACKUP_RESIDUE_FILE.fullmatch(path.name):
+        if path.parent == lock.staging_dir and (BACKUP_RESIDUE_FILE.fullmatch(path.name)
+                                                or UPLOAD_RESIDUE_FILE.fullmatch(path.name)):
+            # Prepared downloads and received uploads live only in memory of the instance that made them; under the
+            # instance lock, before the server starts, none is in use.
             require_private_folder(lock.staging_dir)
             info = os.lstat(path)
             if _is_plain_regular_file(info) and info.st_nlink == 1:
