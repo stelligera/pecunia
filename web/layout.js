@@ -138,7 +138,10 @@ function bindSidebar({collapsed=false,savePreference,translate,reportError}){
     const key=preference?'app.sidebar.expand':'app.sidebar.collapse';
     toggle.dataset.i18nAriaLabel=key;
     translate(toggle,key);
-    toggle.querySelector('use').setAttribute('href',preference?'/assets/arrow-right-s-line.svg':'/assets/arrow-left-s-line.svg');
+    // Setting the same href again makes the browser fetch the icon again, even after Pecunia has stopped (a resize
+    // or colour change on the goodbye screen still calls render). Change it only when the icon really changes.
+    const icon=toggle.querySelector('use'),href=preference?'/assets/arrow-right-s-line.svg':'/assets/arrow-left-s-line.svg';
+    if(icon.getAttribute('href')!==href)icon.setAttribute('href',href);
   }
   toggle.addEventListener('click',async()=>{
     if(toggle.getAttribute('aria-busy')==='true')return;
