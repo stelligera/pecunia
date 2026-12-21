@@ -65,6 +65,7 @@ Configured-channel tests use their own synthetic transport and never request the
 | Interface behaviour | `dev.ps1 check` and the affected `test_gui_*.cjs` files |
 | One engine area | The affected `tests.test_*` modules and their consumers |
 | About, update checks, release verification or the installer hand-over | `tests.test_updates`, `tests.test_update_network`, `tests.test_http_access`, `tests.test_http_profile_api`, `test_gui_about_updates.cjs`. No test contacts GitHub; releases, keys and the verifier are synthetic stand-ins. A new ISSigTool version needs its own qualification with synthetic keys (see [UPDATES.md](UPDATES.md)). `tests.test_updates` also checks the program and setup mutexes (both namespaces, access rights, refusal to start while Setup runs), the installation scope from synthetic uninstall entries, the refusal to hand over an installation for all users, the application icon, the installer script's fixed directives and the order and form of the uninstall data choice; `tests.test_app` checks the message box of a windowed startup failure. Packaged builds, the installer, its data choice window and data removal on synthetic folders and the update path between two builds are checked only outside the repository, and the installer only in an isolated Windows environment |
+| Single operational interface (claim, hold, refusal, admission) | `tests.test_http_interface`, `tests.test_http_profile_api`, `test_gui_runtime.cjs` (simultaneous pages, duplicated tab, reloads under a slowed processor, frozen holder, another browser, browser crash, lock and profile change), plus the GUI files that check a refused second page |
 | Project handoff tool (`scripts/handoff.py`) | `tests.test_handoff`: temporary Git repositories without remotes and synthetic private files only; it never reads or changes the real `.local` |
 | Money, storage, import, encryption, backup, restore, sessions or deletion | Affected modules plus integrity, rollback, crash and round-trip tests; failure injection where the change touches a transaction or recovery boundary |
 | Release candidate | `check`, the full `engine` and `gui` suites once on a stable tree, plus manual checks |
@@ -141,9 +142,18 @@ Automated tests do not replace checks that need a person or real hardware:
 
 ## Qualification scope
 
-The engine runner retains its recorded inventory of **1,949 cases**. The GUI command explicitly selects all
-**32 public `test_gui_*.cjs` files**, alongside its listed presentation and infrastructure controls.
-`test_gui_field_validation.cjs` contributes three caption/description tests. Registration is not a pass result.
+Counts below are of three different things: test **definitions** (modules and files in the runner lists), the
+**cases** a runner collects from them, and the **outcome** of each executed case. A repetition of the same case, or
+the same case in another language, theme or viewport inside one test, is one case, not several.
+
+| Suite | Definitions | Cases collected (1.1.0 candidate) |
+| --- | --- | --- |
+| `dev.ps1 engine` | the explicit list of `tests.test_*` modules | **1,977** `unittest` cases |
+| `dev.ps1 gui` | all **34 public `test_gui_*.cjs` files**, plus the listed presentation and infrastructure controls | **455** `node:test` cases |
+
+`test_gui_field_validation.cjs` contributes three caption/description tests. Registration is not a pass result:
+a qualification records, per case, the run that executed it and its outcome, and says when a result comes from a
+targeted rerun of only the affected cases after a correction rather than from one complete run.
 The focused native Node run of `test_gui_infrastructure.cjs` registers thirteen tests, including negative checks of
 runner completeness, visual provenance and resource cleanup. Private administrative checks belong to neither suite.
 
