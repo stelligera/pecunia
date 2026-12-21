@@ -498,7 +498,7 @@ test('Application version: real bootstrap footer, locales, themes and refresh wi
  const {page,runtime,observed}=view;
  try{
   const metadata=await api(page,observed.credentials,'/api/public/bootstrap',undefined,{publicCall:true});
-  assert.equal(metadata.status,200);assert.equal(metadata.body.app_version,'1.0.0');
+  assert.equal(metadata.status,200);assert.equal(metadata.body.app_version,'1.1.0');
   const version=metadata.body.app_version,footer=page.locator('.sidebar-bottom');
   const original=await runtime.control('ORACLE','oracle');
   const assertFooter=async language=>{

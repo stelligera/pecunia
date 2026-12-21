@@ -53,7 +53,7 @@ for(const language of ['it-IT','en-GB'])test('Sidebar preserves destinations, na
   assert.equal(await page.locator('#nav-count').textContent(),count);
   stage='footer-open';await page.locator('#sidebar-info').click();
   await expect(page.locator('#sidebar-details')).toBeVisible();
-  assert.match(await page.locator('#sidebar-details').textContent(),/Pecunia.*1\.0\.0/s);
+  assert.match(await page.locator('#sidebar-details').textContent(),/Pecunia.*1\.1\.0/s);
   await expect(page.locator('#sidebar-details a')).toHaveAttribute('href','https://github.com/stelligera/pecunia');
   await page.locator('#sidebar-details a').focus();await expect(page.locator('#sidebar-details a')).toBeFocused();
   await shot(page,language+'-footer');

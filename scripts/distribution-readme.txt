@@ -1,4 +1,4 @@
-Pecunia 1.0.0 - Windows x64 distribution
+Pecunia 1.1.0 - Windows x64 distribution
 
 Extract the entire Pecunia folder before starting. Keep Pecunia.exe and
 _internal together. Double-click Pecunia.exe. Your normal default browser

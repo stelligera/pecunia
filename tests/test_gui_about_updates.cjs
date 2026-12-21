@@ -59,10 +59,10 @@ test('About: version from the engine, licence and support sections, offline lice
     const before=page.observed.calls.length;
     const dialog=await choose(page,C['about.menu'],'about');
     await expect(dialog.getByRole('heading',{level:2})).toHaveText(C['about.title']);
-    await expect(dialog.locator('.about-version')).toHaveText(fill(C['about.version'],{version:'1.0.0'}));
+    await expect(dialog.locator('.about-version')).toHaveText(fill(C['about.version'],{version:'1.1.0'}));
     // Identity block, top to bottom: name, version, copyright, then the flag with Made in EU.
     assert.deepEqual((await dialog.locator('.about-names > p').allInnerTexts()).map(value=>value.replaceAll('\u00a0',' ')),
-      ['Pecunia',fill(C['about.version'],{version:'1.0.0'}),'© 2026 Flactarus · stelligera.eu',C['about.made_in_eu']]);
+      ['Pecunia',fill(C['about.version'],{version:'1.1.0'}),'© 2026 Flactarus · stelligera.eu',C['about.made_in_eu']]);
     await expect(dialog.locator('.about-origin > :first-child')).toHaveClass('about-flag');
     await expect(dialog.locator('.about-flag')).toHaveAttribute('alt','');
     const lefts=await dialog.locator('.about-names > p').evaluateAll(nodes=>nodes.map(node=>Math.round(node.getBoundingClientRect().left)));
@@ -182,7 +182,7 @@ test('Updates not configured: a clear failure, no retry, the preference is off a
   await expect(dialog.locator('.brand-logo-dark')).toHaveCSS('width','64px');
   await expect(dialog.locator('.brand-logo-dark')).toHaveCSS('height','64px');
   await expect(dialog.locator('.brand-logo-light')).toBeHidden();
-  await expect(dialog.locator('.updates-version')).toHaveText('1.0.0');
+  await expect(dialog.locator('.updates-version')).toHaveText('1.1.0');
   await expect(dialog.locator('.updates-latest-version')).toHaveText(EN['updates.version.unavailable']);
   // The explanation is an ordinary information box under the checkbox, not an alert and not behind a rule.
   const hint=dialog.locator('#updates-automatic-hint');

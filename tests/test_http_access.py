@@ -307,7 +307,7 @@ class HttpAccessTests(unittest.TestCase):
             self.assertEqual(self.manager.execute(sessions[-1],storage.read_revision),0)
         status,_,data=self.parsed('/api/public/bootstrap',method='GET')
         self.assertEqual(status,200);self.assertEqual(len(data['profiles']),4)
-        self.assertEqual(APP_VERSION, '1.0.0')
+        self.assertEqual(APP_VERSION, '1.1.0')
         self.assertEqual(data['app_version'], APP_VERSION)
         self.assertEqual(set(data), {'profiles','preferences','app_version','about'})
         self.assertEqual(set(data['about']), {'distribution','donation_url','website_url','update_check_automatic'})
