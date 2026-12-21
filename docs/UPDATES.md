@@ -387,11 +387,14 @@ omitted.
   interrupted installation, recovery, shared upgrades and physical accessibility are not fully qualified for the
   distributed packages. See [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md).
 - The portable update path was exercised end to end only in test builds with a synthetic key and a simulated GitHub
-  service. The public update path is not qualified end to end. The product's own checks refused an altered manifest,
-  another key, an altered package and an `installed` label without Setup's uninstall entry.
+  service. Apart from the 1.0.0 to 1.1.0 update below, the public update path is not qualified end to end. The
+  product's own checks refused an altered manifest, another key, an altered package and an `installed` label without
+  Setup's uninstall entry.
 - Neither the installer nor `Pecunia.exe` carries an Authenticode signature.
-- Release 1.1.0, before publication: the automated suites passed on the release source; the private update path
-  (test builds with a synthetic key and a local channel) passed its automated checks and the interface path from
-  1.0.0, including the installer hand-over and a cancelled wizard; the genuine 1.0.0 installer was updated with the
-  exact 1.1.0 installer and the installed packages passed the manual checks. Publication is still to be done, and
-  the public update from 1.0.0 through **Check for updates** has not been run; it is checked after publication.
+- Release 1.1.0 was published on 2026-12-21 as an immutable GitHub release (tag `v1.1.0`). Before publication the
+  automated suites passed on the release source; the private update path (test builds with a synthetic key and a
+  local channel) passed its automated checks and the interface path from 1.0.0, including the installer hand-over
+  and a cancelled wizard; the genuine 1.0.0 installer was updated with the exact 1.1.0 installer and the installed
+  packages passed the manual checks. After publication the maintainer verified the manifest signature and the five
+  published assets, and updated a genuine 1.0.0 to 1.1.0 through **Check for updates**. This qualifies that update
+  only, not every configuration or later release.

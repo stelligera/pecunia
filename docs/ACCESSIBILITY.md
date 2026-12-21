@@ -25,6 +25,14 @@ and display check. They do not establish English screen-reader behaviour, touch 
 other than 100 %. A public conformance statement must refer to the evaluated release and be renewed when the
 interface changes.
 
+The criterion-by-criterion evaluation above was made on release 1.0.0. Release 1.1.0 changed the interface and was
+not re-evaluated criterion by criterion: its automated accessibility tests passed, and the maintainer's manual checks
+passed for Narrator with Edge (sign-in page, the «already open» page and the sidebar in Italian and English; the
+transaction editor, confirmations and the inactivity-lock notice in Italian), real Edge zoom at 200 % and 400 %,
+Windows display scaling at 125, 150, 175 and 200 %, real high-contrast themes, keyboard use and recovery-sheet
+printing to PDF. The Narrator checks of import-mapping validation, the column-width dialog and a prolonged start-up
+were not run and are deferred to a full WCAG 2.2 AA requalification planned for release 1.3.0.
+
 ## Known limits
 
 - **Pronunciation.** When an English text appears inside the Italian interface (or the reverse), screen readers may
