@@ -71,7 +71,12 @@ flowchart LR
   explicitly authorised and qualified, and protect the supported public formats. Opening must never modify an
   incompatible or invalid database: refuse it unchanged. Add no readers or migrations for unsupported development
   formats.
-- Never delete SQLite journal files or anything SQLite may need for recovery.
+- Never delete SQLite journal files or anything SQLite may need for recovery. The maintainer may explicitly
+  authorise the removal of an entire retired synthetic test environment, including its SQLite sidecar files,
+  after reviewing the exact directory path. This exception applies only when the environment is out of use,
+  contains no real data, and holds no indispensable evidence. Stop if any of these conditions is uncertain.
+  This exception does not authorise deleting individual sidecar files, changing permissions or weakening
+  application protections.
 
 ## Security, confidentiality and profiles
 

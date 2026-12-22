@@ -11,7 +11,7 @@
      with -ExpectedSha256.
   2. Asks handoff.py for the read-only preview in JSON ("import --plan-json") and stops on any block it reports.
   3. Asks how to resolve conflicts: all from the archive, all kept here, or one by one. Kept files leave the
-     archive's copy in .local/handoff-review/<archive id>/incoming/; replaced files are saved first in .../previous/.
+     archive's copy in .local/transfer/review/<archive id>/incoming/; replaced files are saved first in .../previous/.
   4. Shows the final plan and applies exactly that plan ("import --apply <plan>") only after YES.
 
   Validation, plans, conflict copies and writing are done by handoff.py, which also refuses the plan if anything
@@ -163,7 +163,7 @@ $Entries | Group-Object action | Sort-Object Name | ForEach-Object { Write-Host 
 foreach ($Entry in $Entries) {
     if ($Entry.action -ne 'identical') { Write-Host ("  {0,-8} {1}" -f $Entry.action, $Entry.path) }
 }
-Write-Host 'Nothing is deleted. Replaced files and kept archive versions are saved under .local/handoff-review/.'
+Write-Host 'Nothing is deleted. Replaced files and kept archive versions are saved under .local/transfer/review/.'
 if ((Read-Host "Type YES to apply plan $($Preview.plan.digest)") -cne 'YES') { Stop-Cancelled }
 
 # handoff.py recomputes the plan and refuses it if the archive or any local file changed since the preview.

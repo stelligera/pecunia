@@ -16,7 +16,7 @@ const syntheticDirectories = new Set();
 
 function artifactDirectory(label) {
   assert.match(label, /^[a-z0-9-]+$/);
-  const base = resolve(process.env.PECUNIA_GUI_EVIDENCE || join(local, 'gui-contract-evidence'));
+  const base = resolve(process.env.PECUNIA_GUI_EVIDENCE || join(local, 'tools', 'test-runs', 'contracts'));
   assert.ok(base.startsWith(local + sep), 'Synthetic GUI evidence must stay inside .local');
   for (let current = base; current !== root; current = dirname(current)) {
     if (existsSync(current)) assert.equal(lstatSync(current).isSymbolicLink(), false, 'No evidence symlink');

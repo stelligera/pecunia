@@ -137,7 +137,7 @@ class Cycle(Handoff):
         self.assertEqual(code, 0, text)
         self.assertIn(b"updated at work", (self.home / ".local" / CHECKPOINT).read_bytes())
         manifest = handoff.read_archive(back)["manifest"]
-        saved = self.home / ".local" / "handoff-review" / manifest["archive_id"] / "previous" / CHECKPOINT
+        saved = self.home / ".local" / "transfer" / "review" / manifest["archive_id"] / "previous" / CHECKPOINT
         self.assertEqual(saved.read_bytes(), old, "the replaced version is kept")
         self.assertTrue((self.home / ".local" / "mandate/runs/home-only/notes.txt").exists(), "nothing deleted")
         self.assertTrue((self.home / ".local" / "mandate/runs/run-02/result.txt").exists())
@@ -158,7 +158,7 @@ class Cycle(Handoff):
         self.assertEqual(code, 0, text)
         kept = (self.work / ".local" / CHECKPOINT).read_text(encoding="utf-8")
         self.assertEqual(kept, "# Checkpoint\n\nWork version.\n")
-        incoming = next((self.work / ".local" / "handoff-review").glob("*/incoming/" + CHECKPOINT))
+        incoming = next((self.work / ".local" / "transfer" / "review").glob("*/incoming/" + CHECKPOINT))
         self.assertEqual(incoming.read_bytes(), (self.home / ".local" / CHECKPOINT).read_bytes())
 
     def test_a_destination_without_a_private_folder_gets_everything_including_the_allowlist(self):
@@ -331,13 +331,14 @@ class Selection(Handoff):
         os.rmdir(self.work / ".local") if sys.platform == "win32" else (self.work / ".local").unlink()
         # The review area is a junction: the saved copy of a kept conflict would land outside.
         self.write(self.work, CHECKPOINT, "# Checkpoint\n\nWork version.\n")
-        self.link_folder(outside, self.work / ".local" / "handoff-review")
+        review = self.work / ".local" / "transfer" / "review"
+        review.parent.mkdir()
+        self.link_folder(outside, review)
         code, text = self.apply(self.work, archive, "--keep", CHECKPOINT)
         self.assertEqual(code, 1)
-        self.assertIn("Link or junction on the way to handoff-review/", text)
+        self.assertIn("Link or junction on the way to transfer/review/", text)
         # A carried file's destination is a hard link to a file outside.
-        os.rmdir(self.work / ".local" / "handoff-review") if sys.platform == "win32" \
-            else (self.work / ".local" / "handoff-review").unlink()
+        os.rmdir(review) if sys.platform == "win32" else review.unlink()
         (self.work / ".local" / CHECKPOINT).unlink()
         os.link(victim, self.work / ".local" / CHECKPOINT)
         code, text, digest = self.plan(self.work, archive, "--replace", CHECKPOINT)
@@ -499,7 +500,8 @@ class Paths(unittest.TestCase):
         self.assertEqual(handoff.check_relative("a/*.md", pattern=True), "a/*.md")
 
     def test_names_and_folders_that_never_travel(self):
-        for path in ("tools/a.md", "x/.venv/a.md", "transfer/a.md", "handoff-review/a.md", "a/update-key.txt",
+        for path in ("tools/a.md", "x/.venv/a.md", "transfer/a.md", "transfer/review/a.md", "handoff-review/a.md",
+                     "collaudo-e/a.md", "a/update-key.txt",
                      "a/session.json", "a/preferences.json", "a/instance.json", "a/data.db", "a/screen.png",
                      "a/patch.patch", "a/.env"):
             self.assertIsNotNone(handoff.excluded_reason(path), path)

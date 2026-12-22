@@ -53,9 +53,9 @@ Pecunia; the others serve the interface tests or the Windows distribution.
 | Runtime wheels | `sqlcipher3` 0.6.5+pecunia.1 (SQLCipher 4.20.0 community, SQLite 3.54.1, static OpenSSL 3.5.10); `openpyxl` 3.1.5, `et_xmlfile` 2.0.0, `defusedxml` 0.7.1 (XLSX reading); `xlsxwriter` 3.3.4 (XLSX export) | A kit folder, for example `.local/wheels/` | `sqlcipher3`: kept separately (below). The others: PyPI, at the `source` URLs in `dev-environment.json` | Hashes in `requirements-runtime.txt`, enforced by `pip --require-hashes` |
 | Playwright | 1.65.2 | `node_modules/` | npm registry, through `npm ci` | `package-lock.json` integrity |
 | Chromium Headless Shell | 159.0.8154.6 (Playwright revision `chromium_headless_shell-1255`) | `.local/gui-tooling-1.65.2/ms-playwright` | Playwright's download, through `npx playwright install` | The revision folder name |
-| PyInstaller and its build dependencies | 6.22.3 (with `altgraph`, `packaging`, `pefile`, `pyinstaller-hooks-contrib`, `pywin32-ctypes`, `setuptools`) | A separate build environment, for example a `venv` folder in a new build folder under `.local/packaging-pyinstaller/` | PyPI | Hashes in `requirements-build.txt` |
+| PyInstaller and its build dependencies | 6.22.3 (with `altgraph`, `packaging`, `pefile`, `pyinstaller-hooks-contrib`, `pywin32-ctypes`, `setuptools`) | A separate build environment in a new build folder under `.local/tools/packaging/`, using the offline build wheels in `.local/wheels/build/` | PyPI | Hashes in `requirements-build.txt` |
 | Inno Setup, portable | 6.7.4 | For example `.local/tools/innosetup-6.7.4` | `innosetup-6.7.4.exe` from <https://github.com/jrsoftware/issrc/releases/tag/is-6_7_4> | 10,604,576 bytes, SHA-256 `a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c`; Authenticode signer Pyrsys B.V.; resulting `ISCC.exe` SHA-256 `f02fa0e5f237b47d7ed1edae9b991866ec94fe02af61eb6a73e94f92fe8e0604` |
-| ISSigTool | 6.7.3 | A folder holding `ISSigTool.exe` and `license.txt` | `ISSigTool.exe` from <https://github.com/jrsoftware/issrc/releases/tag/is-6_7_3>; `license.txt` from the same tag of the repository | `ISSigTool.exe` 919,184 bytes, SHA-256 `aea490d45665a88c0c832d25647d21c1b87962efedb25668caec05678e0fd7c6` (`releases.ISSIGTOOL_SHA256`); `license.txt` SHA-256 `2e5346868c2a18434489824e11d65c3031620f792fefc415d05f19cd441abf5c` |
+| ISSigTool | 6.7.3 | `.local/tools/issigtool-6.7.3/` holds `ISSigTool.exe` and `license.txt` | `ISSigTool.exe` from <https://github.com/jrsoftware/issrc/releases/tag/is-6_7_3>; `license.txt` from the same tag of the repository | `ISSigTool.exe` 919,184 bytes, SHA-256 `aea490d45665a88c0c832d25647d21c1b87962efedb25668caec05678e0fd7c6` (`releases.ISSIGTOOL_SHA256`); `license.txt` SHA-256 `2e5346868c2a18434489824e11d65c3031620f792fefc415d05f19cd441abf5c` |
 
 Pins and digests establish integrity, not external authenticity; the qualification limits are listed in
 `dev-environment.json` (`not_qualified`).
@@ -120,7 +120,7 @@ in the same way.
    in "Building the Windows distribution"; check the Authenticode signature (`Get-AuthenticodeSignature`)
    and SHA-256 of `innosetup-6.7.4.exe`, then install it portably, without an uninstaller or registry entries:
    `innosetup-6.7.4.exe /PORTABLE=1 /CURRENTUSER /DIR="<project folder>\.local\tools\innosetup-6.7.4"`. Download
-   ISSigTool 6.7.3 and its licence into their own folder and check both digests.
+   ISSigTool 6.7.3 and its licence into `.local/tools/issigtool-6.7.3/` and check both digests.
 8. Import the latest handoff archive, as described in [Project handoff](#project-handoff).
 9. Run the checks at the end of this section.
 
@@ -213,13 +213,14 @@ unchanged: create a separate local build environment. The build tools, including
 with hashes in [`scripts/requirements-build.txt`](../scripts/requirements-build.txt). They are not dependencies
 for running or developing Pecunia from source.
 
-With `$Kit` naming the verified application wheel kit, `$BuildWheels` a folder containing the exact build
-wheels downloaded from official PyPI and `$IssigTool` the folder of the qualified ISSigTool release files, run from
-the repository root:
+With `$Kit` naming the verified application wheel kit, use the local build wheels and the qualified ISSigTool
+release files. Run from the repository root:
 
 ```powershell
 # Choose a new private folder; do not overwrite an existing build or its evidence.
-$Build = '.local/packaging-pyinstaller/' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
+$Build = '.local/tools/packaging/' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
+$BuildWheels = (Resolve-Path '.local/wheels/build').Path
+$IssigTool = (Resolve-Path '.local/tools/issigtool-6.7.3').Path
 .\.local\python-3.14.10\tools\python.exe -I -B -m venv --without-pip "$Build/venv"
 & "$Build/venv/Scripts/python.exe" -I -B -m ensurepip --default-pip
 & "$Build/venv/Scripts/python.exe" -I -B -m pip install --isolated --no-index --no-deps --require-hashes --no-compile --no-cache-dir --find-links "$Kit/wheels" -r scripts/requirements-runtime.txt
@@ -284,7 +285,7 @@ above. Internal executable tests do not establish public distribution readiness.
 | --- | --- |
 | `.\scripts\dev.ps1 check` | Environment verification, `scripts/check_repository.py` (schema version, line endings, language registry), `node --check` of every interface module, the frontend and localisation contracts, theme and test-infrastructure tests |
 | `.\scripts\dev.ps1 engine` | The explicit list of Python `unittest` modules, with `ResourceWarning` as an error |
-| `.\scripts\dev.ps1 gui -GuiSeconds <approved-seconds>` | The explicit Node and Playwright selection, sequentially, with a caller-chosen useful wall-time budget and a separate cleanup window; evidence goes to a new folder under `.local/gui-evidence/` |
+| `.\scripts\dev.ps1 gui -GuiSeconds <approved-seconds>` | The explicit Node and Playwright selection, sequentially, with a caller-chosen useful wall-time budget and a separate cleanup window. Output goes to a new folder under `.local/tools/test-runs/gui/`. |
 
 The lists are explicit on purpose: there is no test discovery. See [TESTING.md](TESTING.md) for when to run each.
 
@@ -356,7 +357,7 @@ leaves files out; `not-transferred: <text>` lines are copied to the manifest as 
 separately (for example the project-built SQLCipher wheel). A file not matched by the allowlist stays where it is.
 Whatever matches, only `.md`, `.txt`, `.json`, `.log`, `.py`, `.iss`, `.cjs` and `.ps1` files in UTF-8 travel, never
 from folders such as `tools`, `.venv`, `node_modules`, `dist`, `build`, `staging`, `originals`, `profiles`,
-`transfer` or `handoff-review`, nor from a `work` folder below the top level (the top-level `.local/work/` holds
+`transfer`, `handoff-review` or `collaudo-e`, nor from a `work` folder below the top level (the top-level `.local/work/` holds
 reviewed activity records and may travel; a deeper `work` folder is build scratch), never with a name containing
 words such as key, secret, password, token, session, instance or preferences, and never above 2 MiB. Links,
 junctions, hard links and obvious credential marks (private key blocks, known token formats, Pecunia instance
@@ -383,7 +384,7 @@ collide on Windows. The working copy must be clean, on the archive's branch and 
 - **add**: absent here; created through a temporary file in the same folder, linked to its name, never overwriting;
 - **identical**: same bytes; nothing to do, so a repeated import changes nothing;
 - **conflict**: different bytes here. Timestamps never decide. Each conflict needs `--keep PATH` (the local file
-  stays; the archive's version is saved in `.local/handoff-review/<archive id>/incoming/` for a manual
+  stays; the archive's version is saved in `.local/transfer/review/<archive id>/incoming/` for a manual
   reconciliation) or `--replace PATH` (the local file is saved in `.../previous/`, then replaced atomically). A plan
   with an undecided conflict cannot be applied, so nothing is applied partially by default.
 

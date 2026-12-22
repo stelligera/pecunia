@@ -71,7 +71,7 @@ try {
             )
             $PreviousEvidence = $env:PECUNIA_GUI_EVIDENCE
             try {
-                $Base = if ($PreviousEvidence) { $PreviousEvidence } else { Join-Path $Root '.local/gui-evidence' }
+                $Base = if ($PreviousEvidence) { $PreviousEvidence } else { Join-Path $Root '.local/tools/test-runs/gui' }
                 $Run = Get-Date -Format 'yyyyMMdd-HHmmss-ffff'
                 $env:PECUNIA_GUI_EVIDENCE = Join-Path $Base $Run
                 New-Item -ItemType Directory -Path $env:PECUNIA_GUI_EVIDENCE -ErrorAction Stop | Out-Null

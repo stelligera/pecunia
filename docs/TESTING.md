@@ -81,8 +81,10 @@ Choose the useful budget before running. For example, the three field-validation
 195 seconds covers those budgets and 15 seconds of acquisition. The evidence folder must not already exist:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -E -s scripts/gui_supervisor.py --directory .local/gui-evidence/field-validation --seconds 195 tests/test_gui_field_validation.cjs
+.\.venv\Scripts\python.exe -B -E -s scripts/gui_supervisor.py --directory .local/tools/test-runs/field-validation --seconds 195 tests/test_gui_field_validation.cjs
 ```
+
+Use `.local/tools/test-runs/` for temporary execution output. Keep evidence needed after review with its WORK record.
 
 The network-process tests use real contained Windows children, local HTTP and synthetic resolver/protocol
 fixtures. They check cancellation, generation/schema refusal, parent death during startup and active nested

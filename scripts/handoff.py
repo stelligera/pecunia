@@ -39,7 +39,7 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[1]
 PRIVATE = ".local"
 TRANSFER = "transfer"
-REVIEW = "handoff-review"
+REVIEW = f"{TRANSFER}/review"
 ALLOWLIST = "handoff-allowlist.txt"
 MANIFEST = "handoff-manifest.json"
 FILES_PREFIX = "files/"
@@ -60,9 +60,9 @@ MAX_PATH_CHARS = 200
 # Whatever the allowlist says, only reviewed text types travel, and never from these folders or with these words in
 # the name: tools, environments, packages, build output, data, review copies and other archives stay where they are.
 TEXT_SUFFIXES = frozenset({".md", ".txt", ".json", ".log", ".py", ".iss", ".cjs", ".ps1"})
-EXCLUDED_FOLDERS = frozenset({TRANSFER, REVIEW, ".git", ".venv", "venv", "node_modules", "__pycache__", "tools",
+EXCLUDED_FOLDERS = frozenset({TRANSFER, "handoff-review", ".git", ".venv", "venv", "node_modules", "__pycache__", "tools",
                               "tool", "dist", "build", "work", "staging", "installer-staging", "originals",
-                              "profiles", "collaudo-casa", "wheels"})
+                              "profiles", "collaudo-casa", "collaudo-e", "wheels"})
 SENSITIVE_NAME_WORDS = frozenset({"key", "keys", "secret", "secrets", "password", "passwords", "passphrase", "token",
                                   "tokens", "credential", "credentials", "preferences", "instance", "session",
                                   "cookie", "cookies", "url", "env"})

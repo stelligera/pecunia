@@ -1,6 +1,6 @@
 """Synthetic Windows Job and native runner qualification; no personal profiles or network."""
 from pathlib import Path
-import os,subprocess,sys,unittest,uuid
+import os,subprocess,sys,tempfile,unittest
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -9,16 +9,21 @@ from gui_supervisor import supervise
 import gui_supervisor
 
 class SupervisorTests(unittest.TestCase):
+    def setUp(self):
+        parent = ROOT / '.local/tools/test-runs/supervisor'
+        parent.mkdir(parents=True, exist_ok=True)
+        temporary = tempfile.TemporaryDirectory(dir=parent)
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name) / 'run'
+
     def test_nonfinite_or_nonpositive_budget_is_refused_before_acquisition(self):
         for seconds in (float('nan'),float('inf'),0,-1):
-            directory=ROOT/'.local/gui-supervisor-tests'/str(uuid.uuid4())
             with self.assertRaises(ValueError):
-                supervise(['tests/gui_preview/supervisor_fixture.cjs'],directory,seconds)
-            self.assertFalse(directory.exists())
+                supervise(['tests/gui_preview/supervisor_fixture.cjs'],self.directory,seconds)
+            self.assertFalse(self.directory.exists())
 
     def run_selection(self,pattern,seconds=10):
-        directory=ROOT/'.local/gui-supervisor-tests'/str(uuid.uuid4())
-        return supervise(['tests/gui_preview/supervisor_fixture.cjs'],directory,seconds,pattern,test_ms=1000,cleanup_seconds=1)
+        return supervise(['tests/gui_preview/supervisor_fixture.cjs'],self.directory,seconds,pattern,test_ms=1000,cleanup_seconds=1)
 
     def test_valid_selection_has_complete_native_result(self):
         result=self.run_selection('^Synthetic completed checkpoint$')

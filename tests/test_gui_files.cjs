@@ -9,7 +9,8 @@ const {join,resolve}=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
 const {chromium,expect}=require('playwright/test');
 const {api:nativeApi,visit:runtimeVisit,assertClean,overflow}=require('./gui_preview/runtime.cjs');
-const evidence=resolve(process.env.PECUNIA_GUI_EVIDENCE||'.local/gui-files-evidence');mkdirSync(evidence,{recursive:true});
+const evidence=resolve(process.env.PECUNIA_GUI_EVIDENCE||join('.local/tools/test-runs/files',randomUUID()));
+mkdirSync(evidence,{recursive:true});
 const routeCoverage=new Set();
 // The restore entry point is located by its current Italian catalogue label, not a copied literal.
 const restoreLabel=JSON.parse(readFileSync('web/locales/it-IT.json','utf8'))['backups.restore.action'];
